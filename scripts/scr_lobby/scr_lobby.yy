@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_lobby",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_lobby",
+  "parent":{
+    "name":"Interfaz",
+    "path":"folders/Scripts/Interfaz.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

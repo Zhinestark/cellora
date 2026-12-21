@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_invasores",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_invasores",
+  "parent":{
+    "name":"Partida",
+    "path":"folders/Scripts/Partida.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

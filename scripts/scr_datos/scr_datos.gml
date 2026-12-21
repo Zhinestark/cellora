@@ -39,7 +39,7 @@ function dist(x1, y1, x2, y2) { return point_distance(x1, y1, x2, y2); }
 function rnd() { return random(1); }
 function atan2r(dy, dx) { return arctan2(dy, dx); }
 /// a[$ k] ?? df para structs que pueden no tener el campo
-function sget(s, k, df = 0) { if (!is_struct(s)) return df; var v = s[$ k]; return (v == undefined) ? df : v; }
+function sget(s, k, df) { if (argument_count < 3) df = 0; if (!is_struct(s)) return df; var v = s[$ k]; return (v == undefined) ? df : v; }
 function arr_find(arr, fn) { var i = array_find_index(arr, fn); return i >= 0 ? arr[i] : undefined; }
 function arr_find_by(arr, key, val) { for (var i = 0; i < array_length(arr); i++) if (arr[i][$ key] == val) return arr[i]; return undefined; }
 function arr_remove_dead(arr, fn) { // filtra en el sitio (mantiene la referencia)
