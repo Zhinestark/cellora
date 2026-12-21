@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_ui_cr",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_ui_cr",
+  "parent":{
+    "name":"Interfaz",
+    "path":"folders/Scripts/Interfaz.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

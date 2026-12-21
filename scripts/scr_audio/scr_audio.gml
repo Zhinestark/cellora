@@ -98,6 +98,11 @@ function sfx_play(ev, kind = undefined) {
 		case "lose": if (!A.sup) sfx_raw(S.err, { gain: .65, cd: 450, jit: .02, prio: 1, key: "bad" }); break;
 		case "evolve": sfx_raw(S.evo, { gain: 1, cd: 800, prio: 2, duck: -5, hold: 1 }); break;
 		case "chestDrop": sfx_raw(S.hit, { gain: .5, rate: .75, cd: 300, prio: 1, key: "cdrop" }); break;
+		case "cardReveal":   // kind = [rareza, esNuevo]
+			var cri = is_array(kind) ? kind[0] : 0, cnew = is_array(kind) ? kind[1] : false;
+			if (cri >= 2 || cnew) sfx_raw(S.rare, { gain: cri == 3 ? 1 : .8, cd: 700, prio: 2, duck: -3, hold: .6, key: "crare" });
+			else sfx_raw(S.sel, { gain: .5, rate: 1 + cri * .08, cd: 110, prio: 1, key: "ccard" });
+			break;
 		case "chestOpen": sfx_raw(S.chest, { gain: .9, cd: 400, prio: 2, duck: -5, hold: .9, key: "copen" }); break;
 		case "menuOpen": case "treeOpen": sfx_raw(S.open, { gain: .55, cd: 250, prio: 1, key: "menu" }); break;
 		case "menuClose": sfx_raw(S.close, { gain: .5, cd: 250, prio: 1, key: "menu" }); break;

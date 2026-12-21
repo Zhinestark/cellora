@@ -21,6 +21,12 @@ function txt_clean(s) {
 	return string_trim(out);
 }
 function ui_btn(xx, yy, w, h, act, enabled = true) {
+	var C = global.ui_clip;
+	if (C != undefined) {   // dentro de un panel recortado solo cuenta la parte visible
+		var x2 = min(xx + w, C[0] + C[2]), y2 = min(yy + h, C[1] + C[3]);
+		xx = max(xx, C[0]); yy = max(yy, C[1]); w = x2 - xx; h = y2 - yy;
+		if (w <= 0 || h <= 0) return false;
+	}
 	array_push(global.ui_btns, { x: xx, y: yy, w: w, h: h, act: act, en: enabled });
 	return point_in_rectangle(ST.mouse.x, ST.mouse.y, xx, yy, xx + w, yy + h);
 }

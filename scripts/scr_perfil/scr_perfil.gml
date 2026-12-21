@@ -132,6 +132,7 @@ function loadProfile() {
 
 function saveProfile() {
 	commitLook();
+	if (variable_global_exists("selftest") && global.selftest >= 0) return;   // la prueba automática no toca la partida guardada
 	var raw = json_stringify(global.profile);
 	if (file_exists(PERFIL_ARCHIVO)) {
 		var cur = archivo_leer_texto(PERFIL_ARCHIVO);

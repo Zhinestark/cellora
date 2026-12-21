@@ -12,7 +12,7 @@ function juego_iniciar() {
 	global.tut = { active: false, ev: { shots: 0, dash: 0, skill: 0 } };
 	global.hudTick = 0;
 	global.selftest = -1;
-	for (var i = 1; i <= parameter_count(); i++) if (parameter_string(i) == "-selftest") global.selftest = 720;
+	for (var i = 1; i <= parameter_count(); i++) if (parameter_string(i) == "-selftest") global.selftest = 0;
 }
 function runPlayer() {
 	var ag = global.state.agents;
@@ -42,15 +42,28 @@ function juego_paso() {
 	} else updateCellAnim(ST.scopeAnim, dt);
 	hud_tick(dt);
 	audio_paso();
-	if (global.selftest > 0) {
-		global.selftest--;
-		if (global.selftest == 700) screen_save("selftest_lobby.png");
-		if (global.selftest == 690 && ST.mode == "lobby") { ST.custom.role = "engineer"; startMatch(); ST.autoFire = true; }
-		if (global.selftest == 200 && ST.run != undefined) { ST.run.skillPoints = 3; statDockOnLevelUp(); ST.allyMother.stage = 2; }
-		if (global.selftest == 100) { var pp = runPlayer(); if (pp != undefined) { pp.x += 900; pp.y -= 700; } }
-		if (global.selftest == 50) show_debug_message("SELFTEST sd=" + json_stringify({ open: global.sd.open, pinned: global.sd.pinned, pts: ST.run != undefined ? ST.run.skillPoints : -1 }));
-		if (global.selftest == 0) { screen_save("selftest.png"); game_end(); }
+	if (global.selftest >= 0) selftest_paso();
+}
+/// Prueba automática (-selftest): recorre el laboratorio, abre un cofre y juega unos segundos guardando capturas.
+function selftest_paso() {
+	var f = global.selftest++;
+	var shots = [[30, "play"], [60, "shop"], [90, "locker"], [120, "char"], [150, "squad"], [180, "quests"]];
+	for (var i = 0; i < array_length(shots); i++) {
+		if (f == shots[i][0] - 10) { global.lab.tab = shots[i][1]; if (shots[i][1] == "locker") global.lab.editorCat = "eyes"; }
+		if (f == shots[i][0]) screen_save("selftest_lab_" + shots[i][1] + ".png");
 	}
+	if (f == 200) { PF.dna += 2000; PF.gems += 400; global.lab.tab = "shop"; openChest("cosmetic", 2, "buy"); }
+	if (f == 260) screen_save("selftest_chest_open.png");
+	if (f == 420) screen_save("selftest_chest_cards.png");
+	if (f == 430) { reveal_action("skip"); reveal_action("done"); shop_action(["shop", "info", "habitat", "3"]); }
+	if (f == 450) screen_save("selftest_modal.png");
+	if (f == 460) { lab_modal_close(); global.lab.tab = "char"; ST.inspectRace = "fungus"; lab_modal("rolestats", { w: 520 }); }
+	if (f == 480) screen_save("selftest_rolestats.png");
+	if (f == 490) { lab_modal_close(); global.lab.tab = "play"; ST.custom.role = "engineer"; ST.inspectRace = ST.custom.race; startMatch(); ST.autoFire = true; }
+	if (f == 1000 && ST.run != undefined) { ST.run.skillPoints = 3; statDockOnLevelUp(); ST.allyMother.stage = 2; }
+	if (f == 1100) { var pp = runPlayer(); if (pp != undefined) { pp.x += 900; pp.y -= 700; } }
+	if (f == 1150) show_debug_message("SELFTEST sd=" + json_stringify({ open: global.sd.open, pinned: global.sd.pinned, pts: ST.run != undefined ? ST.run.skillPoints : -1 }));
+	if (f == 1200) { screen_save("selftest.png"); game_end(); }
 }
 function juego_dibujar() {
 	global.ui_btns = [];
