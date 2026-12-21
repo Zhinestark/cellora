@@ -1,0 +1,26 @@
+{
+  "$GMSound":"v2",
+  "%Name":"snd_ui_06_error_sin_recursos",
+  "audioGroupId":{
+    "name":"audiogroup_default",
+    "path":"audiogroups/audiogroup_default",
+  },
+  "bitDepth":1,
+  "channelFormat":0,
+  "compression":0,
+  "compressionQuality":4,
+  "conversionMode":0,
+  "duration":0.39,
+  "exportDir":"",
+  "name":"snd_ui_06_error_sin_recursos",
+  "parent":{
+    "name":"Efectos",
+    "path":"folders/Sonidos/Efectos.yy",
+  },
+  "preload":true,
+  "resourceType":"GMSound",
+  "resourceVersion":"2.0",
+  "sampleRate":44100,
+  "soundFile":"snd_ui_06_error_sin_recursos.ogg",
+  "volume":1.0,
+}

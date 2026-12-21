@@ -1,0 +1,26 @@
+{
+  "$GMSound":"v2",
+  "%Name":"snd_ui_07_notificacion",
+  "audioGroupId":{
+    "name":"audiogroup_default",
+    "path":"audiogroups/audiogroup_default",
+  },
+  "bitDepth":1,
+  "channelFormat":0,
+  "compression":0,
+  "compressionQuality":4,
+  "conversionMode":0,
+  "duration":0.36,
+  "exportDir":"",
+  "name":"snd_ui_07_notificacion",
+  "parent":{
+    "name":"Efectos",
+    "path":"folders/Sonidos/Efectos.yy",
+  },
+  "preload":true,
+  "resourceType":"GMSound",
+  "resourceVersion":"2.0",
+  "sampleRate":44100,
+  "soundFile":"snd_ui_07_notificacion.ogg",
+  "volume":1.0,
+}

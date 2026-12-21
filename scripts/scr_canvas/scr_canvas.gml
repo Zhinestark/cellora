@@ -1,0 +1,719 @@
+/// scr_canvas — Emulación del contexto 2D de <canvas> sobre GameMaker.
+/// El juego original dibuja todo con la API de canvas (rutas, arcos, degradados, transformaciones).
+/// Estas funciones reproducen ese modelo para poder portar el arte sin cambiar su aspecto.
+/// Convención: el contexto es global (el destino actual: pantalla o un lienzo/superficie).
+
+#macro TAU 6.283185307179586
+#macro CV_MAXV 960
+
+function cv_init() {
+	global.cv_col_cache = ds_map_create();
+	global.cv = cv_state_new();
+	global.cv_stack = [];
+	global.cv_targets = [];
+	global.cv_path = [];        // subrutas: arrays planos [x0,y0,x1,y1,...]
+	global.cv_closed = [];      // si cada subruta está cerrada
+	global.cv_cur = -1;         // índice de la subruta actual
+	global.cv_fonts = ds_map_create();
+	global.cv_font_files = {
+		ps2p: "fonts/pressstart2p.ttf",
+		silk: "fonts/silkscreen.ttf",
+		silkb: "fonts/silkscreen_bold.ttf",
+		lilita: "fonts/lilitaone.ttf"
+	};
+	global.cv_measure_font = -1;
+}
+
+function cv_state_new() {
+	return {
+		m: [1, 0, 0, 1, 0, 0],      // matriz afín a,b,c,d,e,f
+		fill_c: c_black, fill_a: 1, fill_g: undefined,
+		stroke_c: c_black, stroke_a: 1, stroke_g: undefined,
+		lw: 1, alpha: 1,
+		cap: "butt", join: "miter",
+		dash: [],
+		font_key: "ps2p", font_px: 10, font_bold: false, font: -1,
+		align: "start", baseline: "alphabetic",
+		add: false
+	};
+}
+
+function cv_state_copy(s) {
+	return {
+		m: [s.m[0], s.m[1], s.m[2], s.m[3], s.m[4], s.m[5]],
+		fill_c: s.fill_c, fill_a: s.fill_a, fill_g: s.fill_g,
+		stroke_c: s.stroke_c, stroke_a: s.stroke_a, stroke_g: s.stroke_g,
+		lw: s.lw, alpha: s.alpha, cap: s.cap, join: s.join, dash: s.dash,
+		font_key: s.font_key, font_px: s.font_px, font_bold: s.font_bold, font: s.font,
+		align: s.align, baseline: s.baseline, add: s.add
+	};
+}
+
+// ---------- Colores CSS ----------
+/// Devuelve [color_gm, alpha] para una cadena CSS (#rgb, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), nombres)
+function css_col(str) {
+	if (!is_string(str)) return [c_white, 1];
+	var hit = global.cv_col_cache[? str];
+	if (hit != undefined) return hit;
+	var s = string_lower(string_trim(str));
+	var r = 0, g = 0, b = 0, a = 1;
+	if (string_char_at(s, 1) == "#") {
+		var h = string_delete(s, 1, 1);
+		var L = string_length(h);
+		if (L == 3 || L == 4) {
+			r = hex_val(string_char_at(h, 1)) * 17; g = hex_val(string_char_at(h, 2)) * 17; b = hex_val(string_char_at(h, 3)) * 17;
+			if (L == 4) a = hex_val(string_char_at(h, 4)) * 17 / 255;
+		} else {
+			r = hex_val(string_copy(h, 1, 2)); g = hex_val(string_copy(h, 3, 2)); b = hex_val(string_copy(h, 5, 2));
+			if (L >= 8) a = hex_val(string_copy(h, 7, 2)) / 255;
+		}
+	} else if (string_pos("rgb", s) == 1) {
+		var inside = string_copy(s, string_pos("(", s) + 1, string_pos(")", s) - string_pos("(", s) - 1);
+		inside = string_replace_all(inside, "/", ",");
+		inside = string_replace_all(inside, " ", ",");
+		var parts = css_split_nums(inside);
+		r = parts[0]; g = parts[1]; b = parts[2]; if (array_length(parts) > 3) a = parts[3];
+	} else if (string_pos("hsl", s) == 1) {
+		var inside2 = string_copy(s, string_pos("(", s) + 1, string_pos(")", s) - string_pos("(", s) - 1);
+		inside2 = string_replace_all(inside2, "%", "");
+		inside2 = string_replace_all(inside2, "deg", "");
+		inside2 = string_replace_all(inside2, "/", ",");
+		inside2 = string_replace_all(inside2, " ", ",");
+		var p2 = css_split_nums(inside2);
+		var rgb = hsl_to_rgb(p2[0], p2[1] / 100, p2[2] / 100);
+		r = rgb[0]; g = rgb[1]; b = rgb[2]; if (array_length(p2) > 3) a = p2[3];
+	} else {
+		switch (s) {
+			case "white": r = 255; g = 255; b = 255; break;
+			case "black": break;
+			case "transparent": a = 0; break;
+			case "red": r = 255; break;
+			case "gold": r = 255; g = 215; break;
+			case "yellow": r = 255; g = 255; break;
+			case "orange": r = 255; g = 165; break;
+			case "cyan": g = 255; b = 255; break;
+			case "lime": g = 255; break;
+			default: r = 255; g = 255; b = 255; break;
+		}
+	}
+	var out = [make_color_rgb(clamp(round(r), 0, 255), clamp(round(g), 0, 255), clamp(round(b), 0, 255)), clamp(a, 0, 1)];
+	global.cv_col_cache[? str] = out;
+	return out;
+}
+
+function css_split_nums(s) {
+	var arr = string_split(s, ",", true);
+	var out = [];
+	for (var i = 0; i < array_length(arr); i++) {
+		var t = string_trim(arr[i]);
+		if (t == "") continue;
+		var pct = string_pos("%", t) > 0;
+		t = string_replace_all(t, "%", "");
+		var v = real(t);
+		if (pct && array_length(out) == 3) v = v / 100;
+		array_push(out, v);
+	}
+	while (array_length(out) < 3) array_push(out, 0);
+	return out;
+}
+
+function hex_val(h) {
+	var v = 0;
+	for (var i = 1; i <= string_length(h); i++) {
+		var ch = ord(string_char_at(h, i));
+		var d = 0;
+		if (ch >= 48 && ch <= 57) d = ch - 48;
+		else if (ch >= 97 && ch <= 102) d = ch - 87;
+		else if (ch >= 65 && ch <= 70) d = ch - 55;
+		v = v * 16 + d;
+	}
+	return v;
+}
+
+function hsl_to_rgb(h, s, l) {
+	h = ((h mod 360) + 360) mod 360;
+	var c = (1 - abs(2 * l - 1)) * s;
+	var xx = c * (1 - abs(((h / 60) mod 2) - 1));
+	var m = l - c / 2;
+	var r = 0, g = 0, b = 0;
+	if (h < 60) { r = c; g = xx; }
+	else if (h < 120) { r = xx; g = c; }
+	else if (h < 180) { g = c; b = xx; }
+	else if (h < 240) { g = xx; b = c; }
+	else if (h < 300) { r = xx; b = c; }
+	else { r = c; b = xx; }
+	return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+
+// ---------- Estilos ----------
+/// fillStyle = cadena CSS o degradado
+function cv_fill_style(v) {
+	var s = global.cv;
+	if (is_struct(v)) { s.fill_g = v; }
+	else { var cc = css_col(v); s.fill_c = cc[0]; s.fill_a = cc[1]; s.fill_g = undefined; }
+}
+function cv_stroke_style(v) {
+	var s = global.cv;
+	if (is_struct(v)) { s.stroke_g = v; }
+	else { var cc = css_col(v); s.stroke_c = cc[0]; s.stroke_a = cc[1]; s.stroke_g = undefined; }
+}
+function cv_line_width(w) { global.cv.lw = w; }
+function cv_alpha(a) { global.cv.alpha = clamp(a, 0, 1); }
+function cv_get_alpha() { return global.cv.alpha; }
+function cv_line_cap(c) { global.cv.cap = c; }
+function cv_line_join(j) { global.cv.join = j; }
+function cv_line_dash(arr) { global.cv.dash = arr; }
+function cv_additive(on) { global.cv.add = on; }
+
+/// font: familia ("ps2p","silk","silkb","lilita"), tamaño en px
+function cv_font(key, px) {
+	var s = global.cv;
+	s.font_key = key; s.font_px = max(1, round(px));
+	s.font = cv_get_font(key, s.font_px);
+}
+function cv_get_font(key, px) {
+	var fid = key + "_" + string(px);
+	var f = global.cv_fonts[? fid];
+	if (f == undefined) {
+		var file = variable_struct_get(global.cv_font_files, key);
+		if (file == undefined) file = global.cv_font_files.ps2p;
+		f = font_add(file, px, false, false, 32, 0x24FF);
+		if (f == -1) f = fnt_fallback_get();
+		global.cv_fonts[? fid] = f;
+	}
+	return f;
+}
+function fnt_fallback_get() { return -1; }
+function cv_text_align(a) { global.cv.align = a; }
+function cv_text_baseline(b) { global.cv.baseline = b; }
+
+// ---------- Degradados ----------
+function cv_radial(x0, y0, r0, x1, y1, r1) {
+	return { kind: 1, x0: x0, y0: y0, r0: r0, x1: x1, y1: y1, r1: r1, stops: [],
+		add: function(t, col) { var cc = css_col(col); array_push(stops, [t, cc[0], cc[1]]); return self; } };
+}
+function cv_linear(x0, y0, x1, y1) {
+	return { kind: 0, x0: x0, y0: y0, x1: x1, y1: y1, stops: [],
+		add: function(t, col) { var cc = css_col(col); array_push(stops, [t, cc[0], cc[1]]); return self; } };
+}
+/// Evalúa el degradado en (px,py) → [color, alpha]
+function cv_grad_eval(g, px, py) {
+	var t = 0;
+	if (g.kind == 0) {
+		var dx = g.x1 - g.x0, dy = g.y1 - g.y0, L2 = dx * dx + dy * dy;
+		t = L2 > 0 ? ((px - g.x0) * dx + (py - g.y0) * dy) / L2 : 0;
+	} else {
+		var cdx = g.x1 - g.x0, cdy = g.y1 - g.y0, dr = g.r1 - g.r0;
+		var pdx = px - g.x0, pdy = py - g.y0;
+		var A = cdx * cdx + cdy * cdy - dr * dr;
+		var B = pdx * cdx + pdy * cdy + g.r0 * dr;
+		var C = pdx * pdx + pdy * pdy - g.r0 * g.r0;
+		if (abs(A) < 0.0001) { t = B != 0 ? C / (2 * B) : 0; }
+		else {
+			var disc = B * B - A * C;
+			if (disc < 0) t = 1;
+			else {
+				var sq = sqrt(disc);
+				var t1 = (B + sq) / A, t2 = (B - sq) / A;
+				t = max(t1, t2);
+				if (g.r0 + t * dr < 0) t = min(t1, t2);
+			}
+		}
+	}
+	t = clamp(t, 0, 1);
+	var st = g.stops, n = array_length(st);
+	if (n == 0) return [c_black, 0];
+	if (t <= st[0][0]) return [st[0][1], st[0][2]];
+	for (var i = 1; i < n; i++) {
+		if (t <= st[i][0]) {
+			var a = st[i - 1], b = st[i];
+			var k = (b[0] - a[0]) > 0 ? (t - a[0]) / (b[0] - a[0]) : 0;
+			return [merge_color(a[1], b[1], k), lerp(a[2], b[2], k)];
+		}
+	}
+	return [st[n - 1][1], st[n - 1][2]];
+}
+
+// ---------- Transformaciones ----------
+function cv_save() { array_push(global.cv_stack, cv_state_copy(global.cv)); }
+function cv_restore() {
+	if (array_length(global.cv_stack) > 0) { global.cv = array_pop(global.cv_stack); cv_apply_matrix(); }
+}
+function cv_apply_matrix() {
+	var m = global.cv.m;
+	matrix_set(matrix_world, [m[0], m[1], 0, 0, m[2], m[3], 0, 0, 0, 0, 1, 0, m[4], m[5], 0, 1]);
+}
+function cv_translate(tx, ty) {
+	var m = global.cv.m;
+	m[@ 4] += m[0] * tx + m[2] * ty;
+	m[@ 5] += m[1] * tx + m[3] * ty;
+	cv_apply_matrix();
+}
+function cv_scale(sx, sy) {
+	if (sy == undefined) sy = sx;
+	var m = global.cv.m;
+	m[@ 0] *= sx; m[@ 1] *= sx; m[@ 2] *= sy; m[@ 3] *= sy;
+	cv_apply_matrix();
+}
+function cv_rotate(t) {
+	var m = global.cv.m, cs = cos(t), sn = sin(t);
+	var a = m[0], b = m[1], c = m[2], d = m[3];
+	m[@ 0] = a * cs + c * sn; m[@ 1] = b * cs + d * sn;
+	m[@ 2] = -a * sn + c * cs; m[@ 3] = -b * sn + d * cs;
+	cv_apply_matrix();
+}
+function cv_set_transform(a, b, c, d, e, f) {
+	var m = global.cv.m;
+	m[@ 0] = a; m[@ 1] = b; m[@ 2] = c; m[@ 3] = d; m[@ 4] = e; m[@ 5] = f;
+	cv_apply_matrix();
+}
+function cv_reset_transform() { cv_set_transform(1, 0, 0, 1, 0, 0); }
+function cv_scale_factor() { var m = global.cv.m; return sqrt(abs(m[0] * m[3] - m[1] * m[2])); }
+
+// ---------- Rutas ----------
+function cv_begin() { global.cv_path = []; global.cv_closed = []; global.cv_cur = -1; }
+function cv_move(xx, yy) {
+	array_push(global.cv_path, [xx, yy]);
+	array_push(global.cv_closed, false);
+	global.cv_cur = array_length(global.cv_path) - 1;
+}
+function cv_line(xx, yy) {
+	if (global.cv_cur < 0) { cv_move(xx, yy); return; }
+	var p = global.cv_path[global.cv_cur];
+	array_push(p, xx, yy);
+}
+function cv_close() {
+	if (global.cv_cur < 0) return;
+	global.cv_closed[global.cv_cur] = true;
+	var p = global.cv_path[global.cv_cur];
+	// tras closePath, la siguiente línea empieza en el primer punto
+	cv_move(p[0], p[1]);
+}
+function cv_arc_segs(r, sweep) {
+	var px = r * cv_scale_factor();
+	return clamp(ceil(abs(sweep) * px / 3), 4, 72);
+}
+/// arc(xx,yy,r,a0,a1,ccw) — igual que canvas
+function cv_arc(xx, yy, r, a0, a1, ccw = false) {
+	r = max(0, r);
+	var sweep;
+	if (!ccw) {
+		sweep = a1 - a0;
+		if (sweep >= TAU) sweep = TAU;
+		else if (sweep < 0) { sweep = sweep mod TAU; if (sweep < 0) sweep += TAU; }
+	} else {
+		sweep = a1 - a0;
+		if (sweep <= -TAU) sweep = -TAU;
+		else if (sweep > 0) { sweep = sweep mod TAU; if (sweep > 0) sweep -= TAU; }
+	}
+	var n = cv_arc_segs(r, sweep);
+	for (var i = 0; i <= n; i++) {
+		var a = a0 + sweep * i / n;
+		var px = xx + cos(a) * r, py = yy + sin(a) * r;
+		if (i == 0) { if (global.cv_cur < 0) cv_move(px, py); else cv_line(px, py); }
+		else cv_line(px, py);
+	}
+}
+/// ellipse(xx,yy,rx,ry,rot,a0,a1,ccw)
+function cv_ellipse(xx, yy, rx, ry, rot, a0, a1, ccw = false) {
+	rx = max(0, rx); ry = max(0, ry);
+	var sweep = a1 - a0;
+	if (!ccw) { if (sweep >= TAU) sweep = TAU; else if (sweep < 0) { sweep = sweep mod TAU; if (sweep < 0) sweep += TAU; } }
+	else { if (sweep <= -TAU) sweep = -TAU; else if (sweep > 0) { sweep = sweep mod TAU; if (sweep > 0) sweep -= TAU; } }
+	var n = cv_arc_segs(max(rx, ry), sweep);
+	var cr = cos(rot), sr = sin(rot);
+	for (var i = 0; i <= n; i++) {
+		var a = a0 + sweep * i / n;
+		var ex = cos(a) * rx, ey = sin(a) * ry;
+		var px = xx + ex * cr - ey * sr, py = yy + ex * sr + ey * cr;
+		if (i == 0) { if (global.cv_cur < 0) cv_move(px, py); else cv_line(px, py); }
+		else cv_line(px, py);
+	}
+}
+function cv_quad(cpx, cpy, xx, yy) {
+	if (global.cv_cur < 0) cv_move(cpx, cpy);
+	var p = global.cv_path[global.cv_cur], L = array_length(p);
+	var x0 = p[L - 2], y0 = p[L - 1];
+	var n = clamp(ceil((point_distance(x0, y0, cpx, cpy) + point_distance(cpx, cpy, xx, yy)) * cv_scale_factor() / 4), 3, 32);
+	for (var i = 1; i <= n; i++) {
+		var t = i / n, u = 1 - t;
+		array_push(p, u * u * x0 + 2 * u * t * cpx + t * t * xx, u * u * y0 + 2 * u * t * cpy + t * t * yy);
+	}
+}
+function cv_bezier(c1x, c1y, c2x, c2y, xx, yy) {
+	if (global.cv_cur < 0) cv_move(c1x, c1y);
+	var p = global.cv_path[global.cv_cur], L = array_length(p);
+	var x0 = p[L - 2], y0 = p[L - 1];
+	var n = clamp(ceil((point_distance(x0, y0, c1x, c1y) + point_distance(c1x, c1y, c2x, c2y) + point_distance(c2x, c2y, xx, yy)) * cv_scale_factor() / 4), 4, 40);
+	for (var i = 1; i <= n; i++) {
+		var t = i / n, u = 1 - t;
+		var a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+		array_push(p, a * x0 + b * c1x + c * c2x + d * xx, a * y0 + b * c1y + c * c2y + d * yy);
+	}
+}
+function cv_rect(xx, yy, w, h) {
+	cv_move(xx, yy); cv_line(xx + w, yy); cv_line(xx + w, yy + h); cv_line(xx, yy + h); cv_close();
+}
+function cv_round_rect(xx, yy, w, h, r) {
+	if (is_array(r)) r = r[0];
+	r = min(r, abs(w) / 2, abs(h) / 2);
+	cv_move(xx + r, yy);
+	cv_line(xx + w - r, yy); cv_arc(xx + w - r, yy + r, r, -pi / 2, 0);
+	cv_line(xx + w, yy + h - r); cv_arc(xx + w - r, yy + h - r, r, 0, pi / 2);
+	cv_line(xx + r, yy + h); cv_arc(xx + r, yy + h - r, r, pi / 2, pi);
+	cv_line(xx, yy + r); cv_arc(xx + r, yy + r, r, pi, pi * 1.5);
+	cv_close();
+}
+
+// ---------- Relleno ----------
+function cv_blend_begin() { if (global.cv.add) gpu_set_blendmode(bm_add); }
+function cv_blend_end() { if (global.cv.add) gpu_set_blendmode(bm_normal); }
+
+function cv_fill() {
+	var s = global.cv;
+	var ga = s.alpha;
+	if (ga <= 0) return;
+	cv_blend_begin();
+	var nsub = array_length(global.cv_path);
+	for (var k = 0; k < nsub; k++) {
+		var p = global.cv_path[k];
+		var n = array_length(p) div 2;
+		// quitar el punto final duplicado
+		if (n >= 2 && p[0] == p[(n - 1) * 2] && p[1] == p[(n - 1) * 2 + 1]) n--;
+		if (n < 3) continue;
+		if (s.fill_g != undefined) cv_fill_grad_poly(p, n, s.fill_g, ga);
+		else cv_fill_poly(p, n, s.fill_c, s.fill_a * ga);
+	}
+	cv_blend_end();
+}
+
+function cv_poly_is_convex(p, n) {
+	var sgn0 = 0;
+	for (var i = 0; i < n; i++) {
+		var i1 = (i + 1) mod n, i2 = (i + 2) mod n;
+		var ax = p[i1 * 2] - p[i * 2], ay = p[i1 * 2 + 1] - p[i * 2 + 1];
+		var bx = p[i2 * 2] - p[i1 * 2], by = p[i2 * 2 + 1] - p[i1 * 2 + 1];
+		var cr = ax * by - ay * bx;
+		if (abs(cr) < 0.000001) continue;
+		var sg = cr > 0 ? 1 : -1;
+		if (sgn0 == 0) sgn0 = sg; else if (sg != sgn0) return false;
+	}
+	return true;
+}
+
+function cv_fill_poly(p, n, col, a) {
+	if (a <= 0) return;
+	if (cv_poly_is_convex(p, n)) {
+		draw_primitive_begin(pr_trianglelist);
+		var cnt = 0;
+		for (var i = 1; i < n - 1; i++) {
+			draw_vertex_color(p[0], p[1], col, a);
+			draw_vertex_color(p[i * 2], p[i * 2 + 1], col, a);
+			draw_vertex_color(p[i * 2 + 2], p[i * 2 + 3], col, a);
+			cnt += 3;
+			if (cnt >= CV_MAXV) { draw_primitive_end(); draw_primitive_begin(pr_trianglelist); cnt = 0; }
+		}
+		draw_primitive_end();
+	} else {
+		var tris = cv_earclip(p, n);
+		draw_primitive_begin(pr_trianglelist);
+		var cnt2 = 0;
+		for (var j = 0; j < array_length(tris); j++) {
+			var t = tris[j];
+			draw_vertex_color(p[t * 2], p[t * 2 + 1], col, a);
+			cnt2++;
+			if (cnt2 >= CV_MAXV && (cnt2 mod 3) == 0) { draw_primitive_end(); draw_primitive_begin(pr_trianglelist); cnt2 = 0; }
+		}
+		draw_primitive_end();
+	}
+}
+
+/// Triangulación por recorte de orejas (polígonos cóncavos). Devuelve índices.
+function cv_earclip(p, n) {
+	var idx = array_create(n);
+	var area = 0;
+	for (var i = 0; i < n; i++) {
+		idx[i] = i;
+		var j = (i + 1) mod n;
+		area += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1];
+	}
+	var ccw = area > 0;
+	var out = [];
+	var guard = 0;
+	var m = n;
+	var v = 0;
+	while (m > 3 && guard < n * n) {
+		guard++;
+		var i0 = idx[(v + m - 1) mod m], i1 = idx[v mod m], i2 = idx[(v + 1) mod m];
+		var ax = p[i0 * 2], ay = p[i0 * 2 + 1], bx = p[i1 * 2], by = p[i1 * 2 + 1], cx = p[i2 * 2], cy = p[i2 * 2 + 1];
+		var cr = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+		var isEar = ccw ? cr > 0 : cr < 0;
+		if (isEar) {
+			for (var q = 0; q < m; q++) {
+				var iq = idx[q];
+				if (iq == i0 || iq == i1 || iq == i2) continue;
+				if (cv_point_in_tri(p[iq * 2], p[iq * 2 + 1], ax, ay, bx, by, cx, cy)) { isEar = false; break; }
+			}
+		}
+		if (isEar) {
+			array_push(out, i0, i1, i2);
+			array_delete(idx, v mod m, 1);
+			m--;
+			v = max(0, v - 1);
+		} else v = (v + 1) mod m;
+	}
+	if (m == 3) array_push(out, idx[0], idx[1], idx[2]);
+	else if (m > 3) { // no se pudo (polígono que se cruza): abanico de reserva
+		for (var f = 1; f < m - 1; f++) array_push(out, idx[0], idx[f], idx[f + 1]);
+	}
+	return out;
+}
+function cv_point_in_tri(px, py, ax, ay, bx, by, cx, cy) {
+	var d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+	var d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+	var d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+	var neg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+	var pos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+	return !(neg && pos);
+}
+
+/// Relleno con degradado: anillos concéntricos desde el centroide (aproxima el degradado por vértice)
+function cv_fill_grad_poly(p, n, g, ga) {
+	var cx = 0, cy = 0;
+	for (var i = 0; i < n; i++) { cx += p[i * 2]; cy += p[i * 2 + 1]; }
+	cx /= n; cy /= n;
+	var R = 5;
+	draw_primitive_begin(pr_trianglelist);
+	var cnt = 0;
+	var cc = cv_grad_eval(g, cx, cy);
+	for (var ring = 0; ring < R; ring++) {
+		var t0 = ring / R, t1 = (ring + 1) / R;
+		for (var i2 = 0; i2 < n; i2++) {
+			var j = (i2 + 1) mod n;
+			var ax = p[i2 * 2], ay = p[i2 * 2 + 1], bx = p[j * 2], by = p[j * 2 + 1];
+			var ax1 = cx + (ax - cx) * t1, ay1 = cy + (ay - cy) * t1, bx1 = cx + (bx - cx) * t1, by1 = cy + (by - cy) * t1;
+			var c1a = cv_grad_eval(g, ax1, ay1), c1b = cv_grad_eval(g, bx1, by1);
+			if (ring == 0) {
+				draw_vertex_color(cx, cy, cc[0], cc[1] * ga);
+				draw_vertex_color(ax1, ay1, c1a[0], c1a[1] * ga);
+				draw_vertex_color(bx1, by1, c1b[0], c1b[1] * ga);
+				cnt += 3;
+			} else {
+				var ax0 = cx + (ax - cx) * t0, ay0 = cy + (ay - cy) * t0, bx0 = cx + (bx - cx) * t0, by0 = cy + (by - cy) * t0;
+				var c0a = cv_grad_eval(g, ax0, ay0), c0b = cv_grad_eval(g, bx0, by0);
+				draw_vertex_color(ax0, ay0, c0a[0], c0a[1] * ga);
+				draw_vertex_color(ax1, ay1, c1a[0], c1a[1] * ga);
+				draw_vertex_color(bx1, by1, c1b[0], c1b[1] * ga);
+				draw_vertex_color(ax0, ay0, c0a[0], c0a[1] * ga);
+				draw_vertex_color(bx1, by1, c1b[0], c1b[1] * ga);
+				draw_vertex_color(bx0, by0, c0b[0], c0b[1] * ga);
+				cnt += 6;
+			}
+			if (cnt >= CV_MAXV) { draw_primitive_end(); draw_primitive_begin(pr_trianglelist); cnt = 0; }
+		}
+	}
+	draw_primitive_end();
+}
+
+// ---------- Trazo ----------
+function cv_stroke() {
+	var s = global.cv;
+	var ga = s.alpha;
+	if (ga <= 0 || s.lw <= 0) return;
+	var col = s.stroke_c, a = s.stroke_a * ga;
+	if (s.stroke_g != undefined) { var st = s.stroke_g.stops; if (array_length(st) > 0) { col = st[0][1]; a = st[0][2] * ga; } }
+	if (a <= 0) return;
+	cv_blend_begin();
+	var nsub = array_length(global.cv_path);
+	for (var k = 0; k < nsub; k++) {
+		var p = global.cv_path[k];
+		var n = array_length(p) div 2;
+		if (n < 2) continue;
+		var closed = global.cv_closed[k];
+		var pts = p;
+		if (closed) { pts = array_create(n * 2 + 2); array_copy(pts, 0, p, 0, n * 2); pts[n * 2] = p[0]; pts[n * 2 + 1] = p[1]; n++; }
+		if (array_length(s.dash) > 0) cv_stroke_dashed(pts, n, col, a, s);
+		else cv_stroke_poly(pts, n, col, a, s, closed);
+	}
+	cv_blend_end();
+}
+
+function cv_stroke_poly(p, n, col, a, s, closed) {
+	var hw = s.lw / 2;
+	var sc = cv_scale_factor();
+	var roundj = (s.join == "round" || s.cap == "round" || hw * sc > 1.5);
+	draw_primitive_begin(pr_trianglelist);
+	var cnt = 0;
+	for (var i = 0; i < n - 1; i++) {
+		var x0 = p[i * 2], y0 = p[i * 2 + 1], x1 = p[i * 2 + 2], y1 = p[i * 2 + 3];
+		var dx = x1 - x0, dy = y1 - y0, L = sqrt(dx * dx + dy * dy);
+		if (L < 0.00001) continue;
+		var nx = -dy / L * hw, ny = dx / L * hw;
+		if (s.cap == "square" && !closed) {
+			var ex = dx / L * hw, ey = dy / L * hw;
+			if (i == 0) { x0 -= ex; y0 -= ey; }
+			if (i == n - 2) { x1 += ex; y1 += ey; }
+		}
+		draw_vertex_color(x0 + nx, y0 + ny, col, a); draw_vertex_color(x1 + nx, y1 + ny, col, a); draw_vertex_color(x1 - nx, y1 - ny, col, a);
+		draw_vertex_color(x0 + nx, y0 + ny, col, a); draw_vertex_color(x1 - nx, y1 - ny, col, a); draw_vertex_color(x0 - nx, y0 - ny, col, a);
+		cnt += 6;
+		if (cnt >= CV_MAXV) { draw_primitive_end(); draw_primitive_begin(pr_trianglelist); cnt = 0; }
+	}
+	draw_primitive_end();
+	if (roundj && hw * sc > 0.9) {
+		var segs = clamp(ceil(hw * sc * 1.5), 6, 16);
+		var from = (s.cap == "round" && !closed) ? 0 : 1;
+		var to = (s.cap == "round" && !closed) ? n : n - 1;
+		draw_primitive_begin(pr_trianglelist);
+		cnt = 0;
+		for (var j = from; j < to; j++) {
+			var jx = p[j * 2], jy = p[j * 2 + 1];
+			for (var q = 0; q < segs; q++) {
+				var a0 = q / segs * TAU, a1 = (q + 1) / segs * TAU;
+				draw_vertex_color(jx, jy, col, a);
+				draw_vertex_color(jx + cos(a0) * hw, jy + sin(a0) * hw, col, a);
+				draw_vertex_color(jx + cos(a1) * hw, jy + sin(a1) * hw, col, a);
+				cnt += 3;
+				if (cnt >= CV_MAXV) { draw_primitive_end(); draw_primitive_begin(pr_trianglelist); cnt = 0; }
+			}
+		}
+		draw_primitive_end();
+	}
+}
+
+function cv_stroke_dashed(p, n, col, a, s) {
+	var dash = s.dash, nd = array_length(dash);
+	var di = 0, left = dash[0], on = true;
+	var seg = [];
+	for (var i = 0; i < n - 1; i++) {
+		var x0 = p[i * 2], y0 = p[i * 2 + 1], x1 = p[i * 2 + 2], y1 = p[i * 2 + 3];
+		var L = point_distance(x0, y0, x1, y1), pos = 0;
+		if (L <= 0) continue;
+		while (pos < L) {
+			var stepv = min(left, L - pos);
+			var t0 = pos / L, t1 = (pos + stepv) / L;
+			if (on) {
+				if (array_length(seg) == 0) array_push(seg, lerp(x0, x1, t0), lerp(y0, y1, t0));
+				array_push(seg, lerp(x0, x1, t1), lerp(y0, y1, t1));
+			}
+			pos += stepv; left -= stepv;
+			if (left <= 0.0001) {
+				if (on && array_length(seg) >= 4) cv_stroke_poly(seg, array_length(seg) div 2, col, a, s, false);
+				seg = [];
+				on = !on; di = (di + 1) mod nd; left = max(0.5, dash[di]);
+			}
+		}
+	}
+	if (on && array_length(seg) >= 4) cv_stroke_poly(seg, array_length(seg) div 2, col, a, s, false);
+}
+
+// ---------- Atajos ----------
+function cv_fill_rect(xx, yy, w, h) {
+	var s = global.cv;
+	if (s.fill_g != undefined) { cv_begin(); cv_rect(xx, yy, w, h); cv_fill(); return; }
+	var a = s.fill_a * s.alpha;
+	if (a <= 0) return;
+	cv_blend_begin();
+	draw_primitive_begin(pr_trianglestrip);
+	draw_vertex_color(xx, yy, s.fill_c, a); draw_vertex_color(xx + w, yy, s.fill_c, a);
+	draw_vertex_color(xx, yy + h, s.fill_c, a); draw_vertex_color(xx + w, yy + h, s.fill_c, a);
+	draw_primitive_end();
+	cv_blend_end();
+}
+function cv_stroke_rect(xx, yy, w, h) { cv_begin(); cv_rect(xx, yy, w, h); cv_stroke(); }
+/// clearRect: borra (en lienzos) o pinta transparente
+function cv_clear_rect(xx, yy, w, h) {
+	gpu_set_blendmode_ext(bm_zero, bm_zero);
+	draw_primitive_begin(pr_trianglestrip);
+	draw_vertex_color(xx, yy, c_black, 0); draw_vertex_color(xx + w, yy, c_black, 0);
+	draw_vertex_color(xx, yy + h, c_black, 0); draw_vertex_color(xx + w, yy + h, c_black, 0);
+	draw_primitive_end();
+	cv_target_blend();
+}
+/// Círculo relleno rápido
+function cv_circle(xx, yy, r) { cv_begin(); cv_arc(xx, yy, r, 0, TAU); cv_fill(); }
+
+// ---------- Texto ----------
+function cv_text_setup() {
+	var s = global.cv;
+	if (s.font == -1) s.font = cv_get_font(s.font_key, s.font_px);
+	draw_set_font(s.font);
+	var ha = fa_left;
+	if (s.align == "center") ha = fa_center; else if (s.align == "right" || s.align == "end") ha = fa_right;
+	var va = fa_bottom;
+	if (s.baseline == "middle") va = fa_middle; else if (s.baseline == "top" || s.baseline == "hanging") va = fa_top; else if (s.baseline == "bottom") va = fa_bottom;
+	draw_set_halign(ha); draw_set_valign(va);
+}
+function cv_fill_text(str, xx, yy) {
+	var s = global.cv;
+	var a = s.fill_a * s.alpha;
+	if (a <= 0) return;
+	var col = s.fill_c;
+	if (s.fill_g != undefined) { var st = s.fill_g.stops; if (array_length(st) > 0) col = st[array_length(st) - 1][1]; }
+	cv_text_setup();
+	draw_set_color(col); draw_set_alpha(a);
+	draw_text(xx, yy, string(str));
+	draw_set_alpha(1);
+}
+function cv_stroke_text(str, xx, yy) {
+	var s = global.cv;
+	var a = s.stroke_a * s.alpha;
+	if (a <= 0) return;
+	cv_text_setup();
+	draw_set_color(s.stroke_c); draw_set_alpha(a);
+	var w = max(1, round(s.lw / 2));
+	str = string(str);
+	for (var ox = -w; ox <= w; ox += w) for (var oy = -w; oy <= w; oy += w) if (ox != 0 || oy != 0) draw_text(xx + ox, yy + oy, str);
+	draw_set_alpha(1);
+}
+function cv_measure_text(str) {
+	var s = global.cv;
+	if (s.font == -1) s.font = cv_get_font(s.font_key, s.font_px);
+	draw_set_font(s.font);
+	return string_width(string(str));
+}
+
+// ---------- Lienzos (superficies) ----------
+/// Crea un lienzo fuera de pantalla
+function cv_canvas(w, h) { return { surf: -1, w: max(1, ceil(w)), h: max(1, ceil(h)) }; }
+function cv_canvas_ok(cvs) {
+	if (!surface_exists(cvs.surf)) { cvs.surf = surface_create(cvs.w, cvs.h); surface_set_target(cvs.surf); draw_clear_alpha(c_black, 0); surface_reset_target(); return false; }
+	return true;
+}
+/// Empieza a dibujar en un lienzo: guarda el contexto yy empieza con transformación identidad
+function cv_target_push(cvs, clear = false) {
+	cv_canvas_ok(cvs);
+	array_push(global.cv_targets, { st: global.cv, stack: global.cv_stack, path: global.cv_path, closed: global.cv_closed, cur: global.cv_cur });
+	global.cv = cv_state_new();
+	global.cv_stack = [];
+	surface_set_target(cvs.surf);
+	if (clear) draw_clear_alpha(c_black, 0);
+	cv_target_blend();
+	cv_apply_matrix();
+}
+function cv_target_pop() {
+	surface_reset_target();
+	var t = array_pop(global.cv_targets);
+	global.cv = t.st; global.cv_stack = t.stack; global.cv_path = t.path; global.cv_closed = t.closed; global.cv_cur = t.cur;
+	cv_target_blend();
+	cv_apply_matrix();
+}
+/// Mezcla correcta: en lienzos el alfa se acumula como en canvas (color premultiplicado)
+function cv_target_blend() {
+	if (array_length(global.cv_targets) > 0) gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_one, bm_inv_src_alpha);
+	else gpu_set_blendmode(bm_normal);
+}
+/// drawImage de un lienzo (premultiplicado) con la transformación actual
+function cv_draw_canvas(cvs, xx, yy, w = undefined, h = undefined) {
+	if (!surface_exists(cvs.surf)) return;
+	if (w == undefined) { w = cvs.w; h = cvs.h; }
+	var a = global.cv.alpha;
+	gpu_set_blendmode_ext(bm_one, bm_inv_src_alpha);
+	draw_surface_stretched_ext(cvs.surf, xx, yy, w, h, merge_color(c_black, c_white, a), a);
+	cv_target_blend();
+}
+/// drawImage de un sprite (alfa normal)
+function cv_draw_sprite(spr, sub, xx, yy, w = undefined, h = undefined) {
+	if (w == undefined) { w = sprite_get_width(spr); h = sprite_get_height(spr); }
+	draw_sprite_stretched_ext(spr, sub, xx, yy, w, h, c_white, global.cv.alpha);
+}

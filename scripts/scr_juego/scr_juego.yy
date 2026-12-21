@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_juego",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_juego",
+  "parent":{
+    "name":"Nucleo",
+    "path":"folders/Scripts/Nucleo.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

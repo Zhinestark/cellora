@@ -1,0 +1,26 @@
+{
+  "$GMSound":"v2",
+  "%Name":"snd_hab_01_cazador_impulso",
+  "audioGroupId":{
+    "name":"audiogroup_default",
+    "path":"audiogroups/audiogroup_default",
+  },
+  "bitDepth":1,
+  "channelFormat":0,
+  "compression":0,
+  "compressionQuality":4,
+  "conversionMode":0,
+  "duration":0.49,
+  "exportDir":"",
+  "name":"snd_hab_01_cazador_impulso",
+  "parent":{
+    "name":"Efectos",
+    "path":"folders/Sonidos/Efectos.yy",
+  },
+  "preload":true,
+  "resourceType":"GMSound",
+  "resourceVersion":"2.0",
+  "sampleRate":44100,
+  "soundFile":"snd_hab_01_cazador_impulso.ogg",
+  "volume":1.0,
+}

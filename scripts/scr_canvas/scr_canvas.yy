@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_canvas",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_canvas",
+  "parent":{
+    "name":"Nucleo",
+    "path":"folders/Scripts/Nucleo.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}
