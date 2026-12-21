@@ -12,6 +12,8 @@ function input_paso() {
 	K.left = keyboard_check(ord("A")) || keyboard_check(vk_left);
 	K.right = keyboard_check(ord("D")) || keyboard_check(vk_right);
 	if (!window_has_focus()) { M.down = false; }
+	if (keyboard_check_pressed(ord("M"))) audio_toggle_mute();
+	if (ST.mode == "lobby" && keyboard_check_pressed(vk_enter)) { lobby_action(["lob", "play"]); return; }
 
 	// clic: primero los botones del HUD
 	if (mouse_check_button_pressed(mb_left)) {

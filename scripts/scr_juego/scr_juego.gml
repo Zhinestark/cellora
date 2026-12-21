@@ -48,6 +48,7 @@ function juego_paso() {
 		if (global.selftest == 690 && ST.mode == "lobby") { ST.custom.role = "engineer"; startMatch(); ST.autoFire = true; }
 		if (global.selftest == 200 && ST.run != undefined) { ST.run.skillPoints = 3; statDockOnLevelUp(); ST.allyMother.stage = 2; }
 		if (global.selftest == 100) { var pp = runPlayer(); if (pp != undefined) { pp.x += 900; pp.y -= 700; } }
+		if (global.selftest == 50) show_debug_message("SELFTEST sd=" + json_stringify({ open: global.sd.open, pinned: global.sd.pinned, pts: ST.run != undefined ? ST.run.skillPoints : -1 }));
 		if (global.selftest == 0) { screen_save("selftest.png"); game_end(); }
 	}
 }

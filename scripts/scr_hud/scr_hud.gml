@@ -91,9 +91,10 @@ function sd_row(xx, yy, w, df, isRole, idx, roleCol, owned, showKeys) {
 	fill_r(xx + 2, yy + 2, w - 4, 23, (hov && can) || sel ? "rgba(28,18,52,.92)" : "rgba(8,15,27,.78)");
 	fill_r(xx + 2, yy + 2, 3, 23, col);
 	// icono: casilla de color con su glifo
-	fill_r(xx + 6, yy + 5, 17, 17, shadeHex(col, 0.45)); fill_r(xx + 7, yy + 6, 15, 15, col);
-	var gl = isRole ? string_copy(txt_clean(df.name), 1, 1) : string_copy(sget(df, "tag", "?"), 1, 1);
-	ui_text(gl, xx + 14.5, yy + 14, "#0a0611", 8, "center", "ps2p", "middle");
+	if (!draw_ico(df.id, xx + 5, yy + 4, 18)) {
+		fill_r(xx + 6, yy + 5, 17, 17, shadeHex(col, 0.45)); fill_r(xx + 7, yy + 6, 15, 15, col);
+		ui_text(string_copy(txt_clean(df.name), 1, 1), xx + 14.5, yy + 14, "#0a0611", 8, "center", "ps2p", "middle");
+	}
 	var nmax = w - 30 - (showKeys && !isRole ? 52 : 32);
 	var nm = string_upper(isRole ? txt_clean(df.name) : global.SD_LABEL[$ df.id]);
 	cv_font("silk", 9);
@@ -161,26 +162,42 @@ function drawStatDock(p, xx, ybottom) {
 	for (var l = 0; l < min(3, array_length(lines)); l++) ui_text(lines[l], xx + 8, iy + 5 + l * 12, info.c, 11, "left", "silk");
 }
 
-// ---------- HUD ----------
+// ---------- HUD (disposición "hud-v2" del original en PC) ----------
+function ico_sprite(name) { var s = asset_get_index("spr_ico_" + name); return (s >= 0 && asset_get_type("spr_ico_" + name) == asset_sprite) ? s : -1; }
+function draw_ico(name, xx, yy, size, alpha = 1) {
+	var s = ico_sprite(name);
+	if (s < 0) return false;
+	cv_alpha(alpha); cv_draw_sprite(s, 0, round(xx), round(yy), size, size); cv_alpha(1);
+	return true;
+}
+/// Iconos de herramienta de rol (ROLE_ICON_PIX: baliza, nodo, grito, martillo) cacheados como sprite
+function roleIconSprite(key) {
+	if (!variable_global_exists("ROLE_ICO_SPR")) global.ROLE_ICO_SPR = {};
+	var s = global.ROLE_ICO_SPR[$ key];
+	if (s != undefined) return s;
+	var df = global.ROLE_ICON_PIX[$ key];
+	if (df == undefined) return -1;
+	var cvs = cv_canvas(16, 16);
+	cv_target_push(cvs, true);
+	draw_char_rows(df.rows, 0, 0, 1, df.pal);
+	cv_target_pop();
+	s = sprite_create_from_surface(cvs.surf, 0, 0, 16, 16, false, false, 0, 0);
+	surface_free(cvs.surf);
+	global.ROLE_ICO_SPR[$ key] = s;
+	return s;
+}
 function hud_draw() {
 	var vw = view_w(), vh = view_h(), p = runPlayer(), am = ST.allyMother, em = ST.enemyMother;
 	if (am == undefined) return;
-	// barra superior: Madres
-	var tw = min(vw * 0.96, 760), tx = round(vw / 2 - tw / 2), ty = 10, th = 60;
-	px_box(tx, ty, tw, th, "rgba(11,19,33,0.9)");
-	var colW = (tw - 28 - 90) / 2;
-	var aNext = am.stage < 5 ? global.MOTHER_STAGES[am.stage].reqBio : global.MOTHER_STAGES[4].reqBio;
-	var eNext = em.stage < 5 ? global.MOTHER_STAGES[em.stage].reqBio : global.MOTHER_STAGES[4].reqBio;
-	var lx = tx + 14, rx = tx + 14 + colW + 90;
-	ui_text("MADRE ALIADA", lx, ty + 9, "#8cd9f8", 8); ui_text("ETAPA " + string(am.stage) + "/5", lx + colW, ty + 9, "#ffd45e", 8, "right");
-	ui_bar(lx, ty + 20, colW, 14, am.hp / am.maxHp, "#4fc1ee");
-	ui_text("BIOMASA", lx, ty + 37, "#b5a2dd", 7); ui_text(string(floor(am.biomass)) + "/" + string(aNext), lx + colW, ty + 37, "#7dffc4", 7, "right");
-	ui_bar(lx, ty + 46, colW, 9, am.biomass / aNext, "#7dffc4");
-	ui_text("TIEMPO", tx + tw / 2, ty + 14, "#b5a2dd", 7, "center"); ui_text(fmt_time(ST.timeElapsed), tx + tw / 2, ty + 28, "#ffffff", 11, "center");
-	ui_text("ETAPA " + string(em.stage) + "/5", rx, ty + 9, "#ffd45e", 8); ui_text("MADRE RIVAL", rx + colW, ty + 9, "#ff576d", 8, "right");
-	ui_bar(rx, ty + 20, colW, 14, em.hp / em.maxHp, "#ff576d");
-	ui_text(string(floor(em.biomass)) + "/" + string(eNext), rx, ty + 37, "#ff7ab8", 7); ui_text("BIOMASA", rx + colW, ty + 37, "#b5a2dd", 7, "right");
-	ui_bar(rx, ty + 46, colW, 9, em.biomass / eNext, "#ff576d");
+	// marcador superior compacto
+	var tw = min(vw * 0.38, 460), tx = round(vw / 2 - tw / 2), ty = 6, th = 30;
+	fill_r(tx, ty, tw, th, "#0a0611"); fill_r(tx + 2, ty + 2, tw - 4, th - 4, "rgba(8,15,27,0.55)");
+	var midW = 76, colW = (tw - 16 - midW) / 2, lx = tx + 8, rx = tx + 8 + colW + midW;
+	ui_text("MADRE ALIADA", lx, ty + 6, "#8cd9f8", 6); ui_text("ETAPA " + string(am.stage) + "/5", lx + colW, ty + 6, "#ffd45e", 6, "right");
+	ui_bar(lx, ty + 16, colW, 9, am.hp / am.maxHp, "#4fc1ee");
+	ui_text(fmt_time(ST.timeElapsed), tx + tw / 2, ty + th / 2, "#ffffff", 10, "center", "ps2p", "middle");
+	ui_text("ETAPA " + string(em.stage) + "/5", rx, ty + 6, "#ffd45e", 6); ui_text("MADRE RIVAL", rx + colW, ty + 6, "#ff576d", 6, "right");
+	ui_bar(rx, ty + 16, colW, 9, em.hp / em.maxHp, "#ff576d");
 	if (p == undefined) return;
 	// píldora de objetivo
 	var pill, pc;
@@ -189,182 +206,211 @@ function hud_draw() {
 	else if (getCargoRatio(p) > 0.65) { pill = "¡CARGA ALTA! REGRESA A TU CÉLULA MADRE"; pc = "#ffd45e"; }
 	else if (am.stage == 1) { pill = "EXPLORA LA NIEBLA Y CAZA MOBS"; pc = "#7dffc4"; }
 	else { pill = "ETAPA " + string(am.stage) + ": CAZA MACRÓFAGOS ÉLITE O ATACA"; pc = "#8cd9f8"; }
-	cv_font("ps2p", 7); var pw = cv_measure_text(pill) + 28;
+	cv_font("ps2p", 7); var pw = cv_measure_text(txt_clean(pill)) + 24;
 	var imp = p.respawnTimer > 0 || am.stage == 5 || getCargoRatio(p) > 0.9;
-	fill_r(round(vw / 2 - pw / 2), 76, pw, 22, imp ? pc : "#34195d"); fill_r(round(vw / 2 - pw / 2) + 2, 78, pw - 4, 18, "rgba(8,15,27,.8)");
-	ui_text_sh(pill, vw / 2, 83, pc, 7, "center");
-	// botones arriba a la derecha
-	var bx = vw - 12;
-	bx -= 52; px_button(bx, 10, 52, 30, "LAB", "#46217e", "#f9f7fd", "hud:lab", true, 7);
-	bx -= 6 + 128;
-	var pulse = ST.run != undefined && ST.run.skillPoints > 0 && !global.sd.open && (floor(current_time / 275) mod 4) < 2;
-	if (pulse) fill_r(bx - 4, 6, 136, 38, "rgba(255,212,94,.55)");
-	px_button(bx, 10, 128, 30, "✦ MEJORAS [V]", "#ffd45e", "#281b04", "hud:tree", true, 7);
-	if (global.IS_TOUCH) { bx -= 6 + 80; px_button(bx, 10, 80, 30, ST.autoAim ? "AUTO ON" : "AUTO OFF", ST.autoAim ? "#7dffc4" : "#46217e", ST.autoAim ? "#062113" : "#f9f7fd", "hud:aim", true, 7); }
-	// dock inferior
-	hud_bottom_dock(p, vw, vh);
-	// radar
-	var rr = hud_radar(vw, vh);
-	// panel de escuadrón (compañeros) a la izquierda
+	cv_alpha(0.8);
+	fill_r(round(vw / 2 - pw / 2), 44, pw, 20, imp ? pc : "#34195d"); fill_r(round(vw / 2 - pw / 2) + 2, 46, pw - 4, 16, "rgba(8,15,27,.85)");
+	ui_text(pill, vw / 2, 51, pc, 7, "center");
+	cv_alpha(1);
+	// botones arriba a la derecha: sonido, MEJORAS, LAB
+	var bx = vw - 6;
+	bx -= 44; px_button(bx, 6, 44, 28, "LAB", "#46217e", "#f9f7fd", "hud:lab", true, 7);
+	bx -= 4 + 132;
+	if (ST.run != undefined && ST.run.skillPoints > 0 && !global.sd.open && (floor(current_time / 275) mod 4) < 2) fill_r(bx - 4, 2, 140, 36, "rgba(255,212,94,.55)");
+	px_button(bx, 6, 132, 28, "✦ MEJORAS [V]", "#ffd45e", "#281b04", "hud:tree", true, 7);
+	bx -= 4 + 30;
+	px_button(bx, 6, 30, 28, global.audio_cfg.muted ? "x" : "<", "#46217e", "#f9f7fd", "hud:mute", true, 7);
+	if (global.IS_TOUCH) { bx -= 4 + 70; px_button(bx, 6, 70, 28, ST.autoAim ? "AUTO ON" : "AUTO OFF", ST.autoAim ? "#7dffc4" : "#46217e", ST.autoAim ? "#062113" : "#f9f7fd", "hud:aim", true, 6); }
+	hud_radar(vw, vh);
 	hud_squad_panel(p);
-	// elección al reclutar
+	hud_bottom_dock(p, vw, vh);
 	if (ST.squadPending != undefined) hud_recruit_choice(vw, vh);
-	// avisos
 	hud_toasts(vw);
-	// banner del mapa
 	hud_map_banner(vw);
 }
-function slot_box(xx, yy, w, h, key, glyph, name, sub, col, cdFrac, act, enabled, selected = false) {
-	var hov = ui_btn(xx, yy, w, h, act, enabled);
+/// Casilla de habilidad (.slot): tecla arriba a la izquierda, icono, nombre y estado
+function slot_box(xx, yy, w, h, key, ico, name, sub, col, cdFrac, act, enabled, selected = false, style = "") {
+	var hov = ui_btn(xx, yy, w, h, act, true);
+	var bord = selected ? "#ffd45e" : (style == "main" ? "#ff7ab8" : (style == "role" ? col : "#4c2a7f"));
+	fill_r(xx, yy, w, h, "#0a0611");
+	fill_r(xx + 2, yy + 2, w - 4, h - 4, bord);
+	fill_r(xx + 4, yy + 4, w - 8, h - 8, hov && enabled ? "#1a2a48" : "#111e34");
+	if (style == "role" && !enabled) {
+		cv_alpha(0.35); cv_stroke_style(shadeHex(col, 0.6)); cv_line_width(3);
+		for (var k = -h; k < w; k += 9) { cv_begin(); cv_move(xx + 4 + max(0, k), yy + 4 + max(0, -k)); cv_line(xx + 4 + min(w - 8, k + h - 8), yy + 4 + min(h - 8, h - 8 - k + (k + h - 8 - min(w - 8, k + h - 8)))); cv_stroke(); }
+		cv_alpha(1);
+	}
+	if (style == "pass") { cv_stroke_style(enabled ? "#4ddb8f" : "#2b6b4d"); cv_line_width(2); cv_line_dash([5, 4]); cv_stroke_rect(xx + 3, yy + 3, w - 6, h - 6); cv_line_dash([]); }
+	if (cdFrac > 0) { cv_alpha(0.62); fill_r(xx + 4, yy + 4 + (h - 8) * (1 - cdFrac), w - 8, (h - 8) * cdFrac, "#05030a"); cv_alpha(1); }
 	cv_alpha(enabled ? 1 : 0.55);
-	fill_r(xx, yy, w, h, selected ? "#ffd45e" : "#0a0611");
-	fill_r(xx + 2, yy + 2, w - 4, h - 4, hov ? "#2d1a4f" : "#1b1030");
-	fill_r(xx + 2, yy + 2, w - 4, 3, col);
-	if (cdFrac > 0) { cv_alpha(0.62); fill_r(xx + 2, yy + 2 + (h - 4) * (1 - cdFrac), w - 4, (h - 4) * cdFrac, "#05030a"); cv_alpha(enabled ? 1 : 0.55); }
-	if (key != "" && !global.IS_TOUCH) ui_text(key, xx + 5, yy + 7, "#8f84ad", 6);
-	ui_text(glyph, xx + w / 2, yy + h / 2 - 4, col, 13, "center", "silkb", "middle");
-	ui_text(name, xx + w / 2, yy + h - 18, "#f9f7fd", 6, "center");
-	ui_text(sub, xx + w / 2, yy + h - 9, enabled ? "#7dffc4" : "#b5a2dd", 6, "center");
+	if (is_string(ico)) { if (!draw_ico(ico, xx + w / 2 - 15, yy + 18, 30)) ui_text(ico, xx + w / 2, yy + 33, col, 18, "center", "silkb", "middle"); }
+	else if (ico >= 0) cv_draw_sprite(ico, 0, round(xx + w / 2 - 15), yy + 18, 30, 30);
+	ui_text(name, xx + w / 2, yy + h - 26, "#f9f7fd", 7, "center");
+	ui_text(sub, xx + w / 2, yy + h - 14, enabled ? "#7dffc4" : "#ff7ab8", 7, "center");
 	cv_alpha(1);
+	if (key != "" && !global.IS_TOUCH) {
+		cv_font("ps2p", 7); var kw = cv_measure_text(key) + 8;
+		fill_r(xx, yy, kw, 14, "#ffd45e"); ui_text(key, xx + 4, yy + 4, "#0a0611", 7);
+	}
 }
 global.slot_max = {};
-function slot_cd(id, left) {
+function slot_cd(sid, left) {
 	var m = global.slot_max;
-	m[$ id] = left > 0 ? max(m[$ id] ?? 0, left) : 0;
-	return left > 0 ? left / m[$ id] : 0;
+	m[$ sid] = left > 0 ? max(m[$ sid] ?? 0, left) : 0;
+	return left > 0 ? left / m[$ sid] : 0;
 }
+global.build_open = false;
 function hud_bottom_dock(p, vw, vh) {
 	var isEng = p.role == "engineer", rdef = global.ROLES[$ p.role] ?? global.ROLES.hunter, RT = global.ROLE_TUNING;
-	var dw = min(vw * 0.96, 820), dh = 132, dx = round(vw / 2 - dw / 2), dy = vh - 12 - dh;
-	if (isEng) dh += 0;
-	px_box(dx, dy, dw, dh, "rgba(11,19,33,0.92)");
-	// barras
-	var sx = dx + 14, sw = 230, sy = dy + 12;
-	fill_r(sx, sy + 1, 12, 12, "#68d9aa"); ui_bar(sx + 18, sy, sw - 18, 15, p.hp / p.maxHp, "#7dffc4");
-	ui_text_sh(string(max(0, ceil(p.hp))) + "/" + string(p.maxHp), sx + 18 + (sw - 18) / 2, sy + 4, "#ffffff", 6, "center");
-	sy += 20;
-	fill_r(sx, sy + 1, 12, 12, "#ffd45e"); ui_bar(sx + 18, sy, sw - 18, 15, getCargoRatio(p), "#ffd45e");
-	ui_text_sh(string(floor(p.cargo)) + "/" + string(p.maxCargo), sx + 18 + (sw - 18) / 2, sy + 4, "#ffffff", 6, "center");
-	sy += 20;
+	// vitales abajo a la izquierda (210 px)
+	var bx = 8, bw = 210, bh = 70, by = vh - 8 - bh;
+	fill_r(bx, by, bw, bh, "#0a0611"); fill_r(bx + 2, by + 2, bw - 4, bh - 4, "rgba(8,15,27,.55)");
+	var ix = bx + 10, tx = bx + 28, tw = bw - 38, yy = by + 9;
+	fill_r(ix + 3, yy, 4, 10, "#7dffc4"); fill_r(ix, yy + 3, 10, 4, "#7dffc4");
+	ui_bar(tx, yy - 1, tw, 12, p.hp / p.maxHp, "#7dffc4");
+	ui_text_sh(string(max(0, ceil(p.hp))) + "/" + string(p.maxHp), tx + tw / 2, yy + 1, "#ffffff", 6, "center");
+	yy += 19;
+	fill_r(ix, yy + 1, 10, 9, "#ffd45e"); fill_r(ix + 2, yy - 1, 6, 2, "#ffd45e");
+	ui_bar(tx, yy - 1, tw, 12, getCargoRatio(p), "#ffd45e");
+	ui_text_sh(string(floor(p.cargo)) + "/" + string(p.maxCargo), tx + tw / 2, yy + 1, "#ffffff", 6, "center");
+	yy += 19;
 	var run = ST.run;
 	if (run != undefined) {
 		var maxed = run.level >= global.RUN_TUNING.maxLevel;
-		fill_r(sx - 1, sy - 1, 16, 16, "#b092f7"); ui_text(string(run.level), sx + 7, sy + 7, "#0a0611", 6, "center", "ps2p", "middle");
-		ui_bar(sx + 18, sy, sw - 18, 15, maxed ? 1 : run.xp / run.need, "#b092f7");
-		ui_text_sh(maxed ? "NIVEL MÁX." : string(floor(run.xp)) + "/" + string(run.need) + " XP", sx + 18 + (sw - 18) / 2, sy + 4, "#ffffff", 6, "center");
-		if (run.skillPoints > 0) ui_text_sh("+" + string(run.skillPoints) + " PUNTO" + (run.skillPoints > 1 ? "S" : "") + " [V]", sx, sy + 20, "#ffd45e", 6);
+		fill_r(ix - 2, yy - 2, 14, 14, "#b092f7"); ui_text(string(run.level), ix + 5, yy + 5, "#0a0611", 6, "center", "ps2p", "middle");
+		ui_bar(tx, yy - 1, tw, 12, maxed ? 1 : run.xp / run.need, "#b092f7");
+		ui_text_sh(maxed ? "NIVEL MÁX." : string(floor(run.xp)) + "/" + string(run.need) + " XP", tx + tw / 2, yy + 1, "#ffffff", 6, "center");
 	}
-	// pista de rol
-	var nBc = 0, nCo = 0;
-	for (var i = 0; i < array_length(ST.beacons); i++) if (ST.beacons[i].ownerId == p.id) nBc++;
-	for (var j = 0; j < array_length(ST.collectors); j++) if (ST.collectors[j].ownerId == p.id) nCo++;
-	var K = global.IS_TOUCH ? "" : " [R]";
-	var hint;
-	switch (p.role) {
-		case "scout": hint = "EXPLORADOR · Pulsa BALIZA" + K + " y elige en el mapa dónde colocarla: revela el mapa y avisa de enemigos (" + string(nBc) + "/" + string(RT.scout.beaconMax) + "). Subes de nivel explorando."; break;
-		case "harvester": hint = "RECOLECTOR · Pulsa NODO" + K + " y elige en el mapa dónde sembrarlo (cada uno cuesta " + string(RT.harvester.nodeCost) + " de carga, " + string(nCo) + "/" + string(RT.harvester.nodeMax) + "). Subes de nivel recolectando."; break;
-		case "hunter": hint = "CAZADOR · Pulsa GRITO" + K + " para lanzar tu GRITO DE GUERRA: marca a los rivales cercanos y potencia a tus aliados. Subes de nivel abatiendo enemigos."; break;
-		default: hint = "INGENIERO · Solo tú construyes ([1]-[6]), curas y reparas (Madre en Etapa 2+). Subes de nivel construyendo y curando.";
-	}
-	if (isEng) { var wh = getEngineerWarehouse(p); if (wh != undefined) hint += " · ALMACÉN " + string(floor(wh.storedBiomass)) + "/" + string(wh.capacity != 0 ? wh.capacity : global.SPECIAL_BUILDS.warehouse.capacity); }
-	var hx = sx + sw + 16, hw = dw - (hx - dx) - 14;
-	var lines = ui_wrap(hint, "silk", 10, hw);
-	for (var l = 0; l < min(2, array_length(lines)); l++) ui_text(lines[l], hx, dy + 10 + l * 11, rdef.color, 10, "left", "silk");
-	// casillas de acción
-	var slx = hx, sly = dy + 38, s = 58, g = 6;
+	// barra de habilidades abajo al centro
+	var S = [];
 	var r = global.RACES[$ p.race];
-	slot_box(slx, sly, s, 62, "ESP", "✦", string_copy(r.skillName, 1, 8), p.skillCooldown > 0 ? fmt1(p.skillCooldown) + "s" : "LISTO", "#ff7ab8", slot_cd("skill", p.skillCooldown), "act:skill", p.skillCooldown <= 0);
-	slx += s + g;
-	slot_box(slx, sly, s, 62, "SHIFT", "»", "IMPULSO", p.dashCooldown > 0 ? fmt1(p.dashCooldown) + "s" : "LISTO", "#4fc1ee", slot_cd("dash", p.dashCooldown), "act:dash", p.dashCooldown <= 0);
-	slx += s + g;
+	var skMap = { amoeba: "skill_amoeba", virus: "skill_virus", fungus: "skill_fungus", parasite: "skill_parasite", leukocyte: "skill_leuko" };
+	var skIco = skMap[$ p.race] ?? "skill_amoeba";
+	array_push(S, { key: "ESPACIO", ico: skIco, name: r.skillName, sub: p.skillCooldown > 0 ? fmt1(p.skillCooldown) + "s" : "LISTO", col: "#ff7ab8", cd: slot_cd("skill", p.skillCooldown), act: "act:skill", en: p.skillCooldown <= 0, sel: false, st: "main" });
+	array_push(S, { key: "SHIFT", ico: "dash", name: "Impulso", sub: p.dashCooldown > 0 ? fmt1(p.dashCooldown) + "s" : "LISTO", col: "#4fc1ee", cd: slot_cd("dash", p.dashCooldown), act: "act:dash", en: p.dashCooldown <= 0, sel: false, st: "" });
+	var inf = PF.inventory.infectors;
+	array_push(S, { key: "Q", ico: "inject", name: "Inyectar", sub: "×" + string(inf), col: "#b092f7", cd: 0, act: "act:infector", en: inf > 0, sel: false, st: "" });
+	array_push(S, { key: "E", ico: "auto", name: "Auto", sub: ST.autoFire ? "ON" : "OFF", col: "#7dffc4", cd: 0, act: "act:autofire", en: true, sel: ST.autoFire, st: "" });
 	var ui = global.ROLE_TOOL_UI[$ p.role];
 	if (ui != undefined) {
 		var st = roleToolStatus(p);
-		var sub = st.ready ? (st.max > 0 ? string(st.count) + "/" + string(st.max) : "LISTO") : st.reason;
-		slot_box(slx, sly, s, 62, "R", ui.label == "GRITO" ? "!" : (ui.label == "NODO" ? "+" : "o"), ui.label, sub, ui.color, st.cdMax > 0 ? st.cd / st.cdMax : 0, "act:role", st.ready, ST.placingRoleTool != undefined);
-		slx += s + g;
+		var sub2 = st.ready ? (st.max > 0 ? string(st.count) + "/" + string(st.max) : "LISTO") : (st.cd > 0 ? fmt1(st.cd) + "s" : st.reason);
+		array_push(S, { key: "R", ico: roleIconSprite(ui.ico), name: ui.label, sub: sub2, col: ui.color, cd: st.cdMax > 0 ? st.cd / st.cdMax : 0, act: "act:role", en: st.ready, sel: ST.placingRoleTool != undefined, st: "role" });
 	}
-	slot_box(slx, sly, s, 62, "E", "◎", "AUTO", ST.autoFire ? "ON" : "OFF", "#7dffc4", 0, "act:autofire", true, ST.autoFire);
-	slx += s + g;
-	var inf = PF.inventory.infectors;
-	slot_box(slx, sly, s, 62, "Q", "✚", "INYECTOR", "×" + string(inf), "#b092f7", 0, "act:infector", inf > 0);
-	slx += s + g;
+	if (ST.squadNearby != undefined && ST.squadPending == undefined)
+		array_push(S, { key: "", ico: "+", name: "RECLUTAR", sub: "MINION", col: "#8cd9f8", cd: 0, act: "act:recruit", en: true, sel: false, st: "" });
 	var mp = massPassStatus(p);
-	if (mp.show) { slot_box(slx, sly, s, 62, "F", "⇄", "PASAR", mp.ready ? "+" + string(mp.amount) : mp.reason, "#ffd45e", 0, "act:pass", mp.ready); slx += s + g; }
-	if (ST.squadNearby != undefined && ST.squadPending == undefined) { slot_box(slx, sly, s, 62, "", "+", "RECLUTAR", "UNIDAD", "#8cd9f8", 0, "act:recruit", true); slx += s + g; }
-	// construcción del Ingeniero
+	array_push(S, { key: "F", ico: "⇄", name: "PASAR", sub: mp.show ? (mp.ready ? "+" + string(mp.amount) : mp.reason) : "SIN ALIADO", col: "#4ddb8f", cd: 0, act: "act:pass", en: mp.show && mp.ready, sel: false, st: "pass" });
+	var sw = vh < 700 ? 66 : 78, sh = vh < 700 ? 68 : 80, gap = 10;
+	var n = array_length(S), barW = n * sw + (n - 1) * gap + 16 + (isEng ? 96 : 0);
+	var sx = round(vw / 2 - barW / 2), sy = vh - 8 - sh - 12;
+	fill_r(sx, sy, barW, sh + 12, "#0a0611"); fill_r(sx + 2, sy + 2, barW - 4, sh + 8, "rgba(8,15,27,.6)");
+	for (var i = 0; i < n; i++) { var s = S[i];
+		slot_box(sx + 8 + i * (sw + gap), sy + 6, sw, sh, s.key, s.ico, s.name, s.sub, s.col, s.cd, s.act, s.en, s.sel, s.st); }
+	// construcción del Ingeniero: botón OBRAS que despliega las fichas encima
 	if (isEng) {
-		var canBuild = ST.allyMother.stage >= 2;
-		var B = [["turret", "1", "TORRETA", 60], ["heal", "2", "CURA", 70], ["nest", "3", "NIDO", 85], ["colony", "4", "COLONIA", global.SPECIAL_BUILDS.colony.cost],
-			["heavy", "5", "PESADA", global.SPECIAL_BUILDS.heavy.cost], ["wall", "6", "MURO", global.SPECIAL_BUILDS.wall.cost], ["warehouse", "7", "ALMACÉN", global.SPECIAL_BUILDS.warehouse.cost]];
-		var costMult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop"));
-		var bw = 64, bxx = dx + dw - 14 - array_length(B) * (bw + 4) + 4, byy = dy - 50;
-		px_box(bxx - 8, byy - 8, array_length(B) * (bw + 4) + 12, 54, "rgba(11,19,33,0.92)");
-		for (var b = 0; b < array_length(B); b++) {
-			var e = B[b], sel = ST.placingOrganType == e[0], xx = bxx + b * (bw + 4);
-			var hov = ui_btn(xx, byy, bw, 38, "build:" + e[0], canBuild);
-			cv_alpha(canBuild ? 1 : 0.45);
-			fill_r(xx, byy, bw, 38, sel ? "#ffd45e" : "#0a0611"); fill_r(xx + 2, byy + 2, bw - 4, 34, hov ? "#2d1a4f" : "#1b1030");
-			if (!global.IS_TOUCH) ui_text(e[1], xx + 5, byy + 5, "#8f84ad", 6);
-			ui_text(e[2], xx + bw / 2, byy + 16, "#f9f7fd", 6, "center");
-			ui_text(string(round(e[3] * costMult)), xx + bw / 2, byy + 27, "#7dffc4", 6, "center");
-			cv_alpha(1);
+		var ox = sx + 8 + n * (sw + gap), canBuild = ST.allyMother.stage >= 2;
+		px_button(ox, sy + 6 + sh / 2 - 18, 86, 36, global.build_open ? "OBRAS ▴" : "OBRAS ▾", "#46217e", "#f9f7fd", "hud:build", true, 7);
+		if (global.build_open || ST.placingOrganType != undefined) {
+			var B = [["turret", "1", "TORRETA", 60, "swords"], ["heal", "2", "CURA", 70, "st_regen"], ["nest", "3", "NIDO", 85, "nest"], ["colony", "4", "COLONIA", global.SPECIAL_BUILDS.colony.cost, "en_colony"],
+				["heavy", "5", "PESADA", global.SPECIAL_BUILDS.heavy.cost, "heavy"], ["wall", "6", "MURO", global.SPECIAL_BUILDS.wall.cost, "wall"], ["warehouse", "7", "ALMACÉN", global.SPECIAL_BUILDS.warehouse.cost, "chest"]];
+			var costMult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop"));
+			var bw2 = 62, bh2 = 66, nb = array_length(B), gw = nb * (bw2 + 6) + 6;
+			var gx = round(vw / 2 - gw / 2), gy = sy - bh2 - 20;
+			fill_r(gx, gy, gw, bh2 + 12, "#0a0611"); fill_r(gx + 2, gy + 2, gw - 4, bh2 + 8, "rgba(8,15,27,.92)");
+			for (var b = 0; b < nb; b++) { var e = B[b];
+				slot_box(gx + 6 + b * (bw2 + 6), gy + 6, bw2, bh2, e[1], e[4], e[2], string(round(e[3] * costMult)), "#ffd45e", 0, "build:" + e[0], canBuild, ST.placingOrganType == e[0], ""); }
+			if (!canBuild) ui_text_sh("REQUIERE MADRE EN ETAPA 2", vw / 2, gy - 14, "#ff576d", 6, "center");
 		}
-		if (!canBuild) ui_text_sh("REQUIERE MADRE EN ETAPA 2", bxx, byy - 22, "#ff576d", 6);
 	}
-	drawStatDock(p, dx, dy - (isEng ? 64 : 8));
-}
-function hud_radar(vw, vh) {
-	var s = 168, bw = s + 12, bh = s + 12 + 52, bx = vw - 12 - bw, by = vh - 12 - bh;
-	px_box(bx, by, bw, bh, "rgba(11,19,33,0.92)");
-	renderPixelRadar(bx + 6, by + 6, s);
-	ui_btn(bx + 6, by + 6, s, s, "radar");
-	var th = mapTheme();
-	if (sget(ST, "mapBanner", undefined) != undefined && ST.mapBanner.tag > 0) {
-		cv_alpha(clamp(ST.mapBanner.tag, 0, 1));
-		ui_text_sh(th.short, bx + 10, by + 10, th.accent, 6);
+	// pista de rol sobre la barra (solo los primeros segundos)
+	if (ST.timeElapsed < 40) {
+		var nBc = 0, nCo = 0;
+		for (var q = 0; q < array_length(ST.beacons); q++) if (ST.beacons[q].ownerId == p.id) nBc++;
+		for (var c = 0; c < array_length(ST.collectors); c++) if (ST.collectors[c].ownerId == p.id) nCo++;
+		var hint;
+		switch (p.role) {
+			case "scout": hint = "EXPLORADOR · BALIZA [R]: revela el mapa y avisa de enemigos (" + string(nBc) + "/" + string(RT.scout.beaconMax) + ")."; break;
+			case "harvester": hint = "RECOLECTOR · NODO [R]: cuesta " + string(RT.harvester.nodeCost) + " de carga (" + string(nCo) + "/" + string(RT.harvester.nodeMax) + ")."; break;
+			case "hunter": hint = "CAZADOR · GRITO [R]: marca rivales y potencia aliados."; break;
+			default: hint = "INGENIERO · Solo tú construyes ([1]-[7]), curas y reparas (Madre en Etapa 2+).";
+		}
+		cv_alpha(clamp((40 - ST.timeElapsed) / 3, 0, 1));
+		ui_text_sh(hint, vw / 2, sy - 16, rdef.color, 6, "center");
 		cv_alpha(1);
 	}
+	drawStatDock(p, 8, vh - 104);
+}
+function hud_radar(vw, vh) {
+	var s = 118, bw = s + 4, bx = vw - 6 - bw, by = 40;
+	cv_alpha(0.9);
+	fill_r(bx, by, bw, bw, "#0a0611");
+	cv_alpha(1);
+	renderPixelRadar(bx + 2, by + 2, s);
+	ui_btn(bx + 2, by + 2, s, s, "radar");
 	var keys = ["support", "collect", "danger", "rally", "defend"];
-	var tw = (s - 4 * 2) / 3, tx = bx + 6, ty = by + s + 10;
+	var tw = 48, gap = 3, tx = vw - 6 - (3 * tw + 2 * gap), ty = by + bw + 6;
 	for (var i = 0; i < 6; i++) {
-		var cx = tx + (i mod 3) * (tw + 4), cy = ty + floor(i / 3) * 20;
+		var cx = tx + (i mod 3) * (tw + gap), cy = ty + floor(i / 3) * 22;
 		var isClear = i == 5, k = isClear ? "" : keys[i], act = isClear ? "tm:clear" : "tm:" + k;
 		var on = !isClear && ST.tacticalMarkerMode == k;
-		var hov = ui_btn(cx, cy, tw, 17, act);
-		var col = isClear ? "#94adb8" : global.MARKER_STYLE[$ k][1];
-		fill_r(cx, cy, tw, 17, on ? col : "#0a0611"); fill_r(cx + 1, cy + 1, tw - 2, 15, on ? shadeHex(col, 0.5) : (hov ? "#2d1a4f" : "#160c28"));
-		ui_text(isClear ? "x BORRAR" : global.MARKER_NAMES[$ k], cx + tw / 2, cy + 9, on ? "#ffffff" : col, 5, "center", "ps2p", "middle");
+		var hov = ui_btn(cx, cy, tw, 19, act);
+		var col = isClear ? "#c5b4ec" : global.MARKER_STYLE[$ k][1];
+		fill_r(cx, cy, tw, 19, on ? col : "#0a0611"); fill_r(cx + 2, cy + 2, tw - 4, 15, on ? shadeHex(col, 0.45) : (hov ? "#2d1a4f" : "rgba(20,12,38,.85)"));
+		ui_text(isClear ? "x BORRAR" : global.MARKER_NAMES[$ k], cx + tw / 2, cy + 10, on ? "#ffffff" : "#e7ddf5", 5, "center", "ps2p", "middle");
 	}
-	if (sget(ST, "tacticalHint", "") != "") ui_text_sh(ST.tacticalHint, bx + bw / 2, by - 12, "#c5b4ec", 6, "center");
-	return { x: bx + 6, y: by + 6, s: s };
+	var hint = ST.tacticalHint != "" ? ST.tacticalHint : "Elige una orden y toca el minimapa";
+	var cxm = tx + (3 * tw + 2 * gap) / 2, hl = ui_wrap(string_upper(hint), "silk", 9, 3 * tw + 2 * gap);
+	for (var l = 0; l < array_length(hl); l++) ui_text(hl[l], cxm, ty + 47 + l * 10, "#a586d3", 9, "center", "silk");
+	ui_text_sh(string_upper(mapTheme().short), cxm, ty + 50 + array_length(hl) * 10, mapTheme().accent, 6, "center");
 }
+global.sq_open = true;
 function hud_squad_panel(p) {
 	var allies = [];
-	for (var i = 0; i < array_length(ST.agents); i++) if (ST.agents[i].team == "ally" && !ST.agents[i].isPlayer) array_push(allies, ST.agents[i]);
-	var mine = squadMinionsFor(p);
-	var rows = array_length(allies) + array_length(mine) + array_length(ST.battlePets);
-	if (rows == 0) return;
-	var xx = 12, yy = 106, w = 200, h = 26 + rows * 22;
-	px_box(xx, yy, w, h, "rgba(11,19,33,0.88)");
-	ui_text("ESCUADRÓN", xx + 10, yy + 9, "#8cd9f8", 7);
-	var ry = yy + 24;
-	for (var a = 0; a < array_length(allies); a++) { var ag = allies[a], rl = global.ROLES[$ ag.role] ?? global.ROLES.hunter;
-		ui_text("[" + rl.tag + "]", xx + 10, ry + 2, rl.color, 6);
-		ui_text(ag.name, xx + 48, ry + 2, ag.respawnTimer > 0 ? "#8f84ad" : "#f9f7fd", 6);
-		ui_bar(xx + 48, ry + 11, 140, 7, ag.respawnTimer > 0 ? 0 : ag.hp / ag.maxHp, "#7dffc4");
-		ry += 22; }
+	for (var i = 0; i < array_length(ST.agents); i++) if (ST.agents[i].team == "ally") array_push(allies, ST.agents[i]);
+	var mine = squadMinionsFor(p), pets = [];
+	for (var k = 0; k < array_length(ST.battlePets); k++) if (ST.battlePets[k].hp > 0) array_push(pets, ST.battlePets[k]);
+	var xx = 6, yy = 6, w = 270;
+	if (!global.sq_open) {
+		// fila de fichas mini (retrato + vida)
+		var n = array_length(pets);
+		var ww = 26 + n * 46;
+		fill_r(xx, yy, ww, 50, "#0a0611"); fill_r(xx + 2, yy + 2, ww - 4, 46, "rgba(8,15,27,.5)");
+		for (var q = 0; q < n; q++) { var pt = pets[q], px = xx + 4 + q * 46;
+			fill_r(px, yy + 4, 42, 42, "#0a0611"); fill_r(px + 2, yy + 6, 38, 38, "#121a2c");
+			drawHabitatFauna({ type: pt.type, x: px + 21, y: yy + 22, size: 12, color: pt.color, accent: sget(pt, "accent", pt.color), angle: 0, level: pt.level, maxLevel: sget(pt, "maxLevel", 10), domesticVariant: sget(pt, "domesticVariant", false) }, ST.timeElapsed);
+			ui_bar(px + 3, yy + 38, 36, 6, pt.hp / max(1, pt.maxHp), "#4ddb8f"); }
+		ui_btn(xx + ww - 22, yy + 4, 20, 20, "sq:toggle");
+		ui_text("▸", xx + ww - 12, yy + 14, "#c5b4ec", 10, "center", "silkb", "middle");
+		return;
+	}
+	var rows = array_length(allies) + 1 + array_length(mine) + array_length(pets) * 2;
+	var h = 30 + array_length(allies) * 10 + 16 + array_length(mine) * 12 + array_length(pets) * 26 + 6;
+	fill_r(xx, yy, w, h, "#0a0611"); fill_r(xx + 2, yy + 2, w - 4, h - 4, "rgba(8,15,27,.9)");
+	var hov = ui_btn(xx + 4, yy + 4, w - 8, 20, "sq:toggle");
+	fill_r(xx + 4, yy + 4, w - 8, 20, "#0a0611"); fill_r(xx + 5, yy + 5, w - 10, 18, hov ? "#22163e" : "#160f2a");
+	ui_text(array_length(pets) > 0 ? "MASCOTAS (" + string(array_length(pets)) + ")" : "ESCUADRÓN (" + string(array_length(allies)) + ")", xx + 12, yy + 10, "#ffd45e", 7);
+	ui_text("▾", xx + w - 14, yy + 14, "#c5b4ec", 10, "center", "silkb", "middle");
+	var ry = yy + 30;
+	for (var a = 0; a < array_length(allies); a++) { var ag = allies[a], rl = global.ROLES[$ ag.role] ?? global.ROLES.hunter, down = ag.respawnTimer > 0;
+		ui_text("[" + rl.tag + "]", xx + 8, ry, rl.color, 6);
+		ui_text(ag.name, xx + 50, ry, "#f9f7fd", 6);
+		ui_text(down ? "CAÍDO" : "CARGA " + string(floor(ag.cargo)), xx + 150, ry, down ? "#ff576d" : "#4ddb8f", 6);
+		ry += 10; }
+	ry += 6;
+	ui_text("ACOMPAÑANTES " + string(array_length(mine)) + "/2", xx + 8, ry, "#ffd45e", 6); ry += 12;
 	for (var m = 0; m < array_length(mine); m++) { var mn = mine[m], hv = mn.squadRole == "harvester";
-		ui_text(hv ? "[REC]" : "[CAZ]", xx + 10, ry + 2, hv ? "#4ddb8f" : "#f3c349", 6);
-		ui_text(mn.name, xx + 48, ry + 2, "#f9f7fd", 6);
-		ui_bar(xx + 48, ry + 11, 110, 7, mn.hp / mn.maxHp, hv ? "#4ddb8f" : "#f3c349");
-		px_button(xx + 164, ry + 1, 26, 18, "x", "#46217e", "#f9f7fd", "sq:release:" + string(m), true, 6);
-		ry += 22; }
-	for (var b = 0; b < array_length(ST.battlePets); b++) { var pet = ST.battlePets[b];
-		ui_text("[PET]", xx + 10, ry + 2, pet.color, 6);
-		ui_text(string(sget(pet, "name", pet.type)), xx + 48, ry + 2, "#f9f7fd", 6);
-		ui_bar(xx + 48, ry + 11, 140, 7, pet.hp / pet.maxHp, "#4ddb8f");
-		ry += 22; }
+		var line = "UNIDAD " + string(m + 1) + " · " + (hv ? "RECOLECTOR" : "CAZADOR") + " · " + string(ceil(mn.hp)) + "/55 HP" + (hv ? " · " + string(floor(sget(mn, "cargo", 0))) + "/" + string(sget(mn, "maxCargo", 40)) : "");
+		ui_text(line, xx + 8, ry, "#e7ddf5", 5);
+		var rh = ui_btn(xx + w - 26, ry - 3, 20, 11, "sq:release:" + string(m));
+		ui_text("x", xx + w - 16, ry + 2, rh ? "#ffffff" : "#ff7ab8", 7, "center", "ps2p", "middle");
+		ry += 12; }
+	for (var b = 0; b < array_length(pets); b++) { var pet = pets[b];
+		ui_text(string(sget(pet, "name", pet.type)), xx + 8, ry, "#f9f7fd", 6);
+		ui_text("NV " + string(pet.level) + " +" + string(sget(pet, "mLvl", 0)) + "/5", xx + w - 8, ry, "#ffd45e", 6, "right");
+		var hp = pet.hp / max(1, pet.maxHp);
+		ui_bar(xx + 8, ry + 9, w - 16, 7, hp, hp < 0.25 ? "#ff576d" : (hp < 0.55 ? "#ffd45e" : "#4ddb8f"));
+		ry += 26; }
 }
 function hud_recruit_choice(vw, vh) {
 	var w = 300, h = 120, xx = round(vw / 2 - w / 2), yy = round(vh * 0.32);
@@ -456,6 +502,8 @@ function ui_action(act) {
 			if (parts[1] == "lab") returnToLab();
 			else if (parts[1] == "tree") statDockToggle();
 			else if (parts[1] == "aim") toggleAutoAim();
+			else if (parts[1] == "mute") audio_toggle_mute();
+			else if (parts[1] == "build") global.build_open = !global.build_open;
 			break;
 		case "sd":
 			if (parts[1] == "close") { global.sd.open = false; global.sd.pinned = false; }
@@ -484,7 +532,8 @@ function ui_action(act) {
 			else if (mn != undefined) { ST.squadPending = undefined; mn.squadRecruitPending = false; recruitMinion(mn, p, parts[1]); }
 			break;
 		case "sq":
-			if (parts[1] == "release") { var mine = squadMinionsFor(p), ix = real(parts[2]); if (ix < array_length(mine)) { releaseSquadMinion(mine[ix]); pushToast("Unidad liberada del escuadrón."); } }
+			if (parts[1] == "toggle") global.sq_open = !global.sq_open;
+			else if (parts[1] == "release") { var mine = squadMinionsFor(p), ix = real(parts[2]); if (ix < array_length(mine)) { releaseSquadMinion(mine[ix]); pushToast("Unidad liberada del escuadrón."); } }
 			break;
 		case "tm":
 			if (parts[1] == "clear") { ST.tacticalMarkers = []; ST.tacticalMarkerMode = undefined; ST.tacticalHint = "Órdenes borradas"; }
@@ -500,8 +549,8 @@ function ui_action(act) {
 }
 function radar_click() {
 	if (ST.tacticalMarkerMode == undefined || ST.mode != "playing") return;
-	var s = 168, vw = view_w(), vh = view_h(), bw = s + 12, bh = s + 12 + 52;
-	var rx = vw - 12 - bw + 6, ry = vh - 12 - bh + 6;
+	var s = 118, vw = view_w();
+	var rx = vw - 6 - (s + 4) + 2, ry = 42;
 	var wx = clamp((ST.mouse.x - rx) / s * global.WORLD_SIZE, 0, global.WORLD_SIZE), wy = clamp((ST.mouse.y - ry) / s * global.WORLD_SIZE, 0, global.WORLD_SIZE);
 	if (!isPointVisibleToAlly(wx, wy)) { ST.tacticalHint = "Solo puedes marcar zonas descubiertas"; return; }
 	array_push(ST.tacticalMarkers, { id: "tm_" + string(current_time) + "_" + string(irandom(9999)), kind: ST.tacticalMarkerMode, x: wx, y: wy, life: 32, maxLife: 32, team: "ally" });

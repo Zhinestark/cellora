@@ -166,3 +166,10 @@ function audio_paso() {
 	// limpiar pistas que terminaron su fundido
 	for (var i = array_length(global.aud_dying) - 1; i >= 0; i--) if (current_time > global.aud_dying[i].t) { audio_stop_sound(global.aud_dying[i].inst); array_delete(global.aud_dying, i, 1); }
 }
+/// Silenciar / activar el sonido (botón del HUD y tecla M), como el botón 🔊 del original
+function audio_toggle_mute() {
+	var cfg = global.audio_cfg;
+	cfg.muted = !cfg.muted;
+	audio_master_gain(cfg.muted ? 0 : 1);
+	audio_guardar_cfg();
+}
