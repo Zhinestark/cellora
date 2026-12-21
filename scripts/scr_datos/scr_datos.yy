@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_datos",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_datos",
+  "parent":{
+    "name":"Datos",
+    "path":"folders/Scripts/Datos.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

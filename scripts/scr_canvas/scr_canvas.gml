@@ -97,6 +97,7 @@ function css_col(str) {
 		}
 	}
 	var out = [make_color_rgb(clamp(round(r), 0, 255), clamp(round(g), 0, 255), clamp(round(b), 0, 255)), clamp(a, 0, 1)];
+	if (ds_map_size(global.cv_col_cache) > 6000) ds_map_clear(global.cv_col_cache);
 	global.cv_col_cache[? str] = out;
 	return out;
 }
@@ -157,6 +158,12 @@ function cv_stroke_style(v) {
 	if (is_struct(v)) { s.stroke_g = v; }
 	else { var cc = css_col(v); s.stroke_c = cc[0]; s.stroke_a = cc[1]; s.stroke_g = undefined; }
 }
+/// fillStyle/strokeStyle directos desde componentes (evita crear cadenas rgba dinámicas)
+function cv_fill_rgb(r, g, b, a = 1) { var s = global.cv; s.fill_c = make_color_rgb(r, g, b); s.fill_a = clamp(a, 0, 1); s.fill_g = undefined; }
+function cv_stroke_rgb(r, g, b, a = 1) { var s = global.cv; s.stroke_c = make_color_rgb(r, g, b); s.stroke_a = clamp(a, 0, 1); s.stroke_g = undefined; }
+/// "r,g,b" + alfa (patrón "rgba(" + rgb + "," + a + ")" del original)
+function cv_fill_rgbs(rgb, a) { var c = css_col("rgb(" + rgb + ")"); var s = global.cv; s.fill_c = c[0]; s.fill_a = clamp(a, 0, 1); s.fill_g = undefined; }
+function cv_stroke_rgbs(rgb, a) { var c = css_col("rgb(" + rgb + ")"); var s = global.cv; s.stroke_c = c[0]; s.stroke_a = clamp(a, 0, 1); s.stroke_g = undefined; }
 function cv_line_width(w) { global.cv.lw = w; }
 function cv_alpha(a) { global.cv.alpha = clamp(a, 0, 1); }
 function cv_get_alpha() { return global.cv.alpha; }
@@ -190,11 +197,13 @@ function cv_text_baseline(b) { global.cv.baseline = b; }
 // ---------- Degradados ----------
 function cv_radial(x0, y0, r0, x1, y1, r1) {
 	return { kind: 1, x0: x0, y0: y0, r0: r0, x1: x1, y1: y1, r1: r1, stops: [],
-		add: function(t, col) { var cc = css_col(col); array_push(stops, [t, cc[0], cc[1]]); return self; } };
+		add: function(t, col) { var cc = css_col(col); array_push(stops, [t, cc[0], cc[1]]); return self; },
+		addc: function(t, r, g, b, a) { array_push(stops, [t, make_color_rgb(r, g, b), clamp(a, 0, 1)]); return self; } };
 }
 function cv_linear(x0, y0, x1, y1) {
 	return { kind: 0, x0: x0, y0: y0, x1: x1, y1: y1, stops: [],
-		add: function(t, col) { var cc = css_col(col); array_push(stops, [t, cc[0], cc[1]]); return self; } };
+		add: function(t, col) { var cc = css_col(col); array_push(stops, [t, cc[0], cc[1]]); return self; },
+		addc: function(t, r, g, b, a) { array_push(stops, [t, make_color_rgb(r, g, b), clamp(a, 0, 1)]); return self; } };
 }
 /// Evalúa el degradado en (px,py) → [color, alpha]
 function cv_grad_eval(g, px, py) {
