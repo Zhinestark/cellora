@@ -743,10 +743,10 @@ function cv_clear_rect(xx, yy, w, h) {
 function cv_circle(xx, yy, r) { cv_begin(); cv_arc(xx, yy, r, 0, TAU); cv_fill(); }
 
 // ---------- Texto ----------
-function cv_text_setup() {
-	var s = global.cv;
+function cv_text_setup(str = "") {
+	var s = global.cv, fb = fb_clase(str, s.font_key);
 	if (s.font == -1) s.font = cv_get_font(s.font_key, s.font_px);
-	draw_set_font(s.font);
+	draw_set_font(fb > 0 ? fb_font(fb, s.font_key, s.font_px) : s.font);
 	var ha = fa_left;
 	if (s.align == "center") ha = fa_center; else if (s.align == "right" || s.align == "end") ha = fa_right;
 	var va = fa_bottom;
@@ -759,27 +759,36 @@ function cv_fill_text(str, xx, yy) {
 	if (a <= 0) return;
 	var col = s.fill_c;
 	if (s.fill_g != undefined) { var st = s.fill_g.stops; if (array_length(st) > 0) col = st[array_length(st) - 1][1]; }
-	cv_text_setup();
+	str = tr(string(str));
+	cv_text_setup(str);
 	draw_set_color(col); draw_set_alpha(a);
-	draw_text(xx, yy, string(str));
+	draw_text(xx, yy + cv_text_dy(str), str);
 	draw_set_alpha(1);
 }
 function cv_stroke_text(str, xx, yy) {
 	var s = global.cv;
 	var a = s.stroke_a * s.alpha;
 	if (a <= 0) return;
-	cv_text_setup();
+	str = tr(string(str));
+	cv_text_setup(str); yy += cv_text_dy(str);
 	draw_set_color(s.stroke_c); draw_set_alpha(a);
 	var w = max(1, round(s.lw / 2));
-	str = string(str);
 	for (var ox = -w; ox <= w; ox += w) for (var oy = -w; oy <= w; oy += w) if (ox != 0 || oy != 0) draw_text(xx + ox, yy + oy, str);
 	draw_set_alpha(1);
 }
 function cv_measure_text(str) {
 	var s = global.cv;
+	str = tr(string(str));
+	var fb = fb_clase(str, s.font_key);
 	if (s.font == -1) s.font = cv_get_font(s.font_key, s.font_px);
-	draw_set_font(s.font);
-	return string_width(string(str));
+	draw_set_font(fb > 0 ? fb_font(fb, s.font_key, s.font_px) : s.font);
+	return string_width(str);
+}
+/// Las fuentes de otros alfabetos dejan más aire arriba y abajo que las del juego
+function cv_text_dy(str) {
+	var s = global.cv;
+	if (fb_clase(str, s.font_key) == 0) return 0;
+	return (s.baseline == "top" || s.baseline == "hanging") ? -round(s.font_px * 0.25) : ((s.baseline == "middle") ? 0 : round(s.font_px * 0.25));
 }
 
 // ---------- Lienzos (superficies) ----------

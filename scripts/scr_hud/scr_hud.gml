@@ -51,12 +51,16 @@ function ui_text_sh(str, xx, yy, col, px = 8, align = "left", font = "ps2p") {
 }
 function ui_wrap(str, font, px, maxw) {
 	cv_font(font, px);
-	var words = string_split(txt_clean(str), " "), lines = [], cur = "";
+	str = tr(txt_clean(str)); global.tr_off++;
+	var words = tr_trozos(str), lines = [], cur = "", sep = "";
+	if (words == undefined) { words = string_split(str, " "); sep = " "; }
 	for (var i = 0; i < array_length(words); i++) {
-		var test = cur == "" ? words[i] : cur + " " + words[i];
+		var test = cur == "" ? words[i] : cur + sep + words[i];
 		if (cv_measure_text(test) > maxw && cur != "") { array_push(lines, cur); cur = words[i]; } else cur = test;
 	}
 	if (cur != "") array_push(lines, cur);
+	global.tr_off--;
+	for (var k = 0; k < array_length(lines); k++) tr_hecho(lines[k]);
 	return lines;
 }
 function ui_bar(xx, yy, w, h, frac, col) {
@@ -73,7 +77,7 @@ function px_button(xx, yy, w, h, label, bg, fg, act, enabled = true, px = 8) {
 	fill_r(xx + 2, yy + 2, w - 4, h - 4, hov && enabled ? mixHex(bg, "#ffffff", 0.15) : bg);
 	fill_r(xx + 2, yy + h - 5, w - 4, 3, "rgba(0,0,0,0.28)");
 	fill_r(xx + 2, yy + 2, w - 4, 2, "rgba(255,255,255,0.25)");
-	ui_text(label, xx + w / 2, yy + h / 2 - 1, fg, px, "center", "ps2p", "middle");
+	ui_text(label, xx + w / 2, yy + h / 2 - 1, fg, tr_cabe(label, "ps2p", px, w - 10), "center", "ps2p", "middle");
 	cv_alpha(1);
 	return hov;
 }
@@ -601,7 +605,7 @@ function hud_squad_panel(p, vh, k) {
 	ui_text(titulo, X + 13, Y + 17, "#ffd45e", 8, "left", "ps2p", "middle"); cr_glyph("▾", X + W - 21, Y + 13, 8, "#c5b4ec");
 	var ry = Y + 34;
 	for (var a = 0; a < na; a++) { var ag = allies[a], rl = global.ROLES[$ ag.role] ?? global.ROLES.hunter, down = ag.respawnTimer > 0;
-		ui_text("[" + rl.tag + "]", X + 7, ry, rl.color, 7.4); ui_text(ag.name, X + 52, ry, "#f9f7fd", 7.4);
+		ui_text("[" + rl.tag + "]", X + 7, ry, rl.color, 7.4); ui_text(ag.name, X + 52, ry, "#f9f7fd", tr_cabe(ag.name, "ps2p", 7.4, 78));
 		ui_text(down ? "CAÍDO" : "CARGA " + string(floor(ag.cargo)), X + 194, ry, down ? "#ff576d" : "#4ddb8f", 7.4, "right"); ry += 11; }
 	fill_r(X + 7, ry + 1, 187, 1, "#2a1a44");
 	ry += 8;

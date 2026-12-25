@@ -210,7 +210,7 @@ function lab_tab_play(X, Y, W, H) {
 	cr_plain("⚑ JUGAR CON ALIADOS", ax + aw / 2, jy + 28, "#ff9ac9", 7, "center", "middle", "crs", aw - 10);
 	// dificultad
 	var dy = Y + 184;
-	cr_btn(rx, dy, rw, 34, "DIFICULTAD: " + global.DIFF_LABEL[$ ST.difficulty] + " v", "violet", "lab:diff", 13);
+	cr_btn(rx, dy, rw, 34, "DIFICULTAD: " + global.DIFF_LABEL[$ ST.difficulty] + " ▾", "violet", "lab:diff", 13);
 	// nombre
 	var ny = Y + 232;
 	ui_btn(rx, ny, rw, 34, "lab:name");
@@ -721,9 +721,16 @@ function lab_modal_body(Mo, X, Y, W, measure) {
 				cr_btn(X, yy, W, 40, "MANUAL DE CAMPO", "violet", "lab:guide", 12);
 				var nq = lab_ready_quests();
 				cr_btn(X, yy + 50, W, 40, "MISIONES" + (nq > 0 ? " (" + string(nq) + ")" : ""), "violet", "lab:tab:quests", 12);
-				cr_btn(X, yy + 104, W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
+				var ab = sget(global.lab, "idiomas", false);
+				cr_btn(X, yy + 100, W, 40, "IDIOMA", "violet", "lab:idiomas", 12);
+				cr_plain(ab ? "▲" : "▼", X + W - 16, yy + 120, "#ffffff", 10, "right", "middle", "crs");
+				if (ab) { global.fb_lista = true; global.tr_off++;
+					for (var li = 0; li < array_length(global.LANGS); li++) { var LG = global.LANGS[li];
+						px_button(X + (li mod 3) * (W + 6) / 3, yy + 150 + (li div 3) * 36, (W - 12) / 3, 30, LG[1], LG[0] == global.lang ? "#7dffc4" : "#321b55", LG[0] == global.lang ? "#08110c" : "#f9f7fd", "lab:idioma:" + LG[0], true, 8); }
+					global.fb_lista = false; global.tr_off--; }
+				cr_btn(X, yy + (ab ? 338 : 154), W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
 			}
-			return 140;
+			return sget(global.lab, "idiomas", false) ? 374 : 190;
 		case "rolestats":
 			if (!measure) {
 				var R = global.RACES[$ ST.inspectRace], RO = global.ROLES[$ ST.custom.role];
@@ -840,6 +847,8 @@ function lobby_action(parts) {
 		case "tour": L.modal = undefined; lab_tour_start(); break;
 		case "tutorial": L.modal = undefined; tutorial_start(); break;
 		case "guide": L.modal = undefined; guide_open(); break;
+		case "idiomas": L.idiomas = !sget(L, "idiomas", false); sfx_play("tab"); break;
+		case "idioma": idioma_poner(parts[2]); sfx_play("tab"); break;
 	}
 }
 function lab_race_all() { return ["amoeba", "virus", "fungus", "parasite", "leukocyte", "anti", "neutro", "tcell", "bcell", "nk", "plaq"]; }

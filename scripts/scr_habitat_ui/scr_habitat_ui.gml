@@ -72,14 +72,14 @@ function hab_status(vw) {
 	cv_font("ps2p", 8);
 	for (i = 0; i < 5; i++) w += cv_measure_text(P[i][0]) + (P[i][1] != "" ? 30 : 0);
 	px_box(84, 80, w, 29, "rgba(11,19,33,0.82)"); ui_mark("h_estado", 84, 80, w, 29);
-	ui_text("PLACA HOGAR", 97, 91, "#ffd45e", 8);
+	ui_text("PLACA HOGAR", 97, 91, "#ffd45e", tr_cabe("PLACA HOGAR", "ps2p", 8, 92));
 	fill_r(193, 91, 48, 8, "#0a0611"); fill_r(195, 93, round(44 * vit / 100), 4, vit < 40 ? "#ff576d" : (vit < 70 ? "#f3c349" : "#4ddb8f"));
 	var px = 252;
 	for (i = 0; i < 5; i++) {
 		if (P[i][1] != "") { hab_icon(P[i][1], px + 8, 94, 14); px += 18; }
 		ui_text(P[i][0], px, 91, i < 2 ? "#7dffc4" : "#c5b4ec", 8); px += cv_measure_text(P[i][0]) + 12;
 	}
-	if (thr) ui_text("¡PARÁSITOS!", px, 91, (current_time div 300) mod 2 ? "#ff576d" : "#faa7af", 8);
+	if (thr) ui_text("¡PARÁSITOS!", px, 91, (current_time div 300) mod 2 ? "#ff576d" : "#faa7af", tr_cabe("¡PARÁSITOS!", "ps2p", 8, 100));
 }
 /// Pista según la herramienta (arriba a la derecha). Devuelve hasta dónde llega, para poner debajo los avisos.
 function hab_hint(vw) {

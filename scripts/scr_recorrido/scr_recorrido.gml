@@ -226,28 +226,45 @@ function lab_tour_action(parts) {
 
 // ---------- dibujo ----------
 /// Reparte un texto con *resaltado* y [teclas] en líneas de [palabra, tipo, ancho]
+/// Traduce por trozos (entre * y [teclas]), como los nodos de texto del original
+function tour_tr(t) {
+	if (global.lang == "es") return t;
+	var out = "", seg = "", n = string_length(t);
+	for (var i = 1; i <= n; i++) {
+		var c = string_char_at(t, i), q = c == "[" ? string_pos_ext("]", t, i) : 0;
+		if (c == "*" || q > 0) { out += tr(seg); seg = ""; if (q > 0) { out += "[" + tr(string_copy(t, i + 1, q - i - 1)) + "]"; i = q; } else out += c; }
+		else seg += c;
+	}
+	return out + tr(seg);
+}
 function tour_lineas(t, px, W) {
-	var P = string_split(t, "*"), L = [], cur = [], cw = 0, junto = false;
+	var P = string_split(tour_tr(t), "*"), L = [], cur = [], cw = 0, junto = false;
+	global.tr_off++;
 	cv_font("ps2p", px); var sp = cv_measure_text(" ");
 	for (var i = 0; i < array_length(P); i++) {
-		var S = string_split(P[i], " ");
+		var S = tr_trozos(P[i]), suelto = S != undefined;   // chino y japonés: letra a letra, sin espacios
+		if (!suelto) S = string_split(P[i], " ");
 		for (var j = 0; j < array_length(S); j++) {
-			if (j > 0) junto = false;
-			var w = S[j]; if (w == "") continue;
+			if (j > 0 && !suelto) junto = false;
+			var w = S[j], esp = suelto && string_char_at(w, string_length(w)) == " "; if (esp) w = string_trim(w);
+			if (w == "") { junto = false; continue; }
 			var n = string_length(w), key = n > 2 && string_char_at(w, 1) == "[" && string_char_at(w, n) == "]", ty = key ? 2 : (i mod 2);
 			if (key) w = string_copy(w, 2, n - 2);
 			var ww = cv_measure_text(w) + (key ? px * 0.9 + 4 : 0), g = (cw > 0 && !junto) ? sp : 0;
 			if (cw + g + ww > W && cw > 0) { array_push(L, cur); cur = []; cw = 0; g = 0; }
-			array_push(cur, [w, ty, cw + g, ww]); cw += g + ww; junto = true;
+			array_push(cur, [w, ty, cw + g, ww]); cw += g + ww; junto = !esp;
 		}
 	}
 	if (array_length(cur) > 0) array_push(L, cur);
+	global.tr_off--;
 	return L;
 }
 function tour_texto(L, X, Y, px, lh) {
+	global.tr_off++;
 	for (var i = 0; i < array_length(L); i++) for (var j = 0; j < array_length(L[i]); j++) { var w = L[i][j], xx = X + w[2], yy = Y + i * lh + lh / 2;
 		if (w[1] == 2) { fill_r(xx, yy - lh / 2 + 1, w[3], lh, "#0a0611"); fill_r(xx + 2, yy - lh / 2 + 3, w[3] - 4, lh - 6, "#321b55"); cr_plain(w[0], xx + w[3] / 2, yy, "#ffffff", px, "center", "middle", "ps2p"); }
 		else cr_plain(w[0], xx, yy, w[1] ? "#7dffc4" : "#e4d8f5", px, "left", "middle", "ps2p"); }
+	global.tr_off--;
 }
 /// Fila de botones: dos grupos a los lados, o en dos filas si no caben. Con measure solo devuelve la altura
 function tour_botones(A, B, X, Y, W, measure) {

@@ -73,11 +73,13 @@ function cr_rich(s, xx, yy, col, px, align, base, font, outline) {
 }
 /// Texto con contorno oscuro y sombra (como text-shadow del tema CR).
 function cr_text(str, xx, yy, col, px, align = "left", base = "top", font = "lilita") {
-	var s = txt_clean(str);
+	var s = tr(txt_clean(str));
 	if (s == "") return;
 	var f = cr_font(font, px); font = f[0]; px = f[1];
-	if (cr_has_glyph(s)) { cr_rich(s, xx, yy, col, px, align, base, font, true); return; }
-	cr_text_raw(s, xx, yy, col, px, align, base, font);
+	global.tr_off++;
+	if (cr_has_glyph(s)) cr_rich(s, xx, yy, col, px, align, base, font, true);
+	else cr_text_raw(s, xx, yy, col, px, align, base, font);
+	global.tr_off--;
 }
 function cr_text_raw(s, xx, yy, col, px, align, base, font) {
 	cv_font(font, px); cv_text_align(align); cv_text_baseline(base);
@@ -90,15 +92,18 @@ function cr_text_raw(s, xx, yy, col, px, align, base, font) {
 }
 /// Texto plano (sin contorno); corta con "..." si pasa de maxw.
 function cr_plain(str, xx, yy, col, px, align = "left", base = "top", font = "crs", maxw = 0) {
-	var s = txt_clean(str);
+	var s = tr(txt_clean(str));
 	var f = cr_font(font, px); font = f[0]; px = f[1];
+	global.tr_off++;
+	if (maxw > 0) px = tr_cabe(s, font, px, maxw);
 	cv_font(font, px); cv_text_align(align); cv_text_baseline(base);
 	if (maxw > 0 && cv_measure_text(s) > maxw) {
 		while (string_length(s) > 1 && cv_measure_text(s + "...") > maxw) s = string_copy(s, 1, string_length(s) - 1);
 		s += "...";
 	}
-	if (cr_has_glyph(s)) { cr_rich(s, xx, yy, col, px, align, base, font, false); return; }
-	cv_fill_style(col); cv_fill_text(s, xx, yy);
+	if (cr_has_glyph(s)) cr_rich(s, xx, yy, col, px, align, base, font, false);
+	else { cv_fill_style(col); cv_fill_text(s, xx, yy); }
+	global.tr_off--;
 }
 /// Párrafo ajustado a un ancho; devuelve la altura usada.
 function cr_para(str, xx, yy, col, px, maxw, font = "crs", lh = 0, align = "left") {
@@ -156,6 +161,7 @@ function cr_btn(xx, yy, w, h, label, style, act, px = 14, enabled = true, font =
 	cr_rrect(xx + 3, yy + 3 + dy, w - 6, gh, 8, "#ffffff");
 	cv_alpha(enabled ? 1 : 0.5);
 	if (label != "") {
+		var fz = cr_font(font, px); px *= tr_cabe(label, fz[0], fz[1], w - 12) / fz[1];
 		if (outline) cr_text(label, xx + w / 2, yy + h / 2 + dy, S.fg, px, "center", "middle", font);
 		else cr_plain(label, xx + w / 2, yy + h / 2 + dy, S.fg, px, "center", "middle", font);
 	}

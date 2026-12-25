@@ -10,7 +10,7 @@ function juego_iniciar() {
 	audio_iniciar();
 	fog_init();
 	global.hudTick = 0;
-	global.selftest = -1; global.estres = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false;
+	global.selftest = -1; global.estres = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;
 		if (parameter_string(i) == "-ritmo") { global.selftest = 0; global.ritmo = { f: 0, fr: 0, t0: 0, t1: 0 }; }
@@ -18,9 +18,12 @@ function juego_iniciar() {
 		if (parameter_string(i) == "-tutorial") { global.selftest = 0; global.prueba_tut = true; }
 		if (parameter_string(i) == "-recorrido") { global.selftest = 0; global.prueba_rec = true; }
 		if (parameter_string(i) == "-portada") { global.selftest = 0; global.prueba_po = true; }
+		if (parameter_string(i) == "-idiomas") { global.selftest = 0; global.prueba_idi = true; }
+		if (string_copy(parameter_string(i), 1, 8) == "-idioma=") idi = string_delete(parameter_string(i), 1, 8);
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
 	if (global.selftest >= 0) exception_unhandled_handler(function(e) { show_debug_message("ERROR " + e.longMessage); return 1; });   // en las pruebas, el fallo sale por la consola
+	if (idi != "") idioma_poner(idi, false); else if (global.selftest < 0) idioma_iniciar();   // las pruebas van en español salvo -idioma=xx
 	if (global.selftest < 0 || global.prueba_po) portada_iniciar();
 }
 function runPlayer() {
@@ -81,6 +84,7 @@ function juego_paso() {
 	else if (global.prueba_tut) tut_prueba_paso();
 	else if (global.prueba_rec) rec_prueba_paso();
 	else if (global.prueba_po) po_prueba_paso();
+	else if (global.prueba_idi) idi_prueba_paso();
 	else if (global.selftest >= 0) selftest_paso();
 }
 /// Prueba automática (-selftest): recorre el laboratorio, abre un cofre y juega unos segundos guardando capturas.
