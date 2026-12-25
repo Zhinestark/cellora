@@ -10,16 +10,18 @@ function juego_iniciar() {
 	audio_iniciar();
 	fog_init();
 	global.hudTick = 0;
-	global.selftest = -1; global.estres = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false;
+	global.selftest = -1; global.estres = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false;
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;
 		if (parameter_string(i) == "-ritmo") { global.selftest = 0; global.ritmo = { f: 0, fr: 0, t0: 0, t1: 0 }; }
 		if (parameter_string(i) == "-habitat") { global.selftest = 0; global.prueba_hab = true; }
 		if (parameter_string(i) == "-tutorial") { global.selftest = 0; global.prueba_tut = true; }
 		if (parameter_string(i) == "-recorrido") { global.selftest = 0; global.prueba_rec = true; }
+		if (parameter_string(i) == "-portada") { global.selftest = 0; global.prueba_po = true; }
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
 	if (global.selftest >= 0) exception_unhandled_handler(function(e) { show_debug_message("ERROR " + e.longMessage); return 1; });   // en las pruebas, el fallo sale por la consola
+	if (global.selftest < 0 || global.prueba_po) portada_iniciar();
 }
 function runPlayer() {
 	var ag = global.state.agents;
@@ -57,7 +59,8 @@ function juego_paso() {
 	global.PIXEL_BUDGET = 0;
 	var dt = clamp(delta_time / 1000000, 0, 0.05);
 	global.ui_prev = global.ui_btns;
-	input_paso();
+	portada_paso();
+	if (!portada_bloquea()) input_paso();
 	if (!(ST.mode == "playing" && ST.runPick != undefined) && ST.mode != "gameover") ST.timeElapsed += dt;
 	if (ST.mode == "playing") {
 		if (global.IS_TOUCH) ST.camera.zoom = clamp(min(view_w(), view_h()) / 480, 0.8, 1);
@@ -77,6 +80,7 @@ function juego_paso() {
 	else if (global.prueba_hab) habitat_prueba_paso();
 	else if (global.prueba_tut) tut_prueba_paso();
 	else if (global.prueba_rec) rec_prueba_paso();
+	else if (global.prueba_po) po_prueba_paso();
 	else if (global.selftest >= 0) selftest_paso();
 }
 /// Prueba automática (-selftest): recorre el laboratorio, abre un cofre y juega unos segundos guardando capturas.
@@ -115,6 +119,7 @@ function selftest_paso() {
 function juego_dibujar() {
 	global.ui_btns = [];
 	cv_reset_transform();
+	if (global.portada.on) { portada_draw(view_w(), view_h()); cv_reset_transform(); return; }
 	if (ST.mode == "playing" || ST.mode == "gameover") {
 		var tR = get_timer();
 		renderGameplay();
@@ -125,4 +130,5 @@ function juego_dibujar() {
 		if (ST.mode == "gameover") end_modal_draw();
 	} else lobby_draw();
 	cv_reset_transform();
+	portada_velo(view_w(), view_h());
 }

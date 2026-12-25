@@ -32,6 +32,7 @@ function audio_iniciar() {
 	}
 	global.snd_puff = audio_create_buffer_sound(b, buffer_s16, sr, 0, n * 2, audio_mono);
 	global.snd_puff_buf = b;
+	if (global.audio_cfg.muted) audio_master_gain(0);
 }
 function audio_guardar_cfg() { archivo_guardar_texto("audio.json", json_stringify(global.audio_cfg)); }
 function dB(d) { return power(10, d / 20); }
@@ -131,9 +132,10 @@ function music_danger() {
 }
 function music_desired() {
 	var A = global.aud, m = global.state.mode, now = current_time;
+	if (global.portada.on) return [undefined, 0];   // la portada lleva su propia música
 	if (m != "gameover") A.overAt = 0;
 	if (m == "playing") {
-		if (sget(global.state, "tutorialOn", false)) { A.combat = false; return ["intro", 1]; }
+		if (global.tut.active) { A.combat = false; return ["intro", 1]; }
 		var d = music_danger(), dwell = now - A.lastSwitch;
 		if (d) { A.calmSince = 0; if (A.dangerSince == 0) A.dangerSince = now; } else { A.dangerSince = 0; if (A.calmSince == 0) A.calmSince = now; }
 		if (!A.combat && d && now - A.dangerSince > 3000 && dwell > 25000) A.combat = true;
