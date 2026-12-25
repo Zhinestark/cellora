@@ -15,12 +15,14 @@ function input_paso() {
 	var typing = ST.mode == "lobby" && global.lab.editName;
 	if (!typing && keyboard_check_pressed(ord("M"))) audio_toggle_mute();
 	if (ST.mode == "lobby" && !typing && !lab_modal_open() && !sget(ST, "habitatMode", false) && keyboard_check_pressed(vk_enter)) { lobby_action(["lob", "play"]); return; }
-	if (ST.mode == "lobby" && keyboard_check_pressed(vk_escape) && !typing) { if (global.reveal != undefined) reveal_action("bg"); else if (global.lab.modal != undefined) lab_modal_close(); }
+	if (ST.mode == "lobby" && !typing && !lab_modal_open()) { var wasHab = ST.habitatMode; habitat_input(); if (ST.habitatMode != wasHab) return; }
+	if (ST.mode == "lobby" && !ST.habitatMode && keyboard_check_pressed(vk_escape) && !typing) { if (global.reveal != undefined) reveal_action("bg"); else if (global.lab.modal != undefined) lab_modal_close(); }
 
 	// clic: primero los botones del HUD
 	if (mouse_check_button_pressed(mb_left)) {
 		var b = ui_hit(M.x, M.y);
 		if (b != undefined) { if (b.en) { sfx_play("click"); ui_action(b.act); } }
+		else if (ST.mode == "lobby" && ST.habitatMode) habitat_click(M.x, M.y);
 		else if (ST.mode == "lobby") { lab_name_end(); global.lab.diffOpen = false; }
 		else if (ST.mode == "playing" && ST.endInfo == undefined) {
 			var p = runPlayer();

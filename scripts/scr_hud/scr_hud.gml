@@ -451,8 +451,8 @@ function hud_recruit_choice(vw, vh) {
 	px_button(xx + w - 144, yy + 52, 128, 30, "RECOLECTOR", "#7dffc4", "#062113", "rc:harvester", true, 7);
 	px_button(xx + w / 2 - 60, yy + 88, 120, 24, "CANCELAR", "#46217e", "#f9f7fd", "rc:cancel", true, 6);
 }
-function hud_toasts(vw) {
-	var T = ST.toasts, yy = global.IS_TOUCH ? 52 : 108;
+function hud_toasts(vw, y0 = undefined) {
+	var T = ST.toasts, yy = y0 ?? (global.IS_TOUCH ? 52 : 108);
 	for (var i = 0; i < array_length(T); i++) { var t = T[i];
 		var msg = txt_clean(t.msg);
 		cv_font("ps2p", 7);

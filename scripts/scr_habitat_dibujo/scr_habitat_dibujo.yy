@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_habitat_dibujo",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_habitat_dibujo",
+  "parent":{
+    "name":"Habitat",
+    "path":"folders/Scripts/Habitat.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

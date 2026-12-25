@@ -1,0 +1,12 @@
+{
+  "$GMShader":"",
+  "%Name":"sh_hab_copa",
+  "name":"sh_hab_copa",
+  "parent":{
+    "name":"Shaders",
+    "path":"folders/Shaders.yy",
+  },
+  "resourceType":"GMShader",
+  "resourceVersion":"2.0",
+  "type":1,
+}

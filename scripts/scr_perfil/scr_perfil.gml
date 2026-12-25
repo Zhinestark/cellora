@@ -121,8 +121,11 @@ function perfil_normalizar(p) {
 		}
 	}
 	// Fauna del hábitat normalizada
-	var fa = p.habitat.fauna, out = [];
-	for (var f = 0; f < array_length(fa); f++) { var nf = normalizeFaunaEntry(fa[f]); if (nf != undefined) array_push(out, nf); }
+	habitat_normalizar(p.habitat);
+	var fa = p.habitat.fauna, out = [], un = p.habitat.unresolvedFauna;
+	for (var f = 0; f < array_length(fa); f++) { var nf = normalizeFaunaEntry(fa[f]);
+		if (nf != undefined) array_push(out, nf);
+		else if (is_struct(fa[f]) && arr_find_by(un, "id", fa[f][$ "id"]) == undefined) array_push(un, fa[f]); }   // especies que esta versión no conoce: se conservan
 	p.habitat.fauna = out;
 	return p;
 }
@@ -150,7 +153,8 @@ function normalizeFaunaEntry(f) {
 		isWild: isWild, domesticVariant: domesticVariant, maxLevel: maxLevel,
 		untamed: sget(f, "untamed", false),
 		tameAttemptsLeft: sget(f, "tameAttemptsLeft", 5),
-		level: lvl, xp: sget(f, "xp", 0),
+		level: lvl, xp: sget(f, "xp", 0), preyXp: sget(f, "preyXp", 0), fasting: sget(f, "fasting", false),
+		kinLost: sget(f, "kinLost", f[$ "preyXp"] == undefined && lvl > 1),
 		hp: clamp(round(oldHp / max(1, oldMax) * st.hp), 1, st.hp),
 		maxHp: st.hp, atk: st.atk, kin: sget(f, "kin", 0),
 		spd: sget(f, "spd", round((domesticVariant ? domesticVariantBase(df, role).speed : df.speed) * (1 + (lvl - 1) * 0.06))),

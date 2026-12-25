@@ -51,7 +51,7 @@ function lobby_draw() {
 	commitLook();
 	var vw = view_w(), vh = view_h(), L = global.lab;
 	if (ST.inspectRace == undefined || global.RACES[$ ST.inspectRace] == undefined) ST.inspectRace = ST.custom.race;
-	if (sget(ST, "habitatMode", false)) { habitat_draw(vw, vh); hud_toasts(vw); return; }
+	if (sget(ST, "habitatMode", false)) { var ty = habitat_draw(vw, vh); hud_toasts(vw, ty); return; }
 	// fondo del laboratorio: #0f0620 con resplandor violeta y rombos diagonales
 	fill_r(0, 0, vw, vh, "#0f0620");
 	var g = cv_radial(vw / 2, vh * 0.42, 10, vw / 2, vh * 0.42, max(vw, vh) * 0.7).add(0, "rgba(106,47,214,0.42)").add(1, "rgba(106,47,214,0)");

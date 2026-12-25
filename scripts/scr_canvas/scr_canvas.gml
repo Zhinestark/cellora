@@ -190,7 +190,8 @@ function cv_get_font(key, px) {
 	if (f == undefined) {
 		var file = variable_struct_get(global.cv_font_files, key);
 		if (file == undefined) file = global.cv_font_files.ps2p;
-		f = font_add(file, px, false, false, 32, 0x24FF);
+		// font_add mide en puntos: 0,75 pt = 1 px. Las fuentes del laboratorio (lilita, crs) ya llevan sus medidas ajustadas.
+		f = font_add(file, (key == "ps2p" || key == "silk" || key == "silkb") ? px * 0.75 : px, false, false, 32, 0x24FF);
 		if (f == -1) f = fnt_fallback_get();
 		global.cv_fonts[? fid] = f;
 	}

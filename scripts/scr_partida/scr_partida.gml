@@ -86,7 +86,8 @@ function createAgent(opts) {
 
 function startMatch() {
 	rollMinionLooks();
-	if (ST.habitatMode) ST.habitatMode = false;
+	if (ST.habitatMode) habitat_toggle(false);
+	hab_flush();
 	global.aud.starting = true;
 	ST.mode = "playing";
 	ST.timeElapsed = 0; ST.evoCountdown = 75;

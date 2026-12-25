@@ -16,8 +16,8 @@ function pixel_init() {
 }
 
 /// stampPixel(key, r, angle, time, fn, data): fn(tt, data) dibuja la criatura centrada en (0,0) con radio r
-function stampPixel(key, r, angle, time, fn, data) {
-	var px = max(2, round(r / 16));
+function stampPixel(key, r, angle, time, fn, data, fine = false) {
+	var px = fine ? 1 : max(2, round(r / 16));   // fine: píxel de 1 unidad para piezas pequeñas
 	var N = min(PIXEL_SCRATCH, ceil(r * 5.8 / px) + 2);
 	var frame = floor(time * 8) mod 8;
 	if (frame < 0) frame += 8;
@@ -25,7 +25,7 @@ function stampPixel(key, r, angle, time, fn, data) {
 	var lastKey = key + "|" + string(r), fid = lastKey + "|" + string(frame * 24 + stp);
 	var e = global.PIXEL_CACHE[? fid];
 	if (e != undefined) e.u = ++global.PIXEL_TICK;
-	if (e == undefined && global.PIXEL_BUDGET >= (global.IS_TOUCH ? 2 : 3)) {
+	if (e == undefined && global.PIXEL_BUDGET >= ((global.IS_TOUCH || global.state.habitatMode) ? 2 : 3)) {
 		var le = global.PIXEL_LAST[? lastKey];
 		if (le != undefined && sprite_exists(le.spr)) e = le;
 	}

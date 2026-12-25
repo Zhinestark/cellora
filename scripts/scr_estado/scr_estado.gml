@@ -36,7 +36,11 @@ function estado_crear() {
 			morph: { halo: true, spines: false, flagella: false, auraOrbs: false, armor: false }
 		},
 		inspectRace: "amoeba",
-		habitatMode: false,
+		habitatMode: false, habitatCat: "crops", habitatSow: "crops", habitatTrayOpen: false, habitatTool: "interact",   // interact | place | plant | grass | wall | place_enclosure | erase
+		habitatSelectedDecor: "algae", habitatSelectedCrop: "glucose",
+		habitatPlayer: { x: 0, y: 0, vx: 0, vy: 0, angle: 0, radius: 26, anim: createCellAnimState() }, habitatCam: { x: 0, y: 0 },
+		habitatFauna: [], habitatParasites: [], habitatBolts: [], habitatRaidTimer: 26, habitatFood: [], habitatBubbles: [], habitatHearts: [],
+		petSel: undefined, confirmFeed: undefined, habDrag: false,
 		camera: { x: global.ALLY_BASE.x, y: global.ALLY_BASE.y, zoom: 1.0 },
 		screenShake: 0,
 		mouse: { x: 0, y: 0, down: false },

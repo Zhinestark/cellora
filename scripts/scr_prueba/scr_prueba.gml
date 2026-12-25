@@ -107,3 +107,45 @@ function bench_draw() {
 	if (array_length(ST.mobs) > 0) { t = get_timer(); repeat (N) { draw_mob(ST.mobs[0]); } out += " mob=" + string((get_timer() - t) / N) + ST.mobs[0].name; }
 	show_debug_message(out);
 }
+/// Prueba automática del hábitat (-habitat): monta una placa de ejemplo, usa cada herramienta y guarda capturas.
+function habitat_prueba_paso() {
+	var f = global.selftest++, h = PF.habitat, inv = PF.inventory, t = epoch_ms(), i, vw = view_w(), vh = view_h();
+	var foto = function(n) { screen_save("selftest_hab_" + n + ".png"); show_debug_message("HAB " + n + " fps_real=" + string(round(fps_real)) + " fps=" + string(fps)); };
+	if (f == 5) {
+		PF.dna = 5175; PF.gems = 200; PF.level = 5;
+		h.crops = []; h.walls = []; h.decors = []; h.enclosures = []; h.trees = []; h.fauna = []; h.tilePool = {}; h.theme = "abyss"; h.unlockedThemes = ["abyss", "amber"];
+		h.grass = { v: 2, owned: [0, 3], seeds: [{ x: -420, y: 120, c: 0, t: t - 3000000 }, { x: 420, y: -330, c: 3, t: t - 1200000 }] };
+		inv.crops = { glucose: 4, protein: 2, solar: 1 }; inv.decors = { algae: 2, crystal: 2, coral: 2, anemone: 1, vent: 1, stone: 3 };
+		inv.enclosures = 1; inv.treeSeeds = 2; inv.eggs = [{ id: "e1", species: "euglena", name: "Huevo de Euglena", isWild: true }, { id: "e2", species: "rotifer", name: "Huevo de Rotífero" }];
+		for (i = 0; i < 18; i++) array_push(h.crops, { id: "c" + string(i), type: ["glucose", "protein", "solar"][i div 6], x: -280 + (i mod 6) * 40, y: 160 + (i div 6) * 40, growth: [10, 60, 100][(i + i div 6) mod 3], hp: 50, maxHp: 50 });
+		for (i = 0; i < 9; i++) array_push(h.walls, { x: 200 + min(i, 5) * 40, y: -120 + max(0, i - 5) * 40, hp: [120, 60, 30][i mod 3] });
+		var D = ["algae", "crystal", "coral", "anemone", "vent", "stone"];
+		for (i = 0; i < 6; i++) array_push(h.decors, { id: "d" + string(i), type: D[i], x: -440 + i * 120, y: -160 });
+		array_push(h.trees, { x: 0, y: -520, growth: 100 }, { x: 760, y: 200, growth: 50 }, { x: -760, y: 300, growth: 10 });
+		array_push(h.enclosures, { id: "en", x: 360, y: 180, radius: 105 });
+		var S = [["tardigrade", 5, 0], ["diatom", 3, 0], ["volvox", 12, 1], ["wild_macrophage", 15, 1], ["inv_worm", 8, 1], ["rotifer", 10, 0]];
+		for (i = 0; i < 6; i++) { var df = getFaunaDef(S[i][0]); array_push(h.fauna, { id: "p" + string(i), type: df.id, name: df.name, role: df.role, isWild: S[i][2] == 1, level: S[i][1], xp: 20, deployed: i == 1, x: -240 + i * 100, y: 40 }); }
+		array_push(h.fauna, { id: "w", type: "ameba", name: "Ameba", role: "hunter", isWild: true, untamed: true, level: 1, x: 360, y: 180 });
+		ST.habitatTrayOpen = false; perfil_normalizar(PF); habitat_open();
+	}
+	ST.habitatRaidTimer = max(ST.habitatRaidTimer, 5);
+	if (f == 60) global.perf_m = {};
+	if (f == 1155) { var K = struct_get_names(global.perf_m); for (i = 0; i < array_length(K); i++) show_debug_message("PERF " + K[i] + " " + string(global.perf_m[$ K[i]] / 1095000) + " ms"); global.perf_m = undefined; }
+	if (f == 120) foto("mundo");
+	var C = ["crops", "fauna", "eggs", "enclosure", "decor", "theme"];
+	for (i = 0; i < 6; i++) { if (f == 130 + i * 20) ui_action("hab:cat:" + C[i]); if (f == 145 + i * 20) foto(C[i]); }
+	if (f == 260) { ui_action("hab:close"); hab_ctx_open(-280 + 40, 160); }
+	if (f == 270) foto("menu");
+	if (f == 280) { ui_action("hab:ctx:del"); ST.habitatPlayer.x = 60; ST.habitatPlayer.y = -760; ST.habitatCam.x = 60; ST.habitatCam.y = -600; }
+	if (f == 340) foto("arbol");
+	if (f == 350) { ST.habitatPlayer.x = 0; ST.habitatPlayer.y = 0; ui_action("hab:raid"); hab_drop_food(); ST.habitatSelectedCrop = "solar"; ST.habitatTool = "plant"; hab_paint(vw / 2, vh / 2 - 90); ST.habitatTool = "wall"; hab_paint(vw / 2, vh / 2 - 130); ST.habitatTool = "erase"; hab_erase(200, -120); ST.habitatTool = "interact"; habitat_click(vw / 2 + 200, vh / 2); }
+	if (f > 360 && f < 900 && f mod 20 == 0 && array_length(ST.habitatParasites) > 0) hab_shoot(arctan2(ST.habitatParasites[0].y - ST.habitatPlayer.y, ST.habitatParasites[0].x - ST.habitatPlayer.x));
+	if (f == 700) foto("oleada");
+	if (f == 910) for (i = 0; i < 5; i++) hab_tame();
+	if (f == 920) { hab_hatch(1); hab_hatch(0); ST.petSel = "p0"; ui_action("hab:boom"); ui_action("hab:boom"); hab_tree_boost(h.trees[1]); hab_open_sow("grass"); hab_grass_select(3); hab_grass_tap(-60, 300); h.theme = "amber"; }
+	if (f == 1000) foto("crias");
+	if (f == 1010) { ST.habitatPlayer.x = -global.HABITAT_RADIUS; ST.habitatPlayer.y = global.HABITAT_RADIUS; ui_action("hab:close"); }
+	if (f == 1150) foto("borde");
+	if (f == 1160) { habitat_toggle(false); show_debug_message("HAB fauna=" + string(array_length(h.fauna)) + " cultivos=" + string(array_length(h.crops)) + " muros=" + string(array_length(h.walls))); }
+	if (f == 1180) game_end();
+}

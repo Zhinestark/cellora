@@ -713,8 +713,7 @@ function drawGeyser(h, t) {
 
 /// Fauna en batalla (mascotas desplegadas). Versión de partida: salvajes e invasores con su arte, domésticas con el de las especies.
 function fauna_stamp_fn(tt, d) {
-	if (d.inv) invaderBody({ kind: d.kind, size: d.r, color: d.col }, tt, d.hit);
-	else drawFaunaBase(d.type, d.art, d.r, d.col, d.acc, d.hit, tt, d.wild, d.dom);
+	drawStageLook(d, tt);
 }
 function drawHabitatFauna(f, time) {
 	var df = getFaunaDef(f.type);
