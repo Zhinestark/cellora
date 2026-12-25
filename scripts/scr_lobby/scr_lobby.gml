@@ -1,9 +1,15 @@
 /// scr_lobby — Laboratorio (lobby) con la estructura y el tema "cr-theme" del original:
 /// barra superior (avatar, nivel, ADN, núcleos, hábitat, sonido, recorrido), navegación lateral de 6 pestañas
 /// (TIENDA, CÉLULA, PERSONAJE, JUGAR, ESCUADRÓN, MISIONES) y el contenido de cada pestaña (refreshLab del original).
-/// La tienda y los cofres están en scr_tienda.
+/// La tienda y los cofres están en scr_tienda; el selector inicial, el manual y REINICIAR TODO, en scr_inicio.
 
 global.DIFF_LABEL = { normal: "NORMAL", hard: "DIFÍCIL", nightmare: "PESADILLA", extinction: "EXTINCIÓN" };
+global.DIFF_TEXT = {
+	normal: "Rival tranquilo, ideal para aprender. Recompensa: ADN x1",
+	hard: "Rival más listo y rápido. Los invasores van directos a las Madres. Recompensa: ADN x1.5",
+	nightmare: "Rival muy agresivo. Invasores defienden el centro y otros merodean por el mapa. Recompensa: ADN x2.2",
+	extinction: "El reto máximo: el centro está fortificado y las hordas merodean antes de caer sobre las Madres. Recompensa: ADN x3"
+};
 global.LAB_TABS = [
 	{ id: "shop", label: "TIENDA", spr: "spr_ui_shop" }, { id: "locker", label: "CÉLULA", spr: "spr_ui_cell" },
 	{ id: "char", label: "PERSONAJE", spr: "spr_ui_char" }, { id: "play", label: "JUGAR", spr: "spr_ui_play" },
@@ -28,7 +34,7 @@ function lab_init_look() {
 	if (ST._lookInit) return;
 	ST._lookInit = true;
 	var lr = sget(PF, "lookRace", "");
-	applyLook((lr != "" && global.RACES[$ lr] != undefined && arr_includes(PF.unlockedRaces, lr)) ? lr : ST.custom.race);
+	applyLook((lr != "" && global.RACES[$ lr] != undefined && arr_includes(PF.unlockedRaces, lr)) ? lr : (arr_includes(PF.unlockedRaces, ST.custom.race) ? ST.custom.race : PF.unlockedRaces[0]));
 	ST.inspectRace = ST.custom.race;
 }
 /// Vista previa pequeña de una célula (renderMiniCellPreview del original), con estela opcional.
@@ -80,6 +86,7 @@ function lobby_draw() {
 		case "quests": lab_tab_quests(cx, cy, cw, ch); break;
 		default: lab_tab_play(cx, cy, cw, ch); break;
 	}
+	if (starter_open()) { starter_draw(vw, vh); hud_toasts(vw); return; }
 	lab_modal_draw(vw, vh);
 	if (variable_global_exists("reveal") && global.reveal != undefined) reveal_draw(vw, vh);
 	lab_tour_draw(vw, vh);
@@ -105,16 +112,17 @@ function lab_topbar(X, Y, W, H) {
 	cr_text("NV. " + string(PF.level), lx + 23, Y + 26, "#ffffff", 11, "center", "middle");
 	cr_bar(lx + 52, Y + 21, 58, 10, PF.xp / max(1, PF.level * 150), "#7dffc4");
 	// píldoras de moneda
-	var px0 = X + 230, pr = X + W - 190, gap = 8, pw = floor((pr - px0 - gap) / 2);
+	var px0 = X + 230, pr = X + W - 250, gap = 8, pw = floor((pr - px0 - gap) / 2);
 	lab_pill(px0, Y + 5, pw, 42, "spr_cur_dna", PF.dna);
 	lab_pill(px0 + pw + gap, Y + 5, pw, 42, "spr_cur_gem", PF.gems);
 	// hábitat, sonido y recorrido
-	var bx = X + W - 178;
+	var bx = X + W - 244;
 	cr_btn(bx, Y + 4, 40, 38, "", "pink", "lab:habitat", 10);
 	lab_spr("spr_cur_habitat", bx + 6, Y + 8, 28, lab_cur_frame());
 	cr_btn(bx + 48, Y + 7, 34, 32, "", "violet", "hud:mute", 10);
 	lab_speaker(bx + 65, Y + 23, global.audio_cfg.muted);
-	cr_btn(bx + 90, Y + 7, 80, 32, "? RECORRIDO", "mint", "lab:tour", 9);
+	cr_btn(bx + 90, Y + 7, 34, 32, "?", "mint", "lab:tour", 14);
+	reset_btn_draw(bx + 132, Y + 7, 106, 34);
 }
 function lab_pill(xx, yy, w, h, spr, val) {
 	cr_rrect(xx, yy, w, h, 14, CR_OL);
@@ -209,11 +217,15 @@ function lab_tab_play(X, Y, W, H) {
 	if (L.diffOpen) {
 		var D = ["normal", "hard", "nightmare", "extinction"];
 		var oy = dy + 42;
+		var tip = ST.difficulty;
 		cr_rrect(rx, oy, rw, 4 * 34 + 10, 8, CR_OL); cr_rrect(rx + 3, oy + 3, rw - 6, 4 * 34 + 4, 6, "#2b1559");
 		for (var i = 0; i < 4; i++) {
 			var on = ST.difficulty == D[i];
+			if (point_in_rectangle(ST.mouse.x, ST.mouse.y, rx + 8, oy + 7 + i * 34, rx + rw - 8, oy + 35 + i * 34)) tip = D[i];
 			cr_btn(rx + 8, oy + 7 + i * 34, rw - 16, 28, global.DIFF_LABEL[$ D[i]], on ? "gold" : "dark", "lob:diff:" + D[i], 12);
 		}
+		cr_rrect(rx, oy + 150, rw, 58, 8, CR_OL); cr_rrect(rx + 3, oy + 153, rw - 6, 52, 6, "#1d0e36");
+		cr_para(global.DIFF_TEXT[$ tip], rx + 12, oy + 161, "#efe6ff", 8, rw - 24, "crs", 13);
 	}
 }
 function lab_ready_quests() {
@@ -244,7 +256,7 @@ function lab_name_end() {
 // =====================================================================================
 function lab_tab_char(X, Y, W, H) {
 	var R = global.RACES[$ ST.inspectRace], RO = global.ROLES[$ ST.custom.role];
-	var owned = arr_includes(PF.unlockedRaces, R.id);
+	if (!arr_includes(PF.unlockedRaces, R.id)) { ST.inspectRace = ST.custom.race; R = global.RACES[$ ST.inspectRace]; }
 	var sc = ui_scroll_get("char");
 	ui_clip_begin(X - 4, Y - 4, W + 8, H + 8);
 	var y0 = Y - sc;
@@ -261,15 +273,16 @@ function lab_tab_char(X, Y, W, H) {
 	cr_rrect(X + 78, iy + 32, rbw, 18, 3, "#0d0618"); cr_plain(RO.name, X + 85, iy + 41, RO.color, 8, "left", "middle", "crs");
 	cr_plain("LO QUE ELIJAS AQUÍ SE VE EN JUGAR", X + 78, iy + 56, "#c5b4ec", 6, "left", "top", "crs");
 	// tarjeta principal
+	var nwe = array_length(PF.inventory.eggs);
 	var ky = iy + 86, kw = W - 10, kh = 368;
 	cr_box(X, ky, kw, kh, "#2b1559");
 	cr_plain("ORGANISMO", X + 12, ky + 10, "#ff7ab8", 7, "left", "top", "crs");
 	cr_plain("ELIGE LIBREMENTE · ★ AFINIDAD", X + kw - 12, ky + 10, "#c5b4ec", 6, "right", "top", "crs");
-	var races = lab_race_keys();
-	for (var i = 0; i < 5; i++) {
+	var races = lab_owned_races();   // los bloqueados no se muestran
+	for (var i = 0; i < array_length(races); i++) {
 		var rid = races[i], rr = global.RACES[$ rid], own = arr_includes(PF.unlockedRaces, rid), sel = ST.inspectRace == rid;
 		var aff = arr_includes(rr[$ "affinities"] ?? [], ST.custom.role);
-		var tx = X + 12 + i * 76, ty = ky + 24;
+		var tstep = min(76, (kw - 24) / array_length(races)), tx = X + 12 + i * tstep, ty = ky + 24;
 		var hv = ui_btn(tx, ty, 68, 72, "lab:inspect:" + rid);
 		cv_alpha(own ? 1 : 0.75);
 		cr_rrect(tx, ty, 68, 72, 9, CR_OL);
@@ -279,7 +292,6 @@ function lab_tab_char(X, Y, W, H) {
 		lab_mini_cell(tx + 34, ty + 30, 50, lookOf(rid));
 		ui_clip_end();
 		cr_text(rr.name, tx + 34, ty + 62, sel ? "#ffffff" : global.RACE_PALETTES[$ rid].main, 10, "center", "middle");
-		if (!own) { cr_rrect(tx + 4, ty + 4, 30, 15, 3, "#1a0b2e"); cr_text(string(rr.unlockCost), tx + 19, ty + 12, "#ffd45e", 10, "center", "middle"); }
 		if (aff) cr_text("★", tx + 58, ty + 12, "#ffd45e", 11, "center", "middle");
 		if (sel) cr_rstroke(tx - 1, ty - 1, 70, 74, 10, "#7dffc4", 4);
 	}
@@ -294,7 +306,7 @@ function lab_tab_char(X, Y, W, H) {
 		var hv2 = ui_btn(cxk, cyk, chw, 46, "lob:role:" + roles[k]);
 		cr_rrect(cxk, cyk, chw, 46, 9, CR_OL);
 		cr_rrect(cxk + 3, cyk + 3, chw - 6, 40, 7, hv2 ? "#5a2ea8" : "#4a2a8a", "#2b1559");
-		role_svg_draw(roles[k], cxk + chw / 2 - 10, cyk + 4, 20);
+		role_icon_draw(roles[k], cxk + chw / 2 - 10, cyk + 4, 20);
 		cr_text(ro.tag, cxk + chw / 2, cyk + 34, on ? ro.color : "#ffffff", 13, "center", "middle");
 		if (on) cr_rstroke(cxk - 1, cyk - 1, chw + 2, 48, 10, "#7dffc4", 4);
 	}
@@ -310,12 +322,42 @@ function lab_tab_char(X, Y, W, H) {
 	cr_plain("[ESP] " + R.skillName + " · " + R.shortSkill, X + kw / 2, ky + kh - 18, "#ff7ab8", 7, "center", "middle", "crs");
 	// botón inferior
 	var fy = ky + kh + 10;
-	if (owned) cr_btn(X, fy, kw, 38, "> LISTO, IR A JUGAR", "mint", "lab:tab:play", 11, true, "crs", true);
-	else cr_btn(X, fy, kw, 38, "DESBLOQUEAR (" + string(R.unlockCost) + " ADN)", "gold", "lab:unlock", 13);
+	fy += lab_level_panel(X, fy, kw) + 10;
+	if (nwe > 0) { cr_btn(X, fy, kw, 34, "INCUBAR HUEVO SALVAJE (" + string(nwe) + ")", "gold", "lab:eggs", 12); fy += 46; }
+	cr_btn(X, fy, kw, 38, "> LISTO, IR A JUGAR", "mint", "lab:tab:play", 11, true, "crs", true);
 	var contentH = fy + 48 - y0;
 	ui_clip_end();
 	ui_scroll_update("char", X, Y, W, H, contentH);
 }
+/// Panel "NIVEL DE <personaje>": lo que da cada nivel (1-5) y la mejora con cartas y ADN
+function lab_level_panel(X, Y, W) {
+	var rid = ST.custom.race, R = global.RACES[$ rid], lv = raceLevel(rid), nx = lv < global.RACE_LV_MAX ? lv + 1 : 0;
+	var t = global.RACE_LV_STATS[$ rid] ?? ["hp", "dmg"], kit = kitOf(rid);
+	var pct = function(st) { return "+" + string(round(global.RACE_LV_BONUS[$ st] * 100)) + "% " + global.RACE_LV_STAT_NAME[$ st]; };
+	var L = ["DISPARO, HABILIDAD DE ROL Y ÁRBOL DE LA PARTIDA", "HABILIDAD RACIAL: " + R.skillName, pct(t[0]), pct(t[1]), "HABILIDAD RACIAL MEJORADA: " + string_upper(global.RACE_LV5_TEXT[$ kit] ?? "Más potencia y recarga −10%.")];
+	var H = 34 + 5 * 34 + 52;
+	cr_box(X, Y, W, H, "#2b1559");
+	cr_plain("NIVEL DE " + R.name, X + 12, Y + 18, "#ff7ab8", 8, "left", "middle", "crs");
+	cr_plain("CARTAS + ADN", X + W - 118, Y + 18, "#c5b4ec", 6, "right", "middle", "crs");
+	for (var i = 0; i < 5; i++) { var px = X + W - 108 + i * 20;
+		fill_r(px, Y + 10, 16, 16, "#12081f"); fill_r(px + 2, Y + 12, 12, 12, i < lv ? "#f3c349" : "#2a1850"); if (i < lv) fill_r(px + 2, Y + 20, 12, 4, "#b7781f"); }
+	for (var k = 0; k < 5; k++) { var n = k + 1, dn = n <= lv, on = n == nx, ry = Y + 34 + k * 34;
+		fill_r(X + 12, ry, W - 24, 30, on ? "#f3c349" : "#12081f"); fill_r(X + 14, ry + 2, W - 28, 26, "#1d1036");
+		fill_r(X + 18, ry + 4, 22, 22, "#12081f"); fill_r(X + 20, ry + 6, 18, 18, dn ? "#4ddb8f" : (on ? "#f3c349" : "#2a1850"));
+		cr_plain(string(n), X + 29, ry + 15, (dn || on) ? "#12081f" : "#8b7bb0", 8, "center", "middle", "crs");
+		cr_plain(L[k], X + 48, ry + 15, dn ? "#e9e1f7" : (on ? "#fbe88d" : "#8b7bb0"), 7, "left", "middle", "crs", W - 74); }
+	var by = Y + H - 46;
+	if (nx > 0) {
+		var cost = global.RACE_LV_COST[$ string(nx)], need = global.RACE_LV_CARDS[$ string(nx)];
+		var tx = "SUBIR A NIVEL " + string(nx) + (need > 0 ? " · CARTAS " + string(raceCardsOf(rid)) + "/" + string(need) : "") + " · ";
+		cr_btn(X + 12, by, W - 24, 32, "", (PF.dna < cost || raceCardsOf(rid) < need) ? "dark" : "gold", "lab:lvup", 11);
+		cv_font("lilita", 11); var tw = cv_measure_text(tx), cw = cv_measure_text(string(cost)), x0 = round(X + W / 2 - (tw + 22 + cw) / 2);
+		cr_text(tx, x0, by + 16, "#ffffff", 11, "left", "middle"); lab_spr("spr_cur_dna", x0 + tw, by + 6, 20); cr_text(string(cost), x0 + tw + 23, by + 16, "#ffffff", 11, "left", "middle");
+	} else cr_plain("NIVEL MÁXIMO ALCANZADO", X + W / 2, by + 16, "#a586d3", 8, "center", "middle", "crs");
+	return H;
+}
+function lab_owned_races() { var K = lab_race_all(), out = []; for (var i = 0; i < array_length(K); i++) if (arr_includes(PF.unlockedRaces, K[i])) array_push(out, K[i]); return out; }
+
 /// Barras de fuerza (rbModel/rbUpdate): 7 casillas; las 2 últimas, punteadas, solo se alcanzan con bonos de rol.
 function lab_role_bars(X, Y, W, race, role) {
 	var capMax = 0, rn = struct_get_names(global.RACES);
@@ -561,6 +603,7 @@ function lab_tab_squad(X, Y, W, H) {
 function lab_tab_quests(X, Y, W, H) {
 	var sc = ui_scroll_get("quests");
 	ui_clip_begin(X - 4, Y - 4, W + 8, H + 8);
+	refreshDailyQuests();
 	var y0 = Y - sc, yy = y0, cw = W - 14;
 	cr_band(X, yy, cw, 30, "MISIONES DIARIAS"); yy += 38;
 	for (var i = 0; i < array_length(PF.quests); i++) {
@@ -589,17 +632,31 @@ function lab_tab_quests(X, Y, W, H) {
 		if (rq.claimed) cr_plain("✓ COMPLETADA", X + cw / 2, yy + 72, "#7dffc4", 8, "center", "middle", "crs");
 		else if (rdone) cr_btn(X + 12, yy + 62, cw - 24, 20, "RECLAMAR", "gold", "lab:rqclaim", 9, true, "crs");
 		yy += rh + 8;
+		var XD = global.ROLE_QUEST_EXTRA[$ role] ?? [];
+		for (var e = 0; e < array_length(XD); e++) {
+			var xd = XD[e], xq = sget(sget(rq, "extra", {}), xd.id, { progress: 0, claimed: false }), xok = xq.progress >= xd.target, xh = (xq.claimed || xok) ? 88 : 66;
+			cr_card(X, yy, cw, xh, xok && !xq.claimed, "#4ddb8f");
+			cr_plain(xd.title, X + 12, yy + 14, "#f9f7fd", 10, "left", "middle", "lilita");
+			cr_plain(xd.detail, X + 12, yy + 29, "#a9c5ca", 8, "left", "middle", "crs");
+			cr_plain(string(floor(xq.progress)) + "/" + string(xd.target) + " · +" + string(xd.shards) + " fragmentos cosméticos", X + 12, yy + 43, "#a586d3", 8, "left", "middle", "crs");
+			fill_r(X + 12, yy + 53, cw - 24, 6, "#1a0c30"); fill_r(X + 12, yy + 53, (cw - 24) * clamp(xq.progress / xd.target, 0, 1), 6, "#4ddb8f");
+			if (xq.claimed) cr_plain("✓ COMPLETADA", X + cw / 2, yy + 72, "#7dffc4", 8, "center", "middle", "crs");
+			else if (xok) cr_btn(X + 12, yy + 62, cw - 24, 20, "RECLAMAR", "gold", "lab:rxclaim:" + xd.id, 9, true, "crs");
+			yy += xh + 8;
+		}
 	}
 	cr_text("LOGROS PERMANENTES", X + 2, yy + 8, "#f3c349", 10, "left", "middle"); yy += 20;
 	var A = global.PERMANENT_ACHIEVEMENTS;
 	for (var a = 0; a < array_length(A); a++) {
-		var ac = A[a], n = PF.achievements.progress[$ ac.key] ?? 0, cl = arr_includes(PF.achievements.claimed, ac.id), ok = n >= ac.target;
+		var ac = A[a], arc = sget(ac, "race", "");
+		if (arc != "" && arr_includes(PF.unlockedRaces, arc)) continue;   // el logro que da un personaje se oculta al tenerlo
+		var n = PF.achievements.progress[$ ac.key] ?? 0, cl = arr_includes(PF.achievements.claimed, ac.id), ok = n >= ac.target;
 		var ah = (cl || ok) ? 84 : 62;
 		if (yy + ah > Y - 10 && yy < Y + H + 10) {
 			cr_card(X, yy, cw, ah, ok && !cl, "#4ddb8f");
 			cr_plain(ac.title, X + 12, yy + 14, "#f9f7fd", 10, "left", "middle", "lilita");
 			cr_plain(ac.description, X + 12, yy + 29, "#a9c5ca", 8, "left", "middle", "crs");
-			cr_plain(string(min(n, ac.target)) + "/" + string(ac.target) + " · +" + string(ac.shards) + " fragmentos", X + 12, yy + 44, "#a586d3", 8, "left", "middle", "crs");
+			cr_plain(string(min(n, ac.target)) + "/" + string(ac.target) + (arc != "" ? " · desbloquea " + global.RACES[$ arc].name : " · +" + string(ac.shards) + " fragmentos"), X + 12, yy + 44, "#a586d3", 8, "left", "middle", "crs");
 			if (cl) cr_plain("✓ DESBLOQUEADO", X + cw / 2, yy + 66, "#7dffc4", 8, "center", "middle", "crs");
 			else if (ok) cr_btn(X + 12, yy + 56, cw - 24, 20, "RECLAMAR", "gold", "lab:achclaim:" + ac.id, 9, true, "crs");
 		}
@@ -613,12 +670,12 @@ function lab_claim_quest(i) {
 	var q = PF.quests[i];
 	if (q.claimed || q.progress < q.target) return;
 	q.claimed = true;
-	PF.dna += q.reward;
+	ecoGrant("dna", q.reward, "daily-quest");
 	addLabXp(60);
 	saveProfile();
 	sfx_play("win");
 	pushToast("¡Misión completada: +" + string(q.reward) + " ADN!");
-	var M = { q_bio: "resources", q_kills: "creatures", q_organs: "tech" };
+	var M = { q_kills: "creatures", q_defend: "creatures" };
 	grantEarnedChest("quest", M[$ q.id] ?? randomCategory(), 0);
 }
 
@@ -660,15 +717,22 @@ function lab_modal_body(Mo, X, Y, W, measure) {
 			if (!measure) {
 				var R = global.RACES[$ ST.inspectRace], RO = global.ROLES[$ ST.custom.role];
 				var fm = RO[$ "fireMult"] ?? 1;
-				var bS = R.baseSpeed, fS = bS * RO.speedMult, bD = R.bulletDmg, fD = round(bD * RO.dmgMult);
-				var bI = R.fireRate, fI = bI * fm, bDps = bD / bI, fDps = fD / fI, bC = R.baseCap, fC = round(bC * RO.cargoMult), bV = 330, fV = round(330 * RO.visionMult);
+				var sy = raceSynergy(R.id, RO.id);
+				var bS = R.baseSpeed, fS = bS * RO.speedMult * syn_get(sy, "spd"), bD = round(R.bulletDmg * raceLvMult(R.id, "dmg")), fD = round(bD * RO.dmgMult * syn_get(sy, "dmg"));
+				var bH = round(R.baseHp * raceLvMult(R.id, "hp")), fH = round(bH * syn_get(sy, "hp"));
+				var bI = R.fireRate, fI = bI * fm * syn_get(sy, "rate"), bDps = bD / bI, fDps = fD / fI, bC = round(R.baseCap * raceLvMult(R.id, "cargo")), fC = round(bC * RO.cargoMult * syn_get(sy, "cargo")), bV = 330, fV = round(330 * RO.visionMult * syn_get(sy, "vis"));
 				var iv = (bI / fI - 1) * 100;
 				var rows = [
-					["VELOCIDAD", string(round(bS)), string(round(fS)), lab_pct(bS, fS)], ["VIDA MÁX.", string(R.baseHp), string(R.baseHp), "+0%"],
+					["VELOCIDAD", string(round(bS)), string(round(fS)), lab_pct(bS, fS)], ["VIDA MÁX.", string(bH), string(fH), lab_pct(bH, fH)],
 					["DAÑO / TIRO", string(bD), string(fD), lab_pct(bD, fD)], ["DAÑO / SEG.", fmt1(bDps), fmt1(fDps), lab_pct(bDps, fDps)],
 					["CADENCIA", fmt2(bI) + " s/tiro", fmt2(fI) + " s/tiro", (iv > 0 ? "+" : "") + string(round(iv)) + "% rápido"],
 					["CAPACIDAD", string(bC), string(fC), lab_pct(bC, fC)], ["VISIÓN", string(bV), string(fV), lab_pct(bV, fV)]
 				];
+				var TR = global.RACE_TRAITS[$ R.id] ?? { pros: [], cons: [] }, syt = raceSynergyText(R.id, RO.id);
+				var S3 = [["FORTALEZAS", "#4ddb8f", string_join_ext(" · ", TR.pros)], ["DEFECTOS", "#ff8795", string_join_ext(" · ", TR.cons)], ["SINERGIA " + RO.tag, RO.color, syt != "" ? "★ " + syt : (arr_includes(R.affinities, RO.id) ? "★ afín" : "sin sinergia especial (sin castigo)")]];
+				cr_box(X, yy, W, 92, "#24113f");
+				for (var q3 = 0; q3 < 3; q3++) { cr_plain(S3[q3][0], X + 12, yy + 10 + q3 * 26, S3[q3][1], 7, "left", "top", "crs"); cr_para(S3[q3][2], X + 118, yy + 10 + q3 * 26, "#efe6ff", 7, W - 130, "crs", 11); }
+				yy += 100;
 				cr_box(X, yy, W, 58, "#24113f");
 				cr_plain("EFECTO DEL ROL · " + RO.name, X + 12, yy + 14, RO.color, 8, "left", "middle", "crs");
 				cr_plain("Base → con rol", X + W - 12, yy + 14, "#c5b4ec", 7, "right", "middle", "crs");
@@ -683,10 +747,11 @@ function lab_modal_body(Mo, X, Y, W, measure) {
 					cr_plain(r[1] + " → " + r[2], X + W * 0.42, ly, "#ffffff", 8, "left", "middle", "crs");
 					cr_plain(r[3], X + W, ly, up ? "#3ee08a" : (dn ? "#ff576d" : "#c5b4ec"), 8, "right", "middle", "crs");
 				}
-				cr_para("Base = valor propio de la raza. Con rol = valor efectivo al elegir ese rol. La vida no cambia por rol. ★ indica afinidad natural; recomienda una combinación, pero no añade una bonificación oculta.", X, ty + 18 + 7 * 18 + 4, "#a586d3", 7, W, "crs", 12);
+				cr_para("Base = valor propio de la raza. Con rol = valor efectivo al elegir ese rol. La vida no cambia por rol. ★ indica afinidad: ese personaje tiene una sinergia con el rol (bonus pequeño, mostrado arriba). Los roles no afines no tienen castigo.", X, ty + 18 + 7 * 18 + 4, "#a586d3", 7, W, "crs", 12);
 				cr_btn(X, yy + 304, W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
 			}
-			return 340;
+			return 415;
+		case "guide": return guide_body(X, Y, W, measure);
 		default:
 			return shop_modal_body(Mo, X, Y, W, measure);
 	}
@@ -701,6 +766,7 @@ function lobby_action(parts) {
 	if (parts[0] == "mod") { if (parts[1] == "bg" || parts[1] == "close") lab_modal_close(); return; }
 	if (parts[0] == "shop" || parts[0] == "rev") { shop_action(parts); return; }
 	if (parts[0] == "hab") { habitat_action(parts); return; }
+	if (parts[0] == "ini") { inicio_action(parts); return; }
 	if (parts[0] == "tour") { lab_tour_action(parts); return; }
 	if (L.editName && !(parts[0] == "lab" && parts[1] == "name")) lab_name_end();
 	if (parts[0] == "lob") {
@@ -728,12 +794,9 @@ function lobby_action(parts) {
 			if (arr_includes(PF.unlockedRaces, rid)) switchRace(rid);
 			sfx_play("tab");
 			break;
-		case "unlock":
-			var R = global.RACES[$ ST.inspectRace];
-			if (R == undefined || arr_includes(PF.unlockedRaces, R.id)) break;
-			if (PF.dna >= R.unlockCost) { PF.dna -= R.unlockCost; array_push(PF.unlockedRaces, R.id); switchRace(R.id); saveProfile(); sfx_play("win"); }
-			else { sfx_play("lose"); pushToast("Necesitas " + string(R.unlockCost) + " ADN."); }
-			break;
+		case "lvup": raceLevelUp(ST.custom.race); break;
+		case "eggs": ST.habitatCat = "eggs"; ST.habitatTrayOpen = true; habitat_open(); break;
+		case "reset": reset_btn_press(); break;
 		case "ecat": L.editorCat = parts[2]; sfx_play("tab"); break;
 		case "opt":
 			if (parts[2] == "palette") { ST.custom.colorId = parts[3]; sfx_play("tab"); commitLook(); saveProfile(); }
@@ -745,7 +808,7 @@ function lobby_action(parts) {
 			if (array_length(ST.squadBots) >= 3) { pushToast("Escuadrón completo (máx. 4)."); break; }
 			var names = ["Delta-04", "Omega-05", "Sigma-06"], ok = ["scout", "harvester", "hunter", "engineer"];
 			var n = array_length(ST.squadBots);
-			array_push(ST.squadBots, { name: names[n mod 3], race: lab_race_keys()[(n + 1) mod 5], role: ok[n mod 4] });
+			array_push(ST.squadBots, { name: names[n mod 3], race: lab_race_all()[(n + 1) mod 5], role: ok[n mod 4] });
 			sfx_play("tab");
 			break;
 		case "botdel": array_delete(ST.squadBots, real(parts[2]), 1); sfx_play("lose"); break;
@@ -754,16 +817,17 @@ function lobby_action(parts) {
 			var ix = array_get_index(RK, b.role); b.role = RK[(max(0, ix) + 1) mod 4]; sfx_play("tab");
 			break;
 		case "botrace":
-			var b2 = ST.squadBots[real(parts[2])], K = lab_race_keys();
+			var b2 = ST.squadBots[real(parts[2])], K = lab_race_all();
 			var ix2 = array_get_index(K, b2.race); b2.race = K[(max(0, ix2) + 1) mod array_length(K)]; sfx_play("tab");
 			break;
 		case "qclaim": lab_claim_quest(real(parts[2])); break;
 		case "rqclaim": claimRoleQuest(ST.custom.role); break;
+		case "rxclaim": claimRoleExtraQuest(ST.custom.role, parts[2]); break;
 		case "achclaim": claimAchievement(parts[2]); break;
 		case "habitat": habitat_open(); break;
-		case "tour": lab_tour_start(); break;
-		case "tutorial": tutorial_start(); break;
+		case "tour": L.modal = undefined; lab_tour_start(); break;
+		case "tutorial": L.modal = undefined; tutorial_start(); break;
 		case "guide": L.modal = undefined; guide_open(); break;
 	}
 }
-function lab_race_keys() { return ["amoeba", "virus", "fungus", "parasite", "leukocyte"]; }
+function lab_race_all() { return ["amoeba", "virus", "fungus", "parasite", "leukocyte", "anti", "neutro", "tcell", "bcell", "nk", "plaq"]; }

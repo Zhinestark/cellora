@@ -18,6 +18,7 @@ function juego_iniciar() {
 		if (parameter_string(i) == "-habitat") { global.selftest = 0; global.prueba_hab = true; }
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
+	if (global.selftest >= 0) exception_unhandled_handler(function(e) { show_debug_message("ERROR " + e.longMessage); return 1; });   // en las pruebas, el fallo sale por la consola
 }
 function runPlayer() {
 	var ag = global.state.agents;
@@ -65,6 +66,7 @@ function juego_paso() {
 		var p = runPlayer();
 		if (p != undefined) updateSquadRecruitContext(p);
 	} else { updateCellAnim(ST.scopeAnim, dt); habitat_paso(dt); }
+	starter_guard();
 	hud_tick(dt);
 	audio_paso();
 	if (global.ritmo != undefined) ritmo_paso();
@@ -75,6 +77,10 @@ function juego_paso() {
 /// Prueba automática (-selftest): recorre el laboratorio, abre un cofre y juega unos segundos guardando capturas.
 function selftest_paso() {
 	var f = global.selftest++;
+	if (f == 0) { global.lab_ini0 = PF[$ "starter"]; PF.starter = undefined; }
+	if (f == 8) { screen_save("selftest_inicio.png"); PF.starter = global.lab_ini0 ?? "amoeba"; PF.raceCards[$ PF.starter] = 14; ST.inspectRace = ST.custom.race; }
+	if (f == 186) guide_open();
+	if (f == 194) { screen_save("selftest_guia.png"); lab_modal_close(); }
 	var shots = [[30, "play"], [60, "shop"], [90, "locker"], [120, "char"], [150, "squad"], [180, "quests"]];
 	for (var i = 0; i < array_length(shots); i++) {
 		if (f == shots[i][0] - 10) { global.lab.tab = shots[i][1]; if (shots[i][1] == "locker") global.lab.editorCat = "eyes"; }
@@ -88,10 +94,18 @@ function selftest_paso() {
 	if (f == 460) { lab_modal_close(); global.lab.tab = "char"; ST.inspectRace = "fungus"; lab_modal("rolestats", { w: 520 }); }
 	if (f == 480) screen_save("selftest_rolestats.png");
 	if (f == 490) { lab_modal_close(); global.lab.tab = "play"; ST.custom.role = "engineer"; ST.inspectRace = ST.custom.race; startMatch(); ST.autoFire = true; }
-	if (f == 1000 && ST.run != undefined) { ST.run.skillPoints = 3; statDockOnLevelUp(); ST.allyMother.stage = 2; }
+	if (f == 1000 && ST.run != undefined) { ST.run.skillPoints = 3; ST.allyMother.stage = 3; global.build_open = true; }
 	if (f == 1100) { var pp = runPlayer(); if (pp != undefined) { pp.x += 900; pp.y -= 700; } }
-	if (f == 1150) show_debug_message("SELFTEST sd=" + json_stringify({ open: global.sd.open, pinned: global.sd.pinned, pts: ST.run != undefined ? ST.run.skillPoints : -1 }));
-	if (f == 1200) { screen_save("selftest.png"); game_end(); }
+	if (f == 1160) {   // segundo repaso de los marcadores: mascotas, compañero, etiqueta plegada y ajustes
+		screen_save("selftest.png");
+		var pq = runPlayer(), T = ["paramecium", "rotifer", "tardigrade"];
+		for (var q = 0; q < 3; q++) { var fd = getFaunaDef(T[q]); if (fd != undefined) array_push(ST.battlePets, { profileId: "st" + string(q), type: fd.id, name: fd.name, role: "def", domesticVariant: true, level: 4 + q, maxLevel: 10, color: fd.color, accent: fd.accent, size: 16, mLvl: q, mXp: 12 * q, baseHp: 120, baseAtk: 20,
+			x: pq.x + 60 * q, y: pq.y + 80, vx: 0, vy: 0, angle: 0, hp: 120 - 45 * q, maxHp: 120, atk: 20, speed: 120, cargo: 0, maxCargo: 60, fireTimer: 0.5, healTimer: 2.5, anim: createCellAnimState() }); }
+		for (var w = 0; w < array_length(ST.minions); w++) if (ST.minions[w].team == "ally") { recruitMinion(ST.minions[w], pq, "harvester"); break; }
+		global.sq_open = true;
+	}
+	if (f == 1190) { screen_save("selftest_hud_escuadron.png"); global.sq_open = false; global.hud_cfg_open = true; pq = runPlayer(); pq.role = "scout"; global.build_open = false; global.skl.hidden = true; }
+	if (f == 1220) { screen_save("selftest_hud_ajustes.png"); game_end(); }
 }
 function juego_dibujar() {
 	global.ui_btns = [];

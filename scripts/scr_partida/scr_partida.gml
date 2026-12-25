@@ -105,7 +105,6 @@ function startMatch() {
 	ST.threat = 1; ST.waveNum = 0; ST.nextBossThreat = 4; ST.guardTimer = 40;
 	ST.beacons = []; ST.collectors = []; ST.mobSpawnTimer = 3.0;
 	ST.toasts = []; ST.endInfo = undefined; ST.lockTarget = undefined;
-	ST.statDock = { open: false, auto: false, flash: 0 };
 	ST.squadPending = undefined; ST.squadNearby = undefined;
 	var themeId = pickMapTheme();
 	applyDifficultyWorld(themeId);
@@ -269,7 +268,6 @@ function runCheckLevelUps(p) {
 	addFloatingText(p.x, p.y - 42, "NIVEL " + string(run.level) + " · +" + string(ups) + " PUNTO" + (ups > 1 ? "S" : ""), "#b092f7");
 	spawnShockwave(p.x, p.y, 110, "#b092f7");
 	sfx_play("levelUp");
-	statDockOnLevelUp();
 }
 function runNeedFor(level) { return run_need_at(level, ST.allyMother != undefined ? ST.allyMother.stage : 1); }
 function runSyncMass() {

@@ -811,9 +811,22 @@ function renderPixelRadar(ox, oy, s) {
 	fill_r(round(am.x * sc - 6), round(am.y * sc - 6), 12, 12, "#4fc1ee");
 	if (isPointVisibleToAlly(em.x, em.y)) fill_r(round(em.x * sc - 6), round(em.y * sc - 6), 12, 12, "#ff576d");
 	for (var b = 0; b < array_length(ST.beacons); b++) { var bc = ST.beacons[b];
+		if (sget(bc, "team", "ally") != "ally" && !isPointVisibleToAlly(bc.x, bc.y)) continue;
 		ring_stroke(bc.x * sc, bc.y * sc, bc.radius * sc, bc.alert > 0 ? "#ff576d" : "rgba(79,193,238, 0.45)", 1);
 		fill_r(round(bc.x * sc - 2), round(bc.y * sc - 2), 4, 4, bc.alert > 0 ? "#ff576d" : "#4fc1ee"); }
-	for (var c = 0; c < array_length(ST.collectors); c++) fill_r(round(ST.collectors[c].x * sc - 2), round(ST.collectors[c].y * sc - 2), 4, 4, "#4ddb8f");
+	// alertas: la Madre asediada y los compañeros con poca vida parpadean
+	var tt = ST.timeElapsed, pulse = 0.5 + 0.5 * sin(tt * 8), besieged = am.hitFlash > 0;
+	for (var z = 0; z < array_length(ST.mobs) && !besieged; z++) { var iv = ST.mobs[z];
+		if (iv.type == "invader" && iv.hp > 0 && !sget(iv, "entering", false) && !sget(iv, "retreating", false) && dist(iv.x, iv.y, am.x, am.y) < am.radius + iv.radius + 260) besieged = true; }
+	if (besieged) {
+		ring_stroke(am.x * sc, am.y * sc, 9 + pulse * 5, cv_rgba(255, 87, 109, 0.45 + 0.5 * pulse), 2);
+		if (tt - (ST[$ "motherAlertAt"] ?? -99) > 25) { ST.motherAlertAt = tt; pushToast("¡Tu Madre está siendo atacada!"); }
+	}
+	var me = runPlayer();
+	if (me != undefined) for (var y1 = 0; y1 < array_length(ST.minions); y1++) { var mz = ST.minions[y1];
+		if (sget(mz, "squadOwnerId", undefined) != me.id || mz.hp <= 0 || mz.hp > (sget(mz, "maxHp", 55) ?? 55) * 0.3) continue;
+		fill_r(round(mz.x * sc - 3), round(mz.y * sc - 3), 6, 6, cv_rgba(243, 195, 73, 0.4 + 0.6 * pulse)); }
+	for (var c = 0; c < array_length(ST.collectors); c++) if (sget(ST.collectors[c], "team", "ally") == "ally" || isPointVisibleToAlly(ST.collectors[c].x, ST.collectors[c].y)) fill_r(round(ST.collectors[c].x * sc - 2), round(ST.collectors[c].y * sc - 2), 4, 4, "#4ddb8f");
 	for (var o = 0; o < array_length(ST.organs); o++) { var org = ST.organs[o];
 		if (org.type != "colony" && org.type != "heavy" && org.type != "warehouse" && org.type != "nest" && org.type != "turret") continue;
 		var vis = org.team == "ally" ? isPointVisibleToAlly(org.x, org.y) : isPointSeenByScout(org.x, org.y);
@@ -825,7 +838,7 @@ function renderPixelRadar(ox, oy, s) {
 		if (v2) fill_r(round(mn.x * sc - 1), round(mn.y * sc - 1), 3, 3, mn.team == "ally" ? "#8cd9f8" : "#ff7b91"); }
 	for (var m = 0; m < array_length(ST.mobs); m++) { var mb = ST.mobs[m];
 		if (!isPointVisibleToAlly(mb.x, mb.y)) continue;
-		if (mb.behavior == "boss") fill_r(round(mb.x * sc - 3), round(mb.y * sc - 3), 6, 6, "#f3c349");
+		if (mb.behavior == "boss" && !sget(mb, "genericElite", false)) fill_r(round(mb.x * sc - 3), round(mb.y * sc - 3), 6, 6, "#f3c349");
 		else if (mb.behavior == "aggressive") fill_r(round(mb.x * sc - 2), round(mb.y * sc - 2), 4, 4, "#f9924d");
 		else fill_r(round(mb.x * sc - 1), round(mb.y * sc - 1), 3, 3, "#3bceba"); }
 	for (var a = 0; a < array_length(ST.agents); a++) { var ag = ST.agents[a];

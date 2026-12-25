@@ -29,6 +29,8 @@ global.CR_GLYPHS = {
 	"▼": [".......", "XXXXXXX", ".XXXXX.", "..XXX..", "...X...", ".......", "......."],
 	"▾": [".......", ".......", ".XXXXX.", "..XXX..", "...X...", ".......", "......."],
 	"▶": ["X......", "XXX....", "XXXXX..", "XXXXXXX", "XXXXX..", "XXX....", "X......"],
+	"→": [".......", "....X..", "....XX.", "XXXXXXX", "....XX.", "....X..", "......."],
+	"⚙": ["..X.X..", ".XXXXX.", "XX...XX", ".X...X.", "XX...XX", ".XXXXX.", "..X.X.."],
 	"⚑": ["XXXXXX.", "XXXXXXX", "XXXXXX.", "X......", "X......", "X......", "X......"]
 };
 function cr_has_glyph(s) {
@@ -42,7 +44,7 @@ function cr_glyph(ch, xx, yy, size, col) {
 	var u = size / 7;
 	cv_fill_style(col);
 	for (var j = 0; j < 7; j++) { var row = rows[j];
-		for (var i = 0; i < 7; i++) if (string_char_at(row, i + 1) == "X") cv_fill_rect(round(xx + i * u), round(yy + j * u), ceil(u), ceil(u)); }
+		for (var i = 0; i < 7; i++) if (string_char_at(row, i + 1) == "X") { var gx = round(xx + i * u), gy = round(yy + j * u); cv_fill_rect(gx, gy, max(1, round(xx + (i + 1) * u) - gx), max(1, round(yy + (j + 1) * u) - gy)); } }
 }
 /// Texto con símbolos: lo parte en trozos y dibuja cada símbolo como píxeles.
 function cr_rich(s, xx, yy, col, px, align, base, font, outline) {
@@ -232,34 +234,6 @@ function ui_scroll_update(key, xx, yy, w, h, contentH, inModal = false) {
 	return s;
 }
 
-/// Iconos de rol: el original los define como pequeños SVG de rectángulos 8x8 (ROLES.x.icon).
-function role_svg_draw(role, xx, yy, size, colOverride = undefined) {
-	var R = global.ROLES[$ role];
-	if (R == undefined) return;
-	if (!variable_global_exists("ROLE_SVG")) global.ROLE_SVG = {};
-	var rects = global.ROLE_SVG[$ role];
-	if (rects == undefined) {
-		rects = [];
-		var parts = string_split(R.icon, "<rect");
-		for (var i = 1; i < array_length(parts); i++) {
-			var p = parts[i];
-			var rx = svg_attr(p, "x"), ry = svg_attr(p, "y"), rw = svg_attr(p, "width"), rh = svg_attr(p, "height");
-			var fp = string_pos("fill=\"", p), fill = "currentColor";
-			if (fp > 0) { var rest = string_delete(p, 1, fp + 5); fill = string_copy(rest, 1, string_pos("\"", rest) - 1); }
-			array_push(rects, [real(rx), real(ry), real(rw), real(rh), fill]);
-		}
-		global.ROLE_SVG[$ role] = rects;
-	}
-	var u = size / 8, c = colOverride ?? R.color;
-	for (var k = 0; k < array_length(rects); k++) {
-		var q = rects[k];
-		fill_r(xx + q[0] * u, yy + q[1] * u, q[2] * u, q[3] * u, q[4] == "currentColor" ? c : q[4]);
-	}
-}
-function svg_attr(s, name) {
-	var key = " " + name + "=\"";
-	var p = string_pos(key, s);
-	if (p <= 0) return "0";
-	var rest = string_delete(s, 1, p + string_length(key) - 1);
-	return string_copy(rest, 1, string_pos("\"", rest) - 1);
-}
+/// Iconos de rol (1.9.x): pixel art de 16x16
+global.ROLE_SPR = { scout: "spr_ico_st_vision", harvester: "spr_ico_hv_fertile", hunter: "spr_ico_sc_mark", engineer: "spr_ico_gear" };
+function role_icon_draw(role, xx, yy, size) { var n = global.ROLE_SPR[$ role]; if (n != undefined) lab_spr(n, xx, yy, size); }

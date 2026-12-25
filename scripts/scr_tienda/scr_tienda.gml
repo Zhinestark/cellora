@@ -14,9 +14,9 @@ global.CHEST_CATS = [
 	  contains: ["Semillas de cultivo", "Decoraciones", "Sustratos (variantes visuales del hábitat)", "Corrales (módulos de instalación)"],
 	  dupes: "Los sustratos ya desbloqueados no vuelven a salir. Semillas, decoraciones y corrales se acumulan en tu inventario." },
 	{ id: "creatures", label: "CRIATURAS", icon: "spr_ico_egg", color: "#ff8fa9",
-	  desc: "Huevos de mascota de distintas rarezas.",
-	  contains: ["Huevos de mascotas domésticas", "Huevos de variantes domésticas desbloqueadas"],
-	  dupes: "Las mascotas repetidas NO se convierten: se conservan como huevos porque se usan como ingredientes (por ejemplo, convertirlas en alimento)." },
+	  desc: "Mascotas, inyectores, componentes y cartas de personaje.",
+	  contains: ["Huevos de mascotas domésticas", "Huevos de variantes domésticas desbloqueadas", "Inyector Mutágeno (INY)", "Componentes tecnológicos", "Cartas de personaje (épicas y legendarias)"],
+	  dupes: "El personaje que tengas elegido en el lobby sale con más frecuencia en las cartas. Las cartas de un personaje en nivel 5 se convierten en ADN (8 por carta). Las mascotas repetidas NO se convierten: se conservan como huevos porque se usan como ingredientes (por ejemplo, convertirlas en alimento)." },
 	{ id: "cosmetic", label: "COSMÉTICO", icon: "spr_ui_cell", color: "#b092f7",
 	  desc: "Apariencia de tu célula: ojos, bocas, accesorios, patrones, morfologías y estelas.",
 	  contains: ["Fragmentos de ojos", "Fragmentos de bocas", "Fragmentos de accesorios", "Fragmentos de patrones", "Fragmentos de morfologías", "Fragmentos de estelas"],
@@ -30,7 +30,9 @@ global.CHEST_CATS = [
 	  contains: ["ADN"],
 	  dupes: "Los recursos se acumulan: pueden repetirse las veces que salgan." }
 ];
-global.CHEST_LBL = global.RAR_LBL;
+// 1.5.34: solo se entregan tres cofres (Normal, Épico y Legendario); el hueco "Raro" pasa a Épico.
+global.CHEST_LBL = ["Normal", "Épico", "Épico", "Legendario"];
+global.SHOP_TIERS = [0, 2, 3];
 // Tablas por rareza de cofre (pesos, garantía y precio) y objetos por cofre.
 global.CH_TIERS = [
 	{ ri: 0, w: [74, 21, 4.6, 0.4], mn: -1, ptype: "dna",  cost: 120 },
@@ -46,10 +48,11 @@ global.COSM = [
 	{ cat: "eyes", label: "OJOS" }, { cat: "mouths", label: "BOCA" }, { cat: "hats", label: "ACCESORIO" },
 	{ cat: "patterns", label: "PATRÓN" }, { cat: "morphs", label: "MORFOLOGÍA" }, { cat: "trails", label: "ESTELA" }
 ];
-global.ADN_PACKS = [{ id: "a1", gems: 10, dna: 300, tag: "" }, { id: "a2", gems: 25, dna: 900, tag: "POPULAR" }, { id: "a3", gems: 80, dna: 3200, tag: "MEJOR VALOR" }];
+global.ADN_PACKS = [{ id: "a1", gems: 10, dna: 300, tag: "" }];   // canje núcleos → ADN
+global.ADN_CASH_PACKS = [{ id: "dna.pack.3200", dna: 3200, price: "$0.99", tag: "" }, { id: "dna.pack.10500", dna: 10500, price: "$2.99", tag: "+9%" }];   // solo MODO PRUEBA
 global.GEM_PACKS = [
-	{ id: "gems.pack.80", gems: 80, price: "$0.99", tag: "" }, { id: "gems.pack.500", gems: 500, price: "$4.99", tag: "+10%" },
-	{ id: "gems.pack.1200", gems: 1200, price: "$9.99", tag: "+20%" }, { id: "gems.pack.2800", gems: 2800, price: "$19.99", tag: "+40%" }
+	{ id: "gems.pack.80", gems: 80, price: "$0.99", tag: "" }, { id: "gems.pack.500", gems: 500, price: "$4.99", tag: "+24%" },
+	{ id: "gems.pack.1200", gems: 1200, price: "$9.99", tag: "+49%" }, { id: "gems.pack.2800", gems: 2800, price: "$19.99", tag: "+73%" }
 ];
 global.DONATIONS = [[1, 15], [3, 50], [5, 90], [10, 200]];
 global.shopCat = "habitat";
@@ -58,7 +61,16 @@ global.reveal = undefined;
 function rIdx(r) { var i = array_get_index(global.RAR, r); return max(0, i); }
 function RCOL(ri) { return global.RARITY_COLORS[$ global.RAR[ri]]; }
 function chest_cat(cid) { for (var i = 0; i < array_length(global.CHEST_CATS); i++) if (global.CHEST_CATS[i].id == cid) return global.CHEST_CATS[i]; return global.CHEST_CATS[0]; }
-function randomCategory() { return global.CHEST_CATS[irandom(array_length(global.CHEST_CATS) - 1)].id; }
+/// Categorías que vende la tienda (TECNOLÓGICO y RECURSOS se retiraron: su contenido pasó a CRIATURAS)
+function shopCats() { var L = []; for (var i = 0; i < array_length(global.CHEST_CATS); i++) if (global.CHEST_CATS[i].id != "tech" && global.CHEST_CATS[i].id != "resources") array_push(L, global.CHEST_CATS[i]); return L; }
+function randomCategory() { return rand_pick(shopCats()).id; }
+function chestTier(ri) { return ri == 1 ? 2 : ri; }
+/// Los cofres guardados de categorías o rarezas retiradas se conservan como CRIATURAS / Épico
+function moveRetiredChests() {
+	var C = PF.chests, K = ["habitat", "creatures", "cosmetic", "tech", "resources", "heroes"], i, r;
+	for (i = 0; i < 6; i++) { var a = C[$ K[i]]; if (!is_array(a) || array_length(a) < 4) { C[$ K[i]] = [0, 0, 0, 0]; continue; } a[@ 2] += a[1]; a[@ 1] = 0; }
+	for (i = 3; i < 6; i++) for (r = 0; r < 4; r++) { C.creatures[@ r] += C[$ K[i]][r]; C[$ K[i]][@ r] = 0; }
+}
 /// Milisegundos desde 1970 (Date.now() del original) para los temporizadores guardados.
 function epoch_ms() { return round((date_current_datetime() - date_create_datetime(1970, 1, 1, 0, 0, 0)) * 86400000); }
 function shop_today_key() { return string(current_year) + "-" + string(current_month) + "-" + string(current_day); }
@@ -82,13 +94,14 @@ function fragCount(cat, item, race = undefined) {
 
 // ---------- cofres ganados ----------
 function grantEarnedChest(source, category, ri) {
+	ri = chestTier(ri);
 	var arr = PF.chests[$ category];
 	if (!is_array(arr)) { arr = [0, 0, 0, 0]; PF.chests[$ category] = arr; }
 	arr[@ ri] = min(9999, arr[ri] + 1);
 	saveProfile();
 	var srcMap = { play: "partida", quest: "misión", event: "evento" };
 	var src = srcMap[$ source] ?? source;
-	var msg = "Cofre " + string_lower(global.RAR_LBL[ri]) + " de " + string_lower(chest_cat(category).label) + " (" + src + "). Ábrelo en la tienda.";
+	var msg = "Cofre " + string_lower(global.CHEST_LBL[ri]) + " de " + string_lower(chest_cat(category).label) + " (" + src + "). Ábrelo en la tienda.";
 	pushToast(msg);
 	return msg;
 }
@@ -110,7 +123,7 @@ function chest_consume(category, ri) {
 // ---------- contenido posible de los cofres (chestPool) ----------
 function shop_tier_rarity(cost, a, b) { return cost <= a ? "Común" : (cost <= b ? "Raro" : "Épico"); }
 function chestPool() {
-	var P = [], races = lab_race_keys();
+	var P = [], races = lab_race_all();
 	for (var r = 0; r < array_length(races); r++) for (var g = 0; g < array_length(global.COSM); g++) {
 		var G = global.COSM[g], list = lab_cat_list(G.cat);
 		for (var i = 0; i < array_length(list); i++) { var it = list[i]; if (it.cost <= 0) continue;
@@ -125,13 +138,18 @@ function chestPool() {
 	var S = global.SHOP_CONSUMABLES_CATALOG;
 	for (var s = 0; s < array_length(S); s++) { var it2 = S[s];
 		if (it2.kind == "enclosure") array_push(P, { category: "habitat", kind: "enclosure", item: it2, rarity: it2.rarity, unique: false, id: "cons:" + it2.id });
-		else if (it2.kind == "egg") array_push(P, { category: "creatures", kind: "egg", item: it2, rarity: it2.rarity, unique: false, id: "cons:" + it2.id });
-		else if (it2.kind == "infector") array_push(P, { category: "tech", kind: "infector", item: it2, rarity: it2.rarity, tiers: [0, 1, 2, 3], weight: 1, unique: false, id: "cons:" + it2.id });
+		else if (it2.kind == "egg") array_push(P, { category: "creatures", kind: "egg", item: it2, rarity: "Común", unique: false, id: "cons:" + it2.id });
+		else if (it2.kind == "infector") array_push(P, { category: "creatures", kind: "infector", item: it2, rarity: "Épico", weight: 3, unique: false, id: "cons:" + it2.id });
 	}
-	array_push(P, { category: "tech", kind: "techparts", item: { name: "Componentes tecnológicos" }, rarity: "Común", tiers: [0, 1, 2, 3], weight: 3, unique: false, id: "techparts" });
+	array_push(P, { category: "habitat", kind: "treeseed", item: { name: "Semilla de Árbol" }, rarity: "Mítico", chest: 3, bonus: 0.35, unique: false, id: "treeseed" });
+	array_push(P, { category: "creatures", kind: "techparts", item: { name: "Componentes tecnológicos" }, rarity: "Común", tiers: [0, 1, 2, 3], weight: 1, unique: false, id: "techparts" });
 	array_push(P, { category: "resources", kind: "dna", item: { name: "ADN" }, rarity: "Común", tiers: [0, 1, 2, 3], unique: false, id: "dna" });
 	var dom = PF.habitat[$ "unlockedDomesticSpecies"] ?? [];
-	for (var k = 0; k < array_length(dom); k++) { var df = getFaunaDef(dom[k]); if (df != undefined && sget(df, "wild", false)) array_push(P, { category: "creatures", kind: "domegg", item: df, rarity: "Épico", unique: false, id: "dom:" + dom[k] }); }
+	for (var k = 0; k < array_length(dom); k++) { var df = getFaunaDef(dom[k]); if (df != undefined && sget(df, "wild", false)) array_push(P, { category: "creatures", kind: "domegg", item: df, rarity: string_pos("inv_", df.id) != 1 ? "Raro" : (df.baseHp >= 600 ? "Mítico" : "Épico"), unique: false, id: "dom:" + dom[k] }); }
+	// cartas de personaje: el elegido en el laboratorio pesa más; los que están al máximo, poco
+	var RN = lab_race_all();
+	for (var n = 0; n < array_length(RN); n++) { var rk = RN[n], RR = global.RACES[$ rk];
+		array_push(P, { category: "creatures", kind: "racecard", item: { name: RR.name }, race: rk, weight: raceLevel(rk) >= global.RACE_LV_MAX ? 0.25 : (rk == ST.custom.race ? 2 : 1), rarity: RR.unlockCost > 0 ? "Mítico" : "Épico", unique: false, id: "card:" + rk }); }
 	return P;
 }
 function chest_entry_owned(e) {
@@ -145,6 +163,7 @@ function wPick(ws) { var t = 0; for (var i = 0; i < array_length(ws); i++) t += 
 function rint(a, b) { return a + irandom(b - a); }
 function qtyFor(e, ri) {
 	switch (e.kind) {
+		case "racecard": return ri == 3 ? rint(3, 5) : rint(6, 10);
 		case "cosmetic": var cq = [rint(1, 3), rint(1, 2), rint(1, 2), 1]; return cq[rIdx(e.rarity)];
 		case "crop": var crq = [rint(3, 5), rint(2, 3), rint(1, 2)]; return crq[min(2, rIdx(e.rarity))];
 		case "decor": return rIdx(e.rarity) == 0 ? rint(1, 2) : 1;
@@ -158,7 +177,7 @@ function qtyFor(e, ri) {
 /// Elige un objeto de la categoría para la rareza ri respetando las reglas de duplicados.
 function pickEntry(category, ri, pool) {
 	var cands = [], anyUnowned = false;
-	for (var i = 0; i < array_length(pool); i++) if (pool[i].category == category) { array_push(cands, pool[i]); if (pool[i].unique && !chest_entry_owned(pool[i])) anyUnowned = true; }
+	for (var i = 0; i < array_length(pool); i++) if (pool[i].category == category && sget(pool[i], "bonus", 0) == 0) { array_push(cands, pool[i]); if (pool[i].unique && !chest_entry_owned(pool[i])) anyUnowned = true; }
 	var allowed = [];
 	for (var a = 0; a < array_length(cands); a++) { var e = cands[a], own = chest_entry_owned(e); if (!(own && (sget(e, "noDup", false) || anyUnowned))) array_push(allowed, e); }
 	if (array_length(allowed) == 0) for (var b = 0; b < array_length(cands); b++) { var e2 = cands[b]; if (!(chest_entry_owned(e2) && sget(e2, "noDup", false))) array_push(allowed, e2); }
@@ -183,6 +202,19 @@ function rollChest(category, ri) {
 		var p = pickEntry(category, rs[k], pool);
 		if (p != undefined) array_push(out, applyDrop(p.entry, qtyFor(p.entry, p.ri), p.ri));
 	}
+	// premios extra con probabilidad propia (no quitan sitio a los demás objetos)
+	for (var b = 0; b < array_length(pool); b++) { var pb = pool[b]; if (sget(pb, "bonus", 0) > 0 && pb.category == category && pb.chest == ri && random(1) < pb.bonus) array_push(out, applyDrop(pb, 1, 3)); }
+	return out;
+}
+/// Rareza que sale de verdad al pedir r (si la categoría no tiene objetos de esa rareza se usa la más cercana)
+function chest_real_rarity(category, r, pool) { var x1 = pickEntry(category, r, pool); return x1 != undefined ? x1.ri : r; }
+/// Probabilidad real de cada rareza por objeto, contando la garantía mínima del cofre
+function chest_odds(category, ri) {
+	var t = global.CH_TIERS[ri], n = global.CH_DROPS[$ category][ri], tot = 0, p = [0, 0, 0, 0], out = [0, 0, 0, 0], q = 0, i, pool = chestPool();
+	for (i = 0; i < 4; i++) tot += t.w[i];
+	for (i = 0; i < 4; i++) { p[i] = t.w[i] / tot; if (i < t.mn) q += p[i]; }
+	if (t.mn >= 0 && q > 0) { var none = power(q, n); for (i = 0; i < 4; i++) p[i] = i < t.mn ? p[i] - none * (p[i] / q) / n : (i == t.mn ? p[i] + none / n : p[i]); }
+	for (i = 0; i < 4; i++) { var rr = chest_real_rarity(category, i, pool); out[rr] += p[i]; }
 	return out;
 }
 function shardsOf(units, rarity) {
@@ -208,6 +240,22 @@ function applyDrop(e, qty, dropRi) {
 			}
 			if (res.dup > 0) res.dupText = "REPETIDO +" + string(res.dup) + " FRAG. COSMÉTICOS";
 			break;
+		case "racecard":
+			var cid = e.race, lv = raceLevel(cid), have = raceCardsOf(cid);
+			res.name = e.item.name; res.sub = "CARTA DE PERSONAJE";
+			if (!arr_includes(PF.unlockedRaces, cid)) {
+				var goal = unlockNeed(), aft = have + qty;
+				if (aft >= goal) { array_push(PF.unlockedRaces, cid); aft -= goal; res.isNew = true; }
+				PF.raceCards[$ cid] = aft;
+				res.bar = { from: have, to: res.isNew ? goal : aft, need: res.isNew ? goal : unlockNeed() };
+			} else if (lv >= global.RACE_LV_MAX) { res.dup = qty * global.CARD_DNA; ecoGrant("dna", res.dup, "chest"); res.dupText = "NIVEL MÁX. +" + string(res.dup) + " ADN"; }
+			else {
+				var nd = sget(global.RACE_LV_CARDS, string(lv + 1), 0); if (nd == 0) nd = sget(global.RACE_LV_CARDS, string(lv + 2), 1);
+				PF.raceCards[$ cid] = have + qty;
+				res.bar = { from: min(have, nd), to: min(have + qty, nd), need: nd };
+			}
+			break;
+		case "treeseed": inv.treeSeeds = sget(inv, "treeSeeds", 0) + qty; res.name = e.item.name; res.sub = "HÁBITAT"; break;
 		case "crop": inv.crops[$ e.item.id] = sget(inv.crops, e.item.id, 0) + qty; res.name = "Semilla " + e.item.name; res.sub = "HÁBITAT"; break;
 		case "decor": inv.decors[$ e.item.id] = sget(inv.decors, e.item.id, 0) + qty; res.name = e.item.name; res.sub = "DECORACIÓN"; break;
 		case "theme":
@@ -257,7 +305,7 @@ function dealsOfDay() {
 	var key = shop_today_key();
 	if (variable_global_exists("deals_cache") && global.deals_cache.key == key) return global.deals_cache.list;
 	var S = seeded_make("biomasa" + key), pool0 = chestPool(), pool = [], used = [], out = [];
-	for (var i = 0; i < array_length(pool0); i++) { var k = pool0[i].kind; if (k != "domegg" && k != "techparts" && k != "dna") array_push(pool, pool0[i]); }
+	for (var i = 0; i < array_length(pool0); i++) { var k = pool0[i].kind; if (k != "domegg" && k != "techparts" && k != "dna" && k != "racecard" && k != "treeseed") array_push(pool, pool0[i]); }
 	var OPTS = [["Común", "Raro"], ["Raro"], ["Épico", "Mítico"]];
 	var UNIT = { "Común": ["dna", 20], "Raro": ["dna", 55], "Épico": ["gems", 12], "Mítico": ["gems", 30] };
 	for (var o = 0; o < 3; o++) {
@@ -303,7 +351,7 @@ function openChest(category, ri, mode) {
 	var drops = rollChest(category, ri);
 	addLabXp(mode == "free" ? 5 : 12);
 	saveProfile();
-	reveal_start({ ri: ri, cat: category, name: "COFRE DE " + chest_cat(category).label + " · " + string_upper(global.RAR_LBL[ri]) }, drops, "");
+	reveal_start({ ri: ri, cat: category, name: "COFRE " + string_upper(global.CHEST_LBL[ri]) + " · " + chest_cat(category).label }, drops, "");
 }
 function buyDeal(i) {
 	if (global.reveal != undefined) return;
@@ -323,8 +371,17 @@ function buyAdn(i) {
 }
 function buyGems(i) {
 	var p = global.GEM_PACKS[i];
-	if (!global.SHOP_CONFIG.testMode) { pushToast("Pagos aún no configurados."); return; }
 	PF.gems += p.gems; saveProfile(); sfx_play("win"); pushToast("MODO PRUEBA: pago simulado · +" + string(p.gems) + " núcleos");
+}
+function buyDnaPack(i) {
+	var p = global.ADN_CASH_PACKS[i];
+	ecoGrant("dna", p.dna, "test"); saveProfile(); sfx_play("win"); pushToast("MODO PRUEBA: pago simulado · +" + string(p.dna) + " ADN");
+}
+/// Confirmación previa que deja claro que es una simulación: nunca se cobra dinero real
+function confirmTest(kind, i) {
+	if (!global.SHOP_CONFIG.testMode) { pushToast("Compras no disponibles todavía."); return; }
+	var p = kind == "gems" ? global.GEM_PACKS[i] : global.ADN_CASH_PACKS[i];
+	lab_modal("simbuy", { title: "COMPRA SIMULADA", rc: "#8cd9f8", w: 420, kind: kind, i: i, what: kind == "gems" ? string(p.gems) + " núcleos" : string(p.dna) + " ADN", price: p.price });
 }
 function shop_donate(i) {
 	var d = global.DONATIONS[i];
@@ -334,8 +391,8 @@ function shop_donate(i) {
 	lab_modal_close();
 }
 function redeem_items() {
-	var items = [], races = lab_race_keys();
-	for (var r = 0; r < 5; r++) for (var g = 0; g < array_length(global.COSM); g++) {
+	var items = [], races = lab_race_all();
+	for (var r = 0; r < array_length(races); r++) for (var g = 0; g < array_length(global.COSM); g++) {
 		var G = global.COSM[g], list = lab_cat_list(G.cat), own = cosOwned(G.cat, races[r]);
 		for (var i = 0; i < array_length(list); i++) if (list[i].cost > 0 && !arr_includes(own, list[i].id))
 			array_push(items, { race: races[r], cat: G.cat, glabel: G.label + " · " + global.RACES[$ races[r]].name, it: list[i], ri: rIdx(list[i].rarity) });
@@ -365,14 +422,15 @@ function craftInfector() {
 // Dibujo de la tienda
 // =====================================================================================
 /// Cofre de la tienda (sprite por categoría, 9 fotogramas: 0 cerrado). s = escala base del original.
-function chest_draw(cx, cy, s, cat, ri, frame, alpha = 1) {
+function chest_draw(cx, cy, s, cat, ri, frame, alpha = 1, pxw = 0) {   // pxw: ancho objetivo en la tienda (píxeles enteros, sin sombra)
 	var spr = lab_ui_sprite("spr_chest_" + cat + "_" + string(ri));
 	if (spr < 0) return;
 	var meta = global.CHEST_META[$ cat + ":" + string(ri)];
 	var w = meta.w, h = meta.h, ch = meta.ch;
 	var e = max(1, min(floor(17 * s / w), floor(16 * s / ch)));
-	var dw = w * e, dh = h * e, ox = round(cx - dw / 2), oy = round(cy + ch * e / 2 - dh);
-	cv_alpha(0.38 * alpha); cv_fill_style("#000000"); cv_begin(); cv_ellipse(round(cx), oy + dh - e * 0.5, dw * 0.55, max(2, e * 1.6), 0, 0, TAU); cv_fill();
+	if (pxw > 0) e = max(1, min(round(pxw / w), floor(96 / w)));
+	var dw = w * e, dh = h * e, ox = round(cx - dw / 2), oy = pxw > 0 ? round(cy + 43 - dh) : round(cy + ch * e / 2 - dh);
+	if (pxw <= 0) { cv_alpha(0.38 * alpha); cv_fill_style("#000000"); cv_begin(); cv_ellipse(round(cx), oy + dh - e * 0.5, dw * 0.55, max(2, e * 1.6), 0, 0, TAU); cv_fill(); }
 	cv_alpha(alpha);
 	cv_draw_sprite(spr, clamp(frame, 0, meta.n - 1), ox, oy, dw, dh);
 	cv_alpha(1);
@@ -393,6 +451,8 @@ function reward_icon(e, cx, cy, S) {
 			lk.race = e.race;
 			lab_mini_cell(cx, cy, S, lk, e.cat == "trails");
 			break;
+		case "racecard": lab_mini_cell(cx, cy, S, lookOf(e.race)); break;
+		case "treeseed": hab_item_art("seed", cx, cy, S * 0.75); break;
 		case "crop": cv_draw_sprite(pixIconSprite(e.item.id, e.item.color, e.item.accent), 0, cx - S / 2, cy - S / 2, S, S); break;
 		case "decor": decor_icon_draw(e.item, cx, cy, S); break;
 		case "theme": theme_icon_draw(e.item, cx - S / 2, cy - S / 2, S); break;
@@ -400,7 +460,7 @@ function reward_icon(e, cx, cy, S) {
 		case "enclosure": cv_draw_sprite(pixIconSprite("enclosure", e.item.color, mixHex(e.item.color, "#ffffff", 0.55)), 0, cx - S / 2, cy - S / 2, S, S); break;
 		case "egg": pet_portrait(e.item.species, cx, cy, S, false); break;
 		case "domegg": pet_portrait(e.item.id, cx, cy, S, true); break;
-		case "techparts": lab_spr("spr_ico_gear", cx - S * 0.33, cy - S * 0.33, S * 0.66); break;
+		case "techparts": hab_item_art("chip", cx, cy, S * 0.75); break;
 		case "dna": lab_spr("spr_cur_dna", cx - S * 0.33, cy - S * 0.33, S * 0.66, lab_cur_frame()); break;
 	}
 }
@@ -444,16 +504,17 @@ function shop_card_base(X, Y, W, H, rc, rib) {
 }
 function chest_card(X, Y, W, H, category, ri, mode, n) {
 	var cat = chest_cat(category), t = global.CH_TIERS[ri];
-	shop_card_base(X, Y, W, H, RCOL(ri), mode == "free" ? "COFRE GRATIS" : string_upper(global.RAR_LBL[ri]));
-	chest_draw(X + W / 2, Y + 74, 5, category, ri, 0);
+	shop_card_base(X, Y, W, H, RCOL(ri), mode == "free" ? "COFRE GRATIS" : string_upper(global.CHEST_LBL[ri]));
+	var PXW = [48, 64, 64, 82];
+	chest_draw(X + W / 2, Y + 74, 6, category, ri, 0, 1, PXW[ri]);   // más raro = más grande
 	cr_rrect(X + 9, Y + 30, 18, 18, 3, CR_OL); cr_rrect(X + 10, Y + 31, 16, 16, 2, "#4a2a8a");
 	ui_btn(X + 8, Y + 29, 20, 20, mode == "free" ? "shop:freeinfo" : "shop:info:" + category + ":" + string(ri));
 	cr_plain("?", X + 18, Y + 39, "#ffffff", 9, "center", "middle", "crs");
-	lab_spr(mode == "free" ? "spr_ico_chest" : cat.icon, X + 28, Y + 26, 16, lab_cur_frame());
+	if (mode == "free") hab_item_art("gift", X + 41, Y + 39, 20); else chest_cat_icon(cat.id, X + 41, Y + 39, 20);
 	if (mode == "stock") { cr_rrect(X + W - 34, Y + 30, 26, 18, 3, CR_OL); cr_plain("x" + string(n), X + W - 21, Y + 39, "#ffffff", 9, "center", "middle", "crs"); }
 	var nd = global.CH_DROPS[$ category][ri];
 	cr_plain(mode == "free" ? "COFRE SORPRESA" : "COFRE DE " + cat.label, X + W / 2, Y + 128, "#ffffff", 11, "center", "middle", "lilita", W - 12);
-	var note = mode == "free" ? "Un Cofre Común cada " + string(global.SHOP_CONFIG.freeChestHours) + " h · categoría sorpresa" : string(nd) + " objeto" + (nd > 1 ? "s" : "") + (t.mn >= 0 ? " · " + global.RAR_LBL[t.mn] + " o mejor" : "");
+	var note = mode == "free" ? "Un Cofre Normal cada " + string(global.SHOP_CONFIG.freeChestHours) + " h · categoría sorpresa" : string(nd) + " objeto" + (nd > 1 ? "s" : "");
 	cr_para(note, X + 10, Y + 142, "#a586d3", 7, W - 20, "crs", 11, "center");
 	var by = Y + H - 40;
 	if (mode == "free") {
@@ -485,6 +546,8 @@ function deal_card(X, Y, W, H, d, i) {
 	price_draw(X + W / 2, by + 15, d.costType, d.cost);
 	if (sold) { cv_alpha(0.6); cr_rrect(X + 3, Y + 3, W - 6, H - 6, 6, "#0a0416"); cv_alpha(1); cr_text("COMPRADO", X + W / 2, Y + H / 2, "#ffd45e", 14, "center", "middle"); }
 }
+/// Icono de categoría en pixel art (hoja, huevo, paleta, engranaje)
+function chest_cat_icon(cid, cx, cy, S) { hab_item_art(cid == "habitat" ? "leaf" : (cid == "creatures" ? "egg" : (cid == "cosmetic" ? "palette" : "gear")), cx, cy, S); }
 function pack_card(X, Y, W, H, rc, spr, big, sub, label, style, tag, act) {
 	shop_card_base(X, Y, W, H, rc, "");
 	if (tag != "") { cr_rrect(X + W / 2 - 46, Y - 6, 92, 18, 6, CR_OL); cr_rrect(X + W / 2 - 44, Y - 4, 88, 14, 5, "#ff7ab8"); cr_plain(tag, X + W / 2, Y + 3, "#ffffff", 7, "center", "middle", "crs"); }
@@ -503,54 +566,54 @@ function shop_draw(X, Y, W, H) {
 	var s0 = shopState();
 	// 1. Ofertas diarias
 	shop_section(X, yy, cw, "OFERTAS DIARIAS", "#f3c349", "RENUEVA EN " + shop_fmt(shop_ms_to_midnight())); yy += 38;
-	chest_card(X, yy, cardW, cardH, "resources", 0, "free", 0);
+	chest_card(X, yy, cardW, cardH, "habitat", 0, "free", 0);
 	var D = dealsOfDay();
 	for (var i = 0; i < array_length(D); i++) deal_card(X + (i + 1) * (cardW + gap), yy, cardW, cardH, D[i], i);
 	yy += cardH + 18;
 	// 2. Mis cofres
-	var mine = chests_owned();
+	moveRetiredChests();
+	var mine = chests_owned(), c3 = floor((cw - 2 * gap) / 3);
 	if (array_length(mine) > 0) {
 		shop_section(X, yy, cw, "MIS COFRES", "#7dffc4", "GANADOS JUGANDO Y EN MISIONES"); yy += 38;
 		for (var m = 0; m < array_length(mine); m++) {
-			var col = m mod 4, row = m div 4;
-			chest_card(X + col * (cardW + gap), yy + row * (cardH + gap), cardW, cardH, mine[m].category, mine[m].ri, "stock", mine[m].n);
+			var col = m mod 3, row = m div 3;
+			chest_card(X + col * (c3 + gap), yy + row * (cardH + gap), c3, cardH, mine[m].category, mine[m].ri, "stock", mine[m].n);
 		}
-		yy += ceil(array_length(mine) / 4) * (cardH + gap) + 6;
+		yy += ceil(array_length(mine) / 3) * (cardH + gap) + 6;
 	}
 	// 3. Cofres por categoría
 	shop_section(X, yy, cw, "COFRES", "#b092f7", "ELIGE QUÉ RECOMPENSA QUIERES · TOCA ? PARA VER EL DETALLE"); yy += 38;
-	var cx = X;
-	for (var k = 0; k < array_length(global.CHEST_CATS); k++) {
-		var K = global.CHEST_CATS[k], on = K.id == global.shopCat;
+	var cx = X, SC = shopCats();
+	for (var k = 0; k < array_length(SC); k++) {
+		var K = SC[k], on = K.id == global.shopCat;
 		cv_font("crs", 7); var bw = cv_measure_text(K.label) + 34;
 		var hv = ui_btn(cx, yy, bw, 28, "shop:cat:" + K.id);
 		cr_rrect(cx, yy, bw, 28, 7, CR_OL);
 		cr_rrect(cx + 2, yy + 2, bw - 4, 24, 6, on ? mixHex(K.color, "#ffffff", 0.15) : (hv ? "#3a1f66" : "#2b1559"), on ? shadeHex(K.color, 0.6) : "#1c0d38");
-		lab_spr(K.icon, cx + 7, yy + 6, 16, lab_cur_frame());
+		chest_cat_icon(K.id, cx + 15, yy + 14, 18);
 		cr_plain(K.label, cx + 26, yy + 14, on ? "#ffffff" : "#efe6ff", 7, "left", "middle", "crs");
 		cx += bw + 6;
 	}
-	yy += 34;
-	var kc = chest_cat(global.shopCat), cont = "";
-	for (var c = 0; c < array_length(kc.contains); c++) cont += (c > 0 ? ", " : "") + string_lower(kc.contains[c]);
-	yy += cr_para(kc.desc + " Solo entrega: " + cont + ".", X, yy, "#c5b4ec", 7, cw, "crs", 11) + 6;
-	for (var r = 0; r < 4; r++) chest_card(X + r * (cardW + gap), yy, cardW, cardH, global.shopCat, r, "buy", 0);
+	yy += 38;
+	for (var r = 0; r < 3; r++) chest_card(X + r * (c3 + gap), yy, c3, cardH, global.shopCat, global.SHOP_TIERS[r], "buy", 0);
 	yy += cardH + 18;
 	// 4. Taller
 	shop_section(X, yy, cw, "TALLER", "#8cd9f8", "CANJEA TUS REPETIDOS"); yy += 38;
 	var pH = 168;
-	pack_card(X, yy, cardW, pH, "#b092f7", "spr_ui_cell", string(sget(PF, "cosmeticShards", 0)), "FRAG. COSMÉTICOS", "CANJEAR SKIN", "violet", "", "shop:redeem");
-	pack_card(X + cardW + gap, yy, cardW, pH, "#8cd9f8", "spr_ico_gear", string(sget(PF, "techComponents", 0)), "COMP. TECNOLÓGICOS", "FABRICAR INY · " + string(global.PARTS_PER_INY), "gold", "", "shop:craft");
+	pack_card(X, yy, cardW, pH, "#b092f7", "spr_ico_palette", string(sget(PF, "cosmeticShards", 0)), "FRAG. COSMÉTICOS", "CANJEAR SKIN", "violet", "", "shop:redeem");
+	pack_card(X + cardW + gap, yy, cardW, pH, "#8cd9f8", "spr_ico_cog", string(sget(PF, "techComponents", 0)), "COMP. TECNOLÓGICOS", "FABRICAR INY · " + string(global.PARTS_PER_INY), "gold", "", "shop:craft");
 	yy += pH + 18;
 	// 5. ADN
-	shop_section(X, yy, cw, "ADN", "#4ddb8f", "CAMBIA NÚCLEOS POR ADN"); yy += 38;
+	shop_section(X, yy, cw, "ADN", "#4ddb8f", global.SHOP_CONFIG.testMode ? "CANJE O COMPRA · MODO PRUEBA" : "CANJE O COMPRA"); yy += 38;
 	for (var a = 0; a < array_length(global.ADN_PACKS); a++) { var p = global.ADN_PACKS[a];
 		pack_card(X + a * (cardW + gap), yy, cardW, pH, "#4ddb8f", "spr_cur_dna", "+" + string(p.dna), "ADN", "◆ " + string(p.gems), "violet", p.tag, "shop:adn:" + string(a)); }
+	for (var ac = 0; ac < array_length(global.ADN_CASH_PACKS); ac++) { var cp = global.ADN_CASH_PACKS[ac];
+		pack_card(X + (ac + array_length(global.ADN_PACKS)) * (cardW + gap), yy, cardW, pH, "#4ddb8f", "spr_cur_dna", "+" + string(cp.dna), "ADN", global.SHOP_CONFIG.testMode ? cp.price : "NO DISPONIBLE", "gold", cp.tag, "shop:dnacash:" + string(ac)); }
 	yy += pH + 18;
 	// 6. Núcleos
 	shop_section(X, yy, cw, "NÚCLEOS", "#8cd9f8", global.SHOP_CONFIG.testMode ? "COMPRA DE NÚCLEOS · MODO PRUEBA" : "COMPRA DE NÚCLEOS"); yy += 38;
 	for (var g = 0; g < array_length(global.GEM_PACKS); g++) { var gp = global.GEM_PACKS[g];
-		pack_card(X + g * (cardW + gap), yy, cardW, pH, "#8cd9f8", "spr_cur_gem", string(gp.gems), "NÚCLEOS", gp.price, "gold", gp.tag, "shop:gems:" + string(g)); }
+		pack_card(X + g * (cardW + gap), yy, cardW, pH, "#8cd9f8", "spr_cur_gem", string(gp.gems), "NÚCLEOS", global.SHOP_CONFIG.testMode ? gp.price : "NO DISPONIBLE", "gold", gp.tag, "shop:gems:" + string(g)); }
 	yy += pH + 18;
 	// 7. Donar
 	shop_section(X, yy, cw, "APOYA EL JUEGO", "#ff8fa9", ""); yy += 38;
@@ -570,22 +633,30 @@ function shop_modal_body(Mo, X, Y, W, measure) {
 	switch (Mo.kind) {
 		case "chestinfo":
 			var cat = chest_cat(D.cat), ri = D.ri, t = global.CH_TIERS[ri], n = global.CH_DROPS[$ D.cat][ri];
-			var tot = 0; for (var i = 0; i < 4; i++) tot += t.w[i];
+			if (sget(D, "odds", undefined) == undefined) { D.odds = chest_odds(D.cat, ri); D.mnr = t.mn >= 0 ? chest_real_rarity(D.cat, t.mn, chestPool()) : -1; }
 			var L = [
-				["c", "Rareza: " + string_upper(global.RAR_LBL[ri]) + " · " + string(n) + " objeto" + (n > 1 ? "s" : "") + (t.mn >= 0 ? " · " + global.RAR_LBL[t.mn] + " o mejor asegurado" : ""), RCOL(ri)],
+				["c", "Cofre " + string_upper(global.CHEST_LBL[ri]) + " · " + string(n) + " objeto" + (n > 1 ? "s" : "") + (t.mn >= 0 ? " · " + global.RAR_LBL[D.mnr] + " o mejor asegurado" : ""), RCOL(ri)],
 				["p", cat.desc, "#efe6ff"], ["p", "Solo puede contener:", "#efe6ff"]
 			];
 			for (var c = 0; c < array_length(cat.contains); c++) array_push(L, ["p", "• " + cat.contains[c], "#c5b4ec"]);
 			array_push(L, ["p", "Probabilidad de rareza de cada objeto:", "#efe6ff"]);
-			for (var k = 0; k < 4; k++) if (t.w[k] > 0) array_push(L, ["odd", k, t.w[k] / tot]);
+			for (var k = 0; k < 4; k++) if (D.odds[k] > 0) array_push(L, ["odd", k, D.odds[k]]);
+			if (D.cat == "habitat" && ri == 3) array_push(L, ["p", "Extra: 35% de probabilidad de 1 Semilla de Árbol.", "#7dffc4"]);
 			array_push(L, ["p", "Duplicados: " + cat.dupes, "#efe6ff"]);
-			array_push(L, ["p", "Cómo conseguirlo: tienda (" + string(t.cost) + (t.ptype == "dna" ? " ADN" : " núcleos") + ") · ganando partidas (cofre Común) · misiones · eventos (próximamente).", "#efe6ff"]);
+			array_push(L, ["p", "Cómo conseguirlo: tienda (" + string(t.cost) + (t.ptype == "dna" ? " ADN" : " núcleos") + ") · ganando partidas · misiones · eventos (próximamente).", "#efe6ff"]);
 			return modal_rows(L, X, Y, W, measure);
 		case "freeinfo":
-			var L2 = [["c", "Rareza: COMÚN · gratis cada " + string(global.SHOP_CONFIG.freeChestHours) + " h", RCOL(0)], ["p", "La categoría se sortea al azar entre las cinco, con la misma probabilidad:", "#efe6ff"]];
-			for (var f = 0; f < array_length(global.CHEST_CATS); f++) array_push(L2, ["p", "• " + global.CHEST_CATS[f].label, "#c5b4ec"]);
-			array_push(L2, ["p", "Dentro solo viene lo propio de la categoría que salga, igual que en un Cofre Común de la tienda.", "#efe6ff"]);
+			var L2 = [["c", "Cofre NORMAL · gratis cada " + string(global.SHOP_CONFIG.freeChestHours) + " h", RCOL(0)], ["p", "La categoría se sortea al azar entre las disponibles, con la misma probabilidad:", "#efe6ff"]];
+			var SC2 = shopCats(); for (var f = 0; f < array_length(SC2); f++) array_push(L2, ["p", "• " + SC2[f].label, "#c5b4ec"]);
+			array_push(L2, ["p", "Dentro solo viene lo propio de la categoría que salga, igual que en un Cofre Normal de la tienda.", "#efe6ff"]);
 			return modal_rows(L2, X, Y, W, measure);
+		case "simbuy":
+			if (!measure) {
+				cr_para(D.what, X, yy, "#ffffff", 11, W, "crs", 15, "center"); cr_para("Precio previsto: " + D.price + " USD", X, yy + 20, "#efe6ff", 8, W, "crs", 13, "center");
+				cr_para("MODO PRUEBA: no se cobra dinero real.", X, yy + 40, "#ff7ab8", 8, W, "crs", 13, "center");
+				cr_btn(X, yy + 64, W, 36, "SIMULAR", "gold", "shop:simok", 12); cr_btn(X, yy + 108, W, 30, "CANCELAR", "dark", "mod:close", 10, true, "crs");
+			}
+			return 142;
 		case "donate":
 			var L3 = [["p", "Tu donación ayuda a seguir creando criaturas, mapas y mejoras. ¡Mil gracias por jugar!", "#efe6ff"], ["don"],
 				["c", "MODO PRUEBA: no se cobra nada. Como agradecimiento simulado recibes núcleos de regalo.", "#ff7ab8"]];
@@ -663,7 +734,8 @@ function shop_action(parts) {
 		case "redeemi": shop_redeem(real(parts[2])); break;
 		case "craft": craftInfector(); break;
 		case "adn": buyAdn(real(parts[2])); break;
-		case "gems": buyGems(real(parts[2])); break;
+		case "gems": case "dnacash": confirmTest(parts[1], real(parts[2])); break;
+		case "simok": var MD = global.lab.modal; if (MD == undefined || MD.kind != "simbuy") break; lab_modal_close(); if (MD.data.kind == "gems") buyGems(MD.data.i); else buyDnaPack(MD.data.i); break;
 	}
 }
 
@@ -780,6 +852,6 @@ function reveal_card(X, Y, W, H, d, age) {
 		fill_r(X + 13, Y + 141, (W - 26) * clamp(cur / b.need, 0, 1), 9, full ? "#4ddb8f" : rc);
 		cr_plain(string(age > 0.7 ? b.to : b.from) + "/" + string(b.need), X + W / 2, Y + 146, "#ffffff", 6, "center", "middle", "crs");
 	}
-	if (d.isNew) cr_text(d.e.kind == "cosmetic" ? "¡DESBLOQUEADO!" : "¡NUEVO!", X + W / 2, Y + H - 20, "#7dffc4", 11, "center", "middle");
+	if (d.isNew) cr_text((d.e.kind == "cosmetic" || d.e.kind == "racecard") ? "¡DESBLOQUEADO!" : "¡NUEVO!", X + W / 2, Y + H - 20, "#7dffc4", 11, "center", "middle");
 	else if (d.dupText != "") cr_para(d.dupText, X + 8, Y + H - 30, "#ffd45e", 6, W - 16, "crs", 10, "center");
 }

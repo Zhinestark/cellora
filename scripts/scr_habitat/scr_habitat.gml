@@ -666,4 +666,3 @@ function lab_tour_start() {}
 function lab_tour_draw(vw, vh) {}
 function lab_tour_action(parts) {}
 function tutorial_start() { startMatch(); }
-function guide_open() {}

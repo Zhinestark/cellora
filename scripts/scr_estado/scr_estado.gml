@@ -64,7 +64,6 @@ function estado_crear() {
 		threat: 1, waveNum: 0, nextBossThreat: 4, guardTimer: 40, invTimer: 0, invLevel: 1,
 		mapTheme: "abismo", mapSeed: 0,
 		lockTarget: undefined, squadPending: undefined, squadNearby: undefined,
-		statDock: { open: false, auto: false, flash: 0 },
 		toasts: [],
 		endInfo: undefined, mapBanner: undefined, tacticalHint: "",
 		_lookInit: false
