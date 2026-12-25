@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_escenario",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_escenario",
+  "parent":{
+    "name":"Partida",
+    "path":"folders/Scripts/Partida.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

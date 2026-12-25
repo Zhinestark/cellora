@@ -110,14 +110,6 @@ function drawTrailShape(tid, xx, yy, size, color) {
 function drawWorldFloor() {
 	var z = ST.camera.zoom, hw = view_w() / 2 / z + 40, hh = view_h() / 2 / z + 40;
 	var vx0 = ST.camera.x - hw, vx1 = ST.camera.x + hw, vy0 = ST.camera.y - hh, vy1 = ST.camera.y + hh, W = global.WORLD_SIZE;
-	if (vx0 < 24 || vy0 < 24 || vx1 > W - 24 || vy1 > W - 24) { cv_stroke_style(mapTheme().border); cv_line_width(6); cv_stroke_rect(12, 12, W - 24, W - 24); }
-	var S = global.MAP_SECTORS;
-	for (var i = 0; i < array_length(S); i++) { var sec = S[i];
-		if (sec.x + sec.r + 4 < vx0 || sec.x - sec.r - 4 > vx1 || sec.y + sec.r + 4 < vy0 || sec.y - sec.r - 4 > vy1) continue;
-		cv_fill_style(sec.color); cv_begin(); cv_arc(sec.x, sec.y, sec.r, 0, TAU); cv_fill();
-		cv_stroke_style(sec.stroke); cv_line_width(3); cv_line_dash([16, 12]); cv_stroke(); cv_line_dash([]);
-		cv_font("ps2p", 14); cv_text_align("center"); cv_text_baseline("alphabetic");
-		cv_fill_style("rgba(248,250,252, 0.22)"); cv_fill_text(sec.name, sec.x, sec.y - sec.r + 34); }
 	drawMapDecor();
 	for (var s = 0; s < array_length(ST.sporeClouds); s++) { var sc = ST.sporeClouds[s];
 		if (sc.x + sc.radius < vx0 || sc.x - sc.radius > vx1 || sc.y + sc.radius < vy0 || sc.y - sc.radius > vy1) continue;
@@ -646,6 +638,7 @@ function drawPreviewShapes() {
 	}
 }
 function drawFogAndFloatingTexts() {
+	drawSceneryFront();
 	fog_build_surface();
 	if (surface_exists(global.fogSurfOut)) {
 		gpu_set_texfilter(true);
@@ -770,8 +763,7 @@ function renderGameplay() {
 	cv_save();
 	cv_translate(round(vw / 2 - (ST.camera.x + shx) * ST.camera.zoom), round(vh / 2 - (ST.camera.y + shy) * ST.camera.zoom));
 	cv_scale(ST.camera.zoom, ST.camera.zoom);
-	drawWorldFloor();
-	drawMembrana();
+	drawWorldFloor();   // incluye la membrana, bajo las piezas del escenario
 	drawRoleTools();
 	drawOrbsAndMothers();
 	drawMobsAndMinions();
@@ -787,11 +779,6 @@ function renderGameplay() {
 	cv_restore();
 	cv_reset_transform();
 }
-/// Fase 6 (relieve y salto): hasta entonces nadie salta ni queda tras una pieza del escenario.
-global.HOP_NONE = { z: 0, sx: 1, sy: 1 };
-global.hopSelf = undefined;
-function hopOf(e) { return global.HOP_NONE; }
-function scenery_behind(e) { return false; }
 
 // ---------- radar ----------
 function radar_rect() { var s = 168; return { x: view_w() - s - 12 - 6, y: view_h() - s - 12 - 6 - 64, s: s }; }

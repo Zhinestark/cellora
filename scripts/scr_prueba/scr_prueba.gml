@@ -1,10 +1,12 @@
 /// scr_prueba — Pruebas automáticas (solo con -estres en la línea de comandos; no tocan la partida guardada).
 /// Juega partidas aceleradas con todos los personajes, roles, mapas y dificultades y anota cualquier error.
 function estres_iniciar() {
-	global.estres = { n: 0, f: 0, plan: [], t0: current_time };
+	global.estres = { n: 0, f: 0, plan: [], dib: 0, sim: 0, t0: current_time };
 	var races = struct_get_names(global.RACES), roles = ["engineer", "scout", "harvester", "hunter"], diffs = ["extinction", "nightmare", "hard", "normal"];
 	array_sort(races, true);
-	for (var i = 0; i < 12; i++) array_push(global.estres.plan, { race: races[i mod array_length(races)], role: roles[i mod 4], diff: diffs[(i div 4 + i) mod 4] });
+	var total = 12;
+	for (var a = 1; a <= parameter_count(); a++) if (string_pos("-partidas=", parameter_string(a)) == 1) total = real(string_replace(parameter_string(a), "-partidas=", ""));
+	for (var i = 0; i < total; i++) array_push(global.estres.plan, { race: races[i mod array_length(races)], role: roles[i mod 4], diff: diffs[(i div 4 + i) mod 4] });
 	for (var r = 0; r < array_length(races); r++) PF.raceLv[$ races[r]] = 5;
 }
 function estres_paso() {
@@ -36,11 +38,12 @@ function estres_paso() {
 		if (f == 80) { p.x = em.x - 350; p.y = em.y + 350; }
 		if (f == 110) { if (E.n mod 2) am.hp = -99999; else em.hp = -99999; }
 	}
-	repeat (16) { ST.timeElapsed += 0.05; if (ST.mode != "playing") break; juego_mundo_paso(0.05); if (ST.runPick != undefined) ST.runPick = undefined; }
+	repeat (16) { ST.timeElapsed += 0.05; if (ST.mode != "playing") break; var tS = get_timer(); juego_mundo_paso(0.05); E.sim += get_timer() - tS; if (ST.runPick != undefined) ST.runPick = undefined; }
 	ST.screenShake = 0;
+	if (f == 1) show_debug_message("ESTRES mapa armado en " + string(global.esc_ms) + " ms, piezas " + string(array_length(global.esc.items)) + " lomas " + string(array_length(global.esc.relief)));
 	if (f == 30 || f == 58 || f == 90 || f == 118) screen_save("estres_" + string(E.n) + "_" + string(f) + ".png");
 	if (f >= 150) {
-		show_debug_message("ESTRES fin " + string(E.n) + " modo=" + ST.mode + " mobs=" + string(array_length(ST.mobs)) + " sub=" + string(array_length(ST.minions)) + " cont=" + string(array_length(ST.contaminados)) + " org=" + string(array_length(ST.organs)) + " etapas=" + string(am.stage) + "/" + string(em.stage));
-		E.n++; E.f = 0;
+		show_debug_message("ESTRES fin " + string(E.n) + " modo=" + ST.mode + " mobs=" + string(array_length(ST.mobs)) + " sub=" + string(array_length(ST.minions)) + " cont=" + string(array_length(ST.contaminados)) + " org=" + string(array_length(ST.organs)) + " dibujo=" + string(E.dib / f / 1000) + "ms paso=" + string(E.sim / f / 16000) + "ms etapas=" + string(am.stage) + "/" + string(em.stage));
+		E.n++; E.f = 0; E.dib = 0; E.sim = 0;
 	}
 }

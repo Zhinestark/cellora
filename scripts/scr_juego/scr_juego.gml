@@ -80,7 +80,9 @@ function juego_dibujar() {
 	global.ui_btns = [];
 	cv_reset_transform();
 	if (ST.mode == "playing" || ST.mode == "gameover") {
+		var tR = get_timer();
 		renderGameplay();
+		if (global.estres != undefined) global.estres.dib += get_timer() - tR;
 		hud_draw();
 		if (ST.mode == "gameover") end_modal_draw();
 	} else lobby_draw();

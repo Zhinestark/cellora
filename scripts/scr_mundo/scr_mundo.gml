@@ -162,6 +162,7 @@ function checkBuildSpot(player, type, wx, wy) {
 	return undefined;
 }
 function createStructure(type, team, xx, yy, builder) {
+	var fr = solids_free(xx, yy, global.STRUCT_RADIUS[$ type] ?? 18); xx = fr.x; yy = fr.y;
 	for (var e = 0; e < 6 && onBeaconEye(xx, yy, 44); e++) xx += 48;   // bots: corre la obra fuera del ojo
 	var sp = global.SPECIAL_BUILDS[$ type];
 	var engineer = builder != undefined && builder.role == "engineer";
@@ -215,6 +216,7 @@ function clampToolTarget(a, tx, ty, range) {
 	return { x: clamp(tx, 60, global.WORLD_SIZE - 60), y: clamp(ty, 60, global.WORLD_SIZE - 60) };
 }
 function placeBeacon(a, tx, ty) {
+	var fr = solids_free(tx, ty, 16); tx = fr.x; ty = fr.y;
 	var T = global.ROLE_TUNING.scout;
 	if (a.role != "scout" || a.respawnTimer > 0) return false;
 	if (a.toolCd > 0) { if (a.isPlayer) pushToast("Baliza en recarga (" + fmt1(a.toolCd) + "s)."); return false; }
@@ -239,6 +241,7 @@ function placeBeacon(a, tx, ty) {
 	return true;
 }
 function placeCollector(a, tx, ty) {
+	var fr = solids_free(tx, ty, 16); tx = fr.x; ty = fr.y;
 	var T = global.ROLE_TUNING.harvester;
 	if (a.role != "harvester" || a.respawnTimer > 0) return false;
 	var nodeCost = max(10, T.nodeCost - 4 * runLv(a, "hv_swarm"));
@@ -1103,7 +1106,7 @@ function updateAgents(dt) {
 function mobMass(m) { return max(0.5, power(m.radius / 22, 2)); }
 function resolveCollisions(dt) {
 	var ags = [];
-	for (var q = 0; q < array_length(ST.agents); q++) if (ST.agents[q].respawnTimer <= 0) array_push(ags, ST.agents[q]);
+	for (var q = 0; q < array_length(ST.agents); q++) if (ST.agents[q].respawnTimer <= 0 && ST.agents[q].fly == undefined) array_push(ags, ST.agents[q]);
 	var n = array_length(ags);
 	for (var i = 0; i < n; i++) { var a = ags[i];
 		for (var j = i + 1; j < n; j++) { var b = ags[j];
@@ -1120,25 +1123,7 @@ function resolveCollisions(dt) {
 				if (!(b.ramCd > 0)) { damageAgent(b, bs * (a.dashTimer > 0 ? 1.8 : 1) * (0.8 + 0.2 * a.mass), a); b.ramCd = 0.35; }
 			}
 		} }
-	var moms = [ST.allyMother, ST.enemyMother];
-	for (var mi = 0; mi < 2; mi++) { var m = moms[mi], R = m.radius * 0.92;
-		for (var k = 0; k < n; k++) { var a2 = ags[k];
-			var dx2 = a2.x - m.x, dy2 = a2.y - m.y, d2 = point_distance(0, 0, dx2, dy2), minD2 = R + a2.radius;
-			if (d2 <= 0 || d2 >= minD2) continue;
-			var nx2 = dx2 / d2, ny2 = dy2 / d2;
-			a2.x = m.x + nx2 * minD2; a2.y = m.y + ny2 * minD2;
-			var vn = a2.vx * nx2 + a2.vy * ny2;
-			if (vn < 0) { a2.vx -= 1.35 * vn * nx2; a2.vy -= 1.35 * vn * ny2; } } }
-	for (var oi = 0; oi < array_length(ST.organs); oi++) { var o = ST.organs[oi];
-		if (o.hp <= 0) continue;
-		var r = global.STRUCT_RADIUS[$ o.type] ?? 18;
-		for (var k2 = 0; k2 < n; k2++) { var a3 = ags[k2];
-			var dx3 = a3.x - o.x, dy3 = a3.y - o.y, d3 = point_distance(0, 0, dx3, dy3), minD3 = r + a3.radius;
-			if (d3 <= 0 || d3 >= minD3) continue;
-			var nx3 = dx3 / d3, ny3 = dy3 / d3;
-			a3.x = o.x + nx3 * minD3; a3.y = o.y + ny3 * minD3;
-			var vn3 = a3.vx * nx3 + a3.vy * ny3;
-			if (vn3 < 0) { a3.vx -= 1.3 * vn3 * nx3; a3.vy -= 1.3 * vn3 * ny3; } } }
+	// 1.9.37: las Madres y las construcciones ya no empujan: todos las saltan (ver obstacleAt)
 	var ms = ST.mobs, nm = array_length(ms);
 	for (var i2 = 0; i2 < nm; i2++) { var ma = ms[i2];
 		if (ma.hp <= 0) continue;
@@ -1647,6 +1632,7 @@ function updateEntities(dt) {
 	fx_tick(ST.trailParticles, dt, false);
 	fx_tick(ST.dashGhosts, dt, false);
 	for (var f = array_length(ST.floatingTexts) - 1; f >= 0; f--) { var ft = ST.floatingTexts[f]; ft.y -= 34 * dt; ft.life -= dt; if (ft.life <= 0) array_delete(ST.floatingTexts, f, 1); }
+	resolveMatchSolids(dt);
 }
 function fx_tick(arr, dt, move) {
 	for (var i = array_length(arr) - 1; i >= 0; i--) { var p = arr[i];
@@ -1692,17 +1678,12 @@ function isLiveTarget(o) {
 	for (var i = 0; i < 6; i++) if (arr_includes(L[i], o)) return true;
 	return false;
 }
-/// Fase 6 (colisiones con piezas sólidas del escenario): hasta entonces no hay sólidos.
-function solids_free(xx, yy, r) { return { x: xx, y: yy }; }
-
-/// Punto del mundo bajo el puntero; con relieve (fase 6), corrige por la altura del suelo.
+/// Punto del mundo bajo el puntero, corregido por la altura del suelo.
 function pointerWorld() {
 	var xx = mouse_world_x(), sy = mouse_world_y(), yy = sy;
 	for (var i = 0; i < 4; i++) yy = sy + liftAt(xx, yy);
 	return { x: xx, y: yy };
 }
-/// Fase 6 (relieve del escenario): hasta entonces el suelo es plano.
-function liftAt(xx, yy) { return 0; }
 
 // Final tipo MOBA: la partida sigue viva mientras la cámara viaja a la Madre destruida y la ves reventar.
 function startNexus(mom, args) {

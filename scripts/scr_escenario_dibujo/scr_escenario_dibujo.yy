@@ -1,12 +1,12 @@
 {
   "$GMScript":"v1",
-  "%Name":"scr_decor",
+  "%Name":"scr_escenario_dibujo",
   "isCompatibility":false,
   "isDnD":false,
-  "name":"scr_decor",
+  "name":"scr_escenario_dibujo",
   "parent":{
-    "name":"Dibujo",
-    "path":"folders/Scripts/Dibujo.yy",
+    "name":"Partida",
+    "path":"folders/Scripts/Partida.yy",
   },
   "resourceType":"GMScript",
   "resourceVersion":"2.0",

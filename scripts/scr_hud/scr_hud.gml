@@ -234,6 +234,7 @@ function hud_draw() {
 	if (ST.squadPending != undefined) hud_recruit_choice(vw, vh);
 	hud_toasts(vw);
 	hud_map_banner(vw);
+	zona_draw(vw, vh);
 }
 /// Casilla de habilidad (.slot): tecla arriba a la izquierda, icono, nombre y estado
 function slot_box(xx, yy, w, h, key, ico, name, sub, col, cdFrac, act, enabled, selected = false, style = "") {
@@ -293,10 +294,10 @@ function hud_bottom_dock(p, vw, vh) {
 	var r = global.RACES[$ p.race];
 	var skMap = { amoeba: "skill_amoeba", virus: "skill_virus", fungus: "skill_fungus", parasite: "skill_parasite", leukocyte: "skill_leuko" };
 	var skIco = skMap[$ p.race] ?? "skill_amoeba";
-	array_push(S, { key: "ESPACIO", ico: skIco, name: r.skillName, sub: p.skillCooldown > 0 ? fmt1(p.skillCooldown) + "s" : "LISTO", col: "#ff7ab8", cd: slot_cd("skill", p.skillCooldown), act: "act:skill", en: p.skillCooldown <= 0, sel: false, st: "main" });
+	if (p.raceLvl >= 2) array_push(S, { key: "ESPACIO", ico: skIco, name: r.skillName, sub: p.skillCooldown > 0 ? fmt1(p.skillCooldown) + "s" : "LISTO", col: "#ff7ab8", cd: slot_cd("skill", p.skillCooldown), act: "act:skill", en: p.skillCooldown <= 0, sel: false, st: "main" });
 	array_push(S, { key: "SHIFT", ico: "dash", name: "Impulso", sub: p.dashCooldown > 0 ? fmt1(p.dashCooldown) + "s" : "LISTO", col: "#4fc1ee", cd: slot_cd("dash", p.dashCooldown), act: "act:dash", en: p.dashCooldown <= 0, sel: false, st: "" });
 	var inf = PF.inventory.infectors;
-	array_push(S, { key: "Q", ico: "inject", name: "Inyectar", sub: "×" + string(inf), col: "#b092f7", cd: 0, act: "act:infector", en: inf > 0, sel: false, st: "" });
+	if (inf > 0) array_push(S, { key: "Q", ico: "inject", name: "Inyectar", sub: "×" + string(inf), col: "#b092f7", cd: 0, act: "act:infector", en: inf > 0, sel: false, st: "" });
 	array_push(S, { key: "E", ico: "auto", name: "Auto", sub: ST.autoFire ? "ON" : "OFF", col: "#7dffc4", cd: 0, act: "act:autofire", en: true, sel: ST.autoFire, st: "" });
 	var ui = global.ROLE_TOOL_UI[$ p.role];
 	if (ui != undefined) {
@@ -355,6 +356,11 @@ function hud_radar(vw, vh) {
 	cv_alpha(1);
 	renderPixelRadar(bx + 2, by + 2, s);
 	ui_btn(bx + 2, by + 2, s, s, "radar");
+	var meR = runPlayer();   // al principio (Madre en etapa 1-2 y sin escolta) las órdenes estorban
+	if (meR != undefined && ST.allyMother.stage < 3 && array_length(squadMinionsFor(meR)) == 0) {
+		ui_text_sh(string_upper(mapTheme().short), bx + bw / 2, by + bw + 8, mapTheme().accent, 6, "center");
+		return;
+	}
 	var keys = ["support", "collect", "danger", "rally", "defend"];
 	var tw = 48, gap = 3, tx = vw - 6 - (3 * tw + 2 * gap), ty = by + bw + 6;
 	for (var i = 0; i < 6; i++) {
@@ -457,7 +463,27 @@ function hud_map_banner(vw) {
 	for (var l = 0; l < array_length(lines); l++) ui_text(lines[l], vw / 2, yy + 48 + l * 13, "#e7ddf5", 7, "center");
 	cv_alpha(1);
 }
+/// Guía de zonas (level-design.js): rótulo al entrar en cada sector
+global.ROLES_ZONA = ["JEFE Y GRAN PREMIO · PELIGRO ALTO", "CRIATURAS PARA DOMESTICAR", "ZONA DE BIOMASA", "RUTA ENTRE BASES", "RUTA ENTRE BASES"];
+global.zona = { i: -1, t: 0, a: 0 };
+function zona_tick(dt) {
+	var Z = global.zona, p = ST.mode == "playing" ? runPlayer() : undefined, k = -1;
+	if (p == undefined) { Z.i = -1; Z.t = 0; Z.a = 0; return; }
+	for (var i = 0; i < array_length(global.MAP_SECTORS); i++) { var s = global.MAP_SECTORS[i]; if (dist(p.x, p.y, s.x, s.y) <= s.r) { k = i; break; } }
+	if (k != Z.i) { Z.i = k; Z.t = k >= 0 ? 2.5 : 0; }
+	Z.t = max(0, Z.t - dt);
+	Z.a = clamp(Z.a + (Z.t > 0 ? dt : -dt) / 0.4, 0, 1);
+}
+function zona_draw(vw, vh) {
+	var Z = global.zona;
+	if (Z.a <= 0 || Z.i < 0) return;
+	cv_alpha(Z.a);
+	ui_text_sh(global.MAP_SECTORS[Z.i].name, vw / 2, vh * 0.27, "#ffe9a8", 10, "center");
+	ui_text_sh(global.ROLES_ZONA[Z.i], vw / 2, vh * 0.27 + 19, "#ffe9a8", 10, "center");
+	cv_alpha(1);
+}
 function hud_tick(dt) {
+	zona_tick(dt);
 	for (var i = array_length(ST.toasts) - 1; i >= 0; i--) { ST.toasts[i].life -= dt; if (ST.toasts[i].life <= 0) array_delete(ST.toasts, i, 1); }
 	var B = sget(ST, "mapBanner", undefined);
 	if (B != undefined) { B.t -= dt; B.tag -= dt; }

@@ -286,6 +286,7 @@ function draw_contaminado(c) {
 	if (sp == undefined) return;
 	cv_save(); cv_translate(0, -liftAt(c.x, c.y));
 	cv_fill_style("rgba(0,0,0,.28)"); cv_begin(); cv_ellipse(c.x, c.y + c.radius * 1.05, c.radius * 1.3, c.radius * 0.4, 0, 0, TAU); cv_fill();
+	if (!c.dead) cv_translate(0, -hopOf(c).z);
 	var A = global.CONT_ANIM[$ c.anim], f = floor(c.t * A.fps);
 	f = (c.anim == "idle" || c.anim == "move") ? f mod A.frames : min(f, A.frames - 1);
 	var q = array_get_index(global.CONT_IDS, c.type);

@@ -243,5 +243,3 @@ function spawnAuxMinion(org) {
 	ST.minionSeq++;
 	array_push(ST.minions, minion_new(org.x, org.y, org.team));
 }
-/// Fase 6 (piezas sólidas del escenario): hasta entonces nada bloquea.
-function solids_blocked(xx, yy, r, deep) { return false; }
