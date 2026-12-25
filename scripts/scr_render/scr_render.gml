@@ -327,7 +327,7 @@ function drawMobExtras(m) {
 	if (m.chState == 1) {
 		var C = m.charge, len = C.speed * C.dur, p = 0.5 + 0.5 * sin(ST.timeElapsed * 28);
 		cv_save(); cv_translate(m.x, m.y); cv_rotate(m.chAng);
-		fill_r(0, -m.radius * 0.8, len, m.radius * 1.6, "rgba(239,68,79," + string(0.10 + 0.12 * p) + ")");
+		fill_r(0, -m.radius * 0.8, len, m.radius * 1.6, cv_rgba(239, 68, 79, 0.10 + 0.12 * p));
 		cv_stroke_style("rgba(252,204,207,.55)"); cv_line_width(2); cv_line_dash([10, 8]); cv_stroke_rect(0, -m.radius * 0.8, len, m.radius * 1.6); cv_line_dash([]);
 		cv_restore();
 		px_text("!", round(m.x), round(m.y - m.radius - 30), "#fccccf", 12, 0);
@@ -638,7 +638,9 @@ function drawPreviewShapes() {
 	}
 }
 function drawFogAndFloatingTexts() {
+	perf("");
 	drawSceneryFront();
+	perf("drawSceneryFront");
 	fog_build_surface();
 	if (surface_exists(global.fogSurfOut)) {
 		gpu_set_texfilter(true);
@@ -676,8 +678,8 @@ function drawPool(h, t) {
 	for (var k = 0; k < 8; k++) {
 		var f = frac(t * 0.45 + k * 0.125 + h.ph), a = k * 2.4 + h.ph;
 		var xx = cos(a) * r * 0.62 * (((k mod 3) + 1) / 3), y2 = sin(a) * r * 0.5 + r * 0.25 - f * r * 0.7, s = 3 + (k mod 3) * 2;
-		fill_r(round(xx), round(y2), s, s, "rgba(233,251,204," + string(0.7 * (1 - f)) + ")");
-		fill_r(round(xx), round(y2), 1, 1, "rgba(255,255,255," + string(0.6 * (1 - f)) + ")");
+		fill_r(round(xx), round(y2), s, s, cv_rgba(233, 251, 204, 0.7 * (1 - f)));
+		fill_r(round(xx), round(y2), 1, 1, cv_rgba(255, 255, 255, 0.6 * (1 - f)));
 	}
 }
 function drawGeyser(h, t) {
@@ -685,26 +687,26 @@ function drawGeyser(h, t) {
 	ring_stroke(0, 0, r, "rgba(249,146,77,.16)", 2, [8, 10]);
 	if (h.st == 1) {
 		var p = 1 - h.t / 1.5, flick = 0.5 + 0.5 * sin(t * 26);
-		cv_fill_style("rgba(239,68,79," + string(0.06 + 0.2 * p * (0.6 + 0.4 * flick)) + ")"); cv_circle(0, 0, r);
-		ring_stroke(0, 0, r * (1 - 0.85 * p), "rgba(251,213,173," + string(0.4 + 0.5 * p) + ")", 3);
+		cv_fill_style(cv_rgba(239, 68, 79, 0.06 + 0.2 * p * (0.6 + 0.4 * flick))); cv_circle(0, 0, r);
+		ring_stroke(0, 0, r * (1 - 0.85 * p), cv_rgba(251, 213, 173, 0.4 + 0.5 * p), 3);
 	}
 	cv_fill_style("rgba(10,6,4,.7)"); cv_circle(0, 0, r * 0.34);
 	ring_stroke(0, 0, r * 0.3, "#3b2922", 6);
 	var hot = (h.st == 1 || h.st == 2) ? 1 : 0.35 + 0.15 * sin(t * 3 + h.ph);
-	cv_fill_style(cv_radial(0, 0, 0, 0, 0, r * 0.28).add(0, "rgba(251,232,141," + string(hot) + ")").add(0.6, "rgba(242,108,29," + string(hot * 0.9) + ")").add(1, "rgba(124,38,18,.6)"));
+	cv_fill_style(cv_radial(0, 0, 0, 0, 0, r * 0.28).add(0, cv_rgba(251, 232, 141, hot)).add(0.6, cv_rgba(242, 108, 29, hot * 0.9)).add(1, "rgba(124,38,18,.6)"));
 	cv_begin(); cv_arc(0, 0, r * 0.27, 0, TAU); cv_fill();
 	if (h.st == 2) {
 		var p2 = 1 - h.t / 0.7;
-		cv_fill_style(cv_radial(0, 0, 0, 0, 0, r).add(0, "rgba(254,245,221," + string(0.85 * (1 - p2)) + ")").add(0.6, "rgba(249,146,77," + string(0.5 * (1 - p2)) + ")").add(1, "rgba(249,146,77,0)"));
+		cv_fill_style(cv_radial(0, 0, 0, 0, 0, r).add(0, cv_rgba(254, 245, 221, 0.85 * (1 - p2))).add(0.6, cv_rgba(249, 146, 77, 0.5 * (1 - p2))).add(1, "rgba(249,146,77,0)"));
 		cv_begin(); cv_arc(0, 0, r * (0.5 + 0.6 * p2), 0, TAU); cv_fill();
 		for (var i = 0; i < 9; i++) {
 			var a = i * 0.7 + h.ph, d = r * 0.2 + p2 * r * 0.9, yy = -p2 * 80 - (i mod 3) * 10;
-			fill_r(round(cos(a) * d * 0.6), round(sin(a) * d * 0.4 + yy), 5, 5, "rgba(254,236,214," + string(0.6 * (1 - p2)) + ")");
+			fill_r(round(cos(a) * d * 0.6), round(sin(a) * d * 0.4 + yy), 5, 5, cv_rgba(254, 236, 214, 0.6 * (1 - p2)));
 		}
 	} else if (h.st == 0) {
 		for (var k = 0; k < 3; k++) {
 			var f = frac(t * 0.4 + k / 3 + h.ph), s = 4 + f * 6;
-			fill_r(round(sin(t + k * 2 + h.ph) * 6 - s / 2), round(-f * 50 - s / 2), round(s), round(s), "rgba(226,234,240," + string(0.22 * (1 - f)) + ")");
+			fill_r(round(sin(t + k * 2 + h.ph) * 6 - s / 2), round(-f * 50 - s / 2), round(s), round(s), cv_rgba(226, 234, 240, 0.22 * (1 - f)));
 		}
 	}
 }
@@ -763,19 +765,34 @@ function renderGameplay() {
 	cv_save();
 	cv_translate(round(vw / 2 - (ST.camera.x + shx) * ST.camera.zoom), round(vh / 2 - (ST.camera.y + shy) * ST.camera.zoom));
 	cv_scale(ST.camera.zoom, ST.camera.zoom);
+	perf("");
 	drawWorldFloor();   // incluye la membrana, bajo las piezas del escenario
+	perf("drawWorldFloor");
 	drawRoleTools();
+	perf("drawRoleTools");
 	drawOrbsAndMothers();
+	perf("drawOrbsAndMothers");
 	drawMobsAndMinions();
+	perf("drawMobsAndMinions");
 	drawContaminados();
+	perf("drawContaminados");
 	drawBattleCreatures();
+	perf("drawBattleCreatures");
 	org_draw();
+	perf("org_draw");
 	drawStructures();
+	perf("drawStructures");
 	drawAgents();
+	perf("drawAgents");
 	drawDepthPass();
+	perf("drawDepthPass");
 	drawProjectilesAndEffects();
+	perf("drawProjectilesAndEffects");
 	drawPlacementPreviews();
+	bench_draw();
+	perf("drawPlacementPreviews");
 	drawFogAndFloatingTexts();
+	perf("drawFogAndFloatingTexts");
 	cv_restore();
 	cv_reset_transform();
 }

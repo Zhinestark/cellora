@@ -47,3 +47,63 @@ function estres_paso() {
 		E.n++; E.f = 0; E.dib = 0; E.sim = 0;
 	}
 }
+
+/// Medidor de tiempos por sección (solo activo con -ritmo): perf("") arranca, perf("nombre") anota lo gastado desde el último
+global.perf_t = 0;
+global.perf_m = undefined;
+function perf(n) {
+	if (global.perf_m == undefined) return;
+	var t = get_timer();
+	if (n != "") global.perf_m[$ n] = (global.perf_m[$ n] ?? 0) + t - global.perf_t;
+	global.perf_t = get_timer();
+}
+/// -ritmo: partida a velocidad normal durante 25 s por mapa, con la cámara siguiendo a un jugador que pasea
+function ritmo_paso() {
+	var R = global.ritmo, f = R.f++;
+	if (f == 0) { ST.custom.race = "amoeba"; ST.custom.role = "engineer"; ST.difficulty = "hard"; ST.endInfo = undefined; random_set_seed(7); startMatch(); ST.autoFire = true; return; }
+	var p = runPlayer();
+	ST.runPick = undefined;
+	if (p == undefined || ST.mode != "playing") return;
+	p.hp = p.maxHp;
+	ST.allyMother.hp = ST.allyMother.maxHp; ST.enemyMother.hp = ST.enemyMother.maxHp;
+	if (f == 1) R.t0 = current_time;
+	var a = f / 400;
+	p.vx = cos(a) * 260; p.vy = sin(a) * 260;
+	if (f mod 200 == 0) { ST.allyMother.biomass += 400; createStructure(choose("turret", "heal", "nest"), "ally", p.x + 90, p.y, p); }
+	if (f == 100) global.bench = true;
+	if (f == 120) { global.perf_m = {}; R.fr = 0; R.t1 = current_time; }
+	if (f > 120) { R.fr++; R.fps = (R[$ "fps"] ?? 0) + 1000 / max(1, fps_real); if (delta_time > 20000) R.lentos = (R[$ "lentos"] ?? 0) + 1; }
+	if (f == 900) {
+		var ks = struct_get_names(global.perf_m), txt = "";
+		array_sort(ks, function(x1, x2) { return sign(global.perf_m[$ x2] - global.perf_m[$ x1]); });
+		for (var i = 0; i < array_length(ks); i++) txt += "\n   " + ks[i] + " " + string(global.perf_m[$ ks[i]] / R.fr / 1000);
+		show_debug_message("ESTRES ritmo mapa=" + ST.mapTheme + " ms_real=" + string(R.fps / R.fr) + " lentos=" + string(R[$ "lentos"] ?? 0) + "/" + string(R.fr) + " fps=" + string(R.fr * 1000 / (current_time - R.t1)) + txt + "\nESTRES ---");
+		screen_save("estres_ritmo.png");
+		game_end();
+	}
+}
+
+global.bench = false;
+function bench_draw() {
+	if (!global.bench) return;
+	global.bench = false;
+	var p = runPlayer(), t, N = 300, out = "ESTRES bench us:";
+	t = get_timer(); repeat (N) { cv_save(); cv_restore(); } out += " save=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { cv_translate(1, 1); } out += " translate=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { cv_translate(-1, -1); }
+	t = get_timer(); repeat (N) { px_text("[ING] Alfa", p.x, p.y, "#ffffff", 8, 1); } out += " px_text=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { fill_r(p.x, p.y, 4, 4, "#ffffff"); } out += " fill_r=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { ring_stroke(p.x, p.y, 40, "#ffffff", 2, undefined); } out += " ring=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { ring_stroke(p.x, p.y, 120, "#ffffff", 2, [6, 6]); } out += " ring_dash120=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { ring_stroke(p.x, p.y, 420, "#ffffff", 2, [10, 10]); } out += " ring_dash420=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { floorShadow(p.x, p.y, 40); } out += " floorShadow=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { cv_circle(p.x, p.y, 40); } out += " circle=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { global.PIXEL_BUDGET = 0; drawPolishedPixelCell(p.x, p.y, p.radius, p.custom, p.angle, ST.timeElapsed, { anim: p.anim, isEnemy: false }); } out += " cell=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { drawUnitLook(global.VIRUS_LOOK_IDS[0], p.x, p.y, 20, ST.timeElapsed, p.anim); } out += " unit=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { hopOf(p); } out += " hop0=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { p._hj.t -= 0.01; hopOf(p); } out += " hop=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { scenery_behind(p); } out += " behind=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (N) { liftAt(p.x, p.y); } out += " lift=" + string((get_timer() - t) / N);
+	if (array_length(ST.mobs) > 0) { t = get_timer(); repeat (N) { draw_mob(ST.mobs[0]); } out += " mob=" + string((get_timer() - t) / N) + ST.mobs[0].name; }
+	show_debug_message(out);
+}

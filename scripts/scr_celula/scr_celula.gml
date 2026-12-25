@@ -31,69 +31,41 @@ function _pc_sprite(rows, ox, oy, cols) {
 		}
 	}
 }
-
-/// opts: { anim, isEnemy, paletteOverride }
-function drawPolishedPixelCell(xx, yy, radius, custom, aimAngle = 0, time = 0, opts = {}) {
-	cv_save();
-	var pal = opts[$ "paletteOverride"] ?? getEffectivePaletteFull(custom);
-	var anim = opts[$ "anim"];
-	var isEnemy = sget(opts, "isEnemy", false);
-	var px = max(2, round(radius * 2 / 20));
-	var bobY = (anim != undefined) ? round(sin(anim.bobPhase) * (px * 0.4)) : 0;
-	var cx = round(xx), cy = round(yy) + bobY;
-	global._pc = { cx: cx, cy: cy, px: px };
-	var morph = sget(custom, "morph", {});
-	var race = sget(custom, "race", "amoeba");
-	var skin = sget(custom, "skin", "");
-	var pattern = sget(custom, "pattern", (skin == "golden" || skin == "galaxy" || skin == "eightball") ? skin : "solid");
-	var eyeStyle = sget(custom, "eyeStyle", (skin == "cyborg" || skin == "pirate" || skin == "cyclops") ? skin : "classic");
-	var mouthStyle = sget(custom, "mouthStyle", "smile");
-	var hatStyle = sget(custom, "hatStyle", skin == "crown" ? "crown" : "none");
-	var K = "#080e10";
-
-	// 1. Halo
-	if (sget(morph, "halo", true) != false) {
-		cv_alpha(0.18);
-		cv_fill_style(isEnemy ? "#ff576d" : pal.halo);
-		cv_circle(cx, cy, px * 12);
+#macro PC_FACE 48
+global.pc_faces = undefined;
+global.pc_canvas = undefined;
+/// Pinta fn(args) en la rejilla de la célula a través de un sprite guardado por clave
+function _pc_stamp(key, px, cx, cy, fn, args) {
+	if (global.pc_faces == undefined) { global.pc_faces = ds_map_create(); global.pc_canvas = cv_canvas(PC_FACE, PC_FACE); }
+	var spr = global.pc_faces[? key];
+	if (spr == undefined) {
+		if (ds_map_size(global.pc_faces) > 700) { var old = ds_map_values_to_array(global.pc_faces); for (var i = 0; i < array_length(old); i++) sprite_delete(old[i]); ds_map_clear(global.pc_faces); }
+		var P = global._pc;
+		cv_target_push(global.pc_canvas, true);
+		global._pc = { cx: PC_FACE / 2, cy: PC_FACE / 2, px: 1 };
+		fn(args);
 		cv_alpha(1);
+		cv_target_pop();
+		global._pc = P;
+		spr = sprite_create_from_surface(global.pc_canvas.surf, 0, 0, PC_FACE, PC_FACE, false, false, 0, 0);
+		global.pc_faces[? key] = spr;
 	}
-	// 2. Espículas y flagelo
-	if (sget(morph, "spines", false) && race != "virus") {
-		for (var i = 0; i < 8; i++) {
-			var a = i * pi / 4, c = cos(a), n = sin(a);
-			cv_begin();
-			cv_move(cx + (c * 9 - n * 2.4) * px, cy + (n * 9 + c * 2.4) * px);
-			cv_line(cx + (c * 15.5) * px, cy + (n * 15.5) * px);
-			cv_line(cx + (c * 9 + n * 2.4) * px, cy + (n * 9 - c * 2.4) * px);
-			cv_close();
-			cv_fill_style("#fdeec4"); cv_stroke_style(K); cv_line_width(px); cv_stroke(); cv_fill();
-		}
-	}
-	if (sget(morph, "flagella", false) && race != "parasite") {
-		var ta = aimAngle + pi;
-		cv_begin();
-		for (var i2 = 0; i2 <= 12; i2++) {
-			var d = 8 + i2 * 0.8, w = sin(time * 10 + i2 * 0.8) * 2.6 * (i2 / 12);
-			cv_line(cx + (cos(ta) * d - sin(ta) * w) * px, cy + (sin(ta) * d + cos(ta) * w) * px);
-		}
-		cv_line_cap("round");
-		cv_stroke_style(K); cv_line_width(px * 4); cv_stroke();
-		cv_stroke_style(pal.highlight); cv_line_width(px * 2); cv_stroke();
-	}
-	// 3. Cuerpo
-	var isHit = (anim != undefined) && anim.hitFlash > 0;
-	var R = round(px * 9.6);
 	cv_alpha(1);
-	cv_save();
-	cv_translate(cx, cy);
-	var key = "cell|" + race + "|" + pal.main + "|" + pal.shade + "|" + pattern + "|" + (isHit ? "1" : "0") + "|" + (isEnemy ? "1" : "0");
-	stampPixel(key, R, aimAngle, time, cell_body_draw, { race: race, pal: pal, isHit: isHit, isEnemy: isEnemy, pattern: pattern, R: R });
-	cv_restore();
-
-	// 4. Ojos
-	var lookX = round(cos(aimAngle) * 1.1), lookY = round(sin(aimAngle) * 1.1);
-	var blinking = (anim != undefined) && anim.isBlinking;
+	cv_draw_sprite(spr, 0, cx - PC_FACE / 2 * px, cy - PC_FACE / 2 * px, PC_FACE * px, PC_FACE * px);
+}
+function _pc_hat(A) {
+	var hatStyle = A[0];
+	switch (hatStyle) {
+		case "crown": _pc_sprite(["Y...Y...Y", "YY.YYY.YY", "YYYYYYYYY", "YRYYBYYRY", "OOOOOOOOO"], -5, -13, { Y: "#f8c626", O: "#b7781f", R: "#ef444f", B: "#4fc1ee" }); break;
+		case "leaf": _pc_sprite([".GG...GG.", "GLLG.GLLG", ".GGGSGGG.", "....S....", "....S...."], -5, -13, { G: "#22c57a", L: "#bbf7db", S: "#9ce635" }); break;
+		case "antenna": _pc_sprite(["BB.......BB", "BW.......BW", "..M.....M..", "...M...M...", "...M...M..."], -6, -14, { B: "#28cde8", W: "#fff", M: "#e2eaf0" }); break;
+		case "horns": _pc_sprite(["W...........W", "R...........R", "RR.........RR", ".RRR.....RRR.", "..DD.....DD.."], -7, -13, { W: "#fff1f3", R: "#ff576d", D: "#9f122e" }); break;
+		case "mohawk": _pc_sprite(["...Y.Y...", ".Y.YRY.Y.", ".RYRRRYR.", "RRRRRRRRR", ".DDDDDDD."], -5, -14, { Y: "#fad652", R: "#f93369", D: "#9d1742" }); break;
+		case "halo_ring": _pc_sprite([".YYYYYYY.", "YW.....WY", ".YYYYYYY."], -5, -15, { Y: "#fad652", W: "#fff" }); break;
+	}
+}
+function _pc_face(A) {
+	var eyeStyle = A[0], mouthStyle = A[1], armor = A[2], pal = A[3], lookX = A[4], lookY = A[5], blinking = A[6], K = "#080e10";
 	if (eyeStyle == "cyborg") {
 		var lens = blinking ? "#7f1d24" : "#f9334c";
 		_pc_sprite([".MMMMMMMMMMMM.", "MLLLLLLLLLLLLM", "MLLWWLLLLLLLLM", "MLLLLLLLLLLLLM", ".MMMMM..MMMMM."], -7 + lookX, -4 + lookY, { M: "#cbdae1", L: lens, W: "#fee5e7" });
@@ -158,24 +130,82 @@ function drawPolishedPixelCell(xx, yy, radius, custom, aimAngle = 0, time = 0, o
 		_pc_plot(lx, 2 + ly, B); _pc_plot(1 + lx, 3 + ly, "#4ddb8f"); _pc_plot(2 + lx, 2 + ly, B);
 	}
 	// 6. Placas, esporas y sombreros
-	if (sget(morph, "armor", false) && race != "leukocyte") {
+	if (armor) {
 		var ap = [[-10, -6], [6, -6], [-10, 4], [6, 4]];
 		for (var k = 0; k < 4; k++) _pc_sprite([".WW.", "WSSG", "SSGG", ".GG."], ap[k][0], ap[k][1], { W: "#f8fafc", S: "#94adb8", G: "#475f69" });
 	}
+}
+
+/// opts: { anim, isEnemy, paletteOverride }
+function drawPolishedPixelCell(xx, yy, radius, custom, aimAngle = 0, time = 0, opts = {}) {
+	cv_save();
+	var pal = opts[$ "paletteOverride"] ?? getEffectivePaletteFull(custom);
+	var anim = opts[$ "anim"];
+	var isEnemy = sget(opts, "isEnemy", false);
+	var px = max(2, round(radius * 2 / 20));
+	var bobY = (anim != undefined) ? round(sin(anim.bobPhase) * (px * 0.4)) : 0;
+	var cx = round(xx), cy = round(yy) + bobY;
+	global._pc = { cx: cx, cy: cy, px: px };
+	var morph = sget(custom, "morph", {});
+	var race = sget(custom, "race", "amoeba");
+	var skin = sget(custom, "skin", "");
+	var pattern = sget(custom, "pattern", (skin == "golden" || skin == "galaxy" || skin == "eightball") ? skin : "solid");
+	var eyeStyle = sget(custom, "eyeStyle", (skin == "cyborg" || skin == "pirate" || skin == "cyclops") ? skin : "classic");
+	var mouthStyle = sget(custom, "mouthStyle", "smile");
+	var hatStyle = sget(custom, "hatStyle", skin == "crown" ? "crown" : "none");
+	var K = "#080e10";
+
+	// 1. Halo
+	if (sget(morph, "halo", true) != false) {
+		cv_alpha(0.18);
+		cv_fill_style(isEnemy ? "#ff576d" : pal.halo);
+		cv_circle(cx, cy, px * 12);
+		cv_alpha(1);
+	}
+	// 2. Espículas y flagelo
+	if (sget(morph, "spines", false) && race != "virus") {
+		for (var i = 0; i < 8; i++) {
+			var a = i * pi / 4, c = cos(a), n = sin(a);
+			cv_begin();
+			cv_move(cx + (c * 9 - n * 2.4) * px, cy + (n * 9 + c * 2.4) * px);
+			cv_line(cx + (c * 15.5) * px, cy + (n * 15.5) * px);
+			cv_line(cx + (c * 9 + n * 2.4) * px, cy + (n * 9 - c * 2.4) * px);
+			cv_close();
+			cv_fill_style("#fdeec4"); cv_stroke_style(K); cv_line_width(px); cv_stroke(); cv_fill();
+		}
+	}
+	if (sget(morph, "flagella", false) && race != "parasite") {
+		var ta = aimAngle + pi;
+		cv_begin();
+		for (var i2 = 0; i2 <= 12; i2++) {
+			var d = 8 + i2 * 0.8, w = sin(time * 10 + i2 * 0.8) * 2.6 * (i2 / 12);
+			cv_line(cx + (cos(ta) * d - sin(ta) * w) * px, cy + (sin(ta) * d + cos(ta) * w) * px);
+		}
+		cv_line_cap("round");
+		cv_stroke_style(K); cv_line_width(px * 4); cv_stroke();
+		cv_stroke_style(pal.highlight); cv_line_width(px * 2); cv_stroke();
+	}
+	// 3. Cuerpo
+	var isHit = (anim != undefined) && anim.hitFlash > 0;
+	var R = round(px * 9.6);
+	cv_alpha(1);
+	cv_translate(cx, cy);
+	var key = "cell|" + race + "|" + pal.main + "|" + pal.shade + "|" + pattern + "|" + (isHit ? "1" : "0") + "|" + (isEnemy ? "1" : "0");
+	stampPixel(key, R, aimAngle, time, cell_body_draw, { race: race, pal: pal, isHit: isHit, isEnemy: isEnemy, pattern: pattern, R: R });
+	cv_translate(-cx, -cy);
+
+	// 4-6. Ojos, boca, placas y sombrero: se pintan una vez por combinación y se guardan como sprite
+	var lookX = round(cos(aimAngle) * 1.1), lookY = round(sin(aimAngle) * 1.1);
+	var blinking = (anim != undefined) && anim.isBlinking;
+	var armor = sget(morph, "armor", false) && race != "leukocyte";
+	_pc_stamp(eyeStyle + "|" + mouthStyle + "|" + string(lookX) + string(lookY) + (blinking ? "b" : "") + (armor ? "a" : "") + "|" + pal.shade, px, cx, cy, _pc_face, [eyeStyle, mouthStyle, armor, pal, lookX, lookY, blinking]);
 	if (sget(morph, "auraOrbs", false) && race != "fungus") {
 		for (var o = 0; o < 3; o++) {
 			var aa = time * 2.2 + o * pi * 2 / 3 + 0.5;
 			_pc_sprite([".G.", "GWG", ".G."], round(cos(aa) * 14) - 1, round(sin(aa) * 14) - 1, { G: "#4ade9a", W: "#f0fdf7" });
 		}
 	}
-	switch (hatStyle) {
-		case "crown": _pc_sprite(["Y...Y...Y", "YY.YYY.YY", "YYYYYYYYY", "YRYYBYYRY", "OOOOOOOOO"], -5, -13, { Y: "#f8c626", O: "#b7781f", R: "#ef444f", B: "#4fc1ee" }); break;
-		case "leaf": _pc_sprite([".GG...GG.", "GLLG.GLLG", ".GGGSGGG.", "....S....", "....S...."], -5, -13, { G: "#22c57a", L: "#bbf7db", S: "#9ce635" }); break;
-		case "antenna": _pc_sprite(["BB.......BB", "BW.......BW", "..M.....M..", "...M...M...", "...M...M..."], -6, -14, { B: "#28cde8", W: "#fff", M: "#e2eaf0" }); break;
-		case "horns": _pc_sprite(["W...........W", "R...........R", "RR.........RR", ".RRR.....RRR.", "..DD.....DD.."], -7, -13, { W: "#fff1f3", R: "#ff576d", D: "#9f122e" }); break;
-		case "mohawk": _pc_sprite(["...Y.Y...", ".Y.YRY.Y.", ".RYRRRYR.", "RRRRRRRRR", ".DDDDDDD."], -5, -14, { Y: "#fad652", R: "#f93369", D: "#9d1742" }); break;
-		case "halo_ring": _pc_sprite([".YYYYYYY.", "YW.....WY", ".YYYYYYY."], -5, -15, { Y: "#fad652", W: "#fff" }); break;
-	}
+	if (hatStyle != "none") _pc_stamp("h|" + hatStyle, px, cx, cy, _pc_hat, [hatStyle]);
 	cv_alpha(1);
 	cv_restore();
 }

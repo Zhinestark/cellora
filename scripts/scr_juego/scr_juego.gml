@@ -11,9 +11,10 @@ function juego_iniciar() {
 	fog_init();
 	global.tut = { active: false, ev: { shots: 0, dash: 0, skill: 0 } };
 	global.hudTick = 0;
-	global.selftest = -1; global.estres = undefined;
+	global.selftest = -1; global.estres = undefined; global.ritmo = undefined;
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;
+		if (parameter_string(i) == "-ritmo") { global.selftest = 0; global.ritmo = { f: 0, fr: 0, t0: 0, t1: 0 }; }
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
 }
@@ -23,18 +24,31 @@ function runPlayer() {
 	return undefined;
 }
 function juego_mundo_paso(dt) {
+	perf("");
 	updateAgents(dt);
+	perf("s:updateAgents");
 	updateMothersAndOrgans(dt);
+	perf("s:updateMothersAndOrgans");
 	updateEnemyAI(dt);
+	perf("s:updateEnemyAI");
 	updateMobsAndMinions(dt);
+	perf("s:updateMobsAndMinions");
 	updateContaminados(dt);
+	perf("s:updateContaminados");
 	updateCreatureVoices(dt);
+	perf("s:updateCreatureVoices");
 	updateCollectors(dt);
+	perf("s:updateCollectors");
 	updateBattlePetsAndEggs(dt);
+	perf("s:updateBattlePetsAndEggs");
 	updateEntities(dt);
+	perf("s:updateEntities");
 	updateFogOfWar(dt);
+	perf("s:updateFogOfWar");
 	updateProgressTracking(dt);
+	perf("s:updateProgressTracking");
 	updateNexus(dt);
+	perf("s:updateNexus");
 }
 function juego_paso() {
 	global.PIXEL_BUDGET = 0;
@@ -45,14 +59,15 @@ function juego_paso() {
 	if (ST.mode == "playing") {
 		if (global.IS_TOUCH) ST.camera.zoom = clamp(min(view_w(), view_h()) / 480, 0.8, 1);
 		if (ST.runPick == undefined) {
-			juego_mundo_paso(dt);
+			var tQ = get_timer(); juego_mundo_paso(dt); if (global.perf_m != undefined) global.perf_m[$ "== simulacion"] = (global.perf_m[$ "== simulacion"] ?? 0) + get_timer() - tQ;
 		}
 		var p = runPlayer();
 		if (p != undefined) updateSquadRecruitContext(p);
 	} else updateCellAnim(ST.scopeAnim, dt);
 	hud_tick(dt);
 	audio_paso();
-	if (global.estres != undefined) estres_paso();
+	if (global.ritmo != undefined) ritmo_paso();
+	else if (global.estres != undefined) estres_paso();
 	else if (global.selftest >= 0) selftest_paso();
 }
 /// Prueba automática (-selftest): recorre el laboratorio, abre un cofre y juega unos segundos guardando capturas.
@@ -83,6 +98,7 @@ function juego_dibujar() {
 		var tR = get_timer();
 		renderGameplay();
 		if (global.estres != undefined) global.estres.dib += get_timer() - tR;
+		if (global.perf_m != undefined) global.perf_m[$ "== dibujo"] = (global.perf_m[$ "== dibujo"] ?? 0) + get_timer() - tR;
 		hud_draw();
 		if (ST.mode == "gameover") end_modal_draw();
 	} else lobby_draw();

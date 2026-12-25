@@ -192,7 +192,24 @@ function roleIconSprite(key) {
 	global.ROLE_ICO_SPR[$ key] = s;
 	return s;
 }
+/// La interfaz se pinta en un lienzo a la mitad de fotogramas (30 por segundo) y se estampa en todos
+global.hud_cv = undefined;
 function hud_draw() {
+	var w = view_w(), h = view_h(), C = global.hud_cv, own = global.ui_btns;
+	if (C != undefined && (C.w != w || C.h != h)) { if (surface_exists(C.surf)) surface_free(C.surf); C = undefined; }
+	if (C == undefined) { C = cv_canvas(w, h); C.b = []; C.on = false; global.hud_cv = C; }
+	C.on = !C.on;
+	if (C.on || !surface_exists(C.surf)) {
+		global.ui_btns = [];
+		cv_target_push(C, true);
+		hud_pintar();
+		cv_target_pop();
+		C.b = global.ui_btns;
+	}
+	global.ui_btns = array_concat(own, C.b);
+	cv_draw_canvas(C, 0, 0);
+}
+function hud_pintar() {
 	var vw = view_w(), vh = view_h(), p = runPlayer(), am = ST.allyMother, em = ST.enemyMother;
 	if (am == undefined) return;
 	// marcador superior compacto

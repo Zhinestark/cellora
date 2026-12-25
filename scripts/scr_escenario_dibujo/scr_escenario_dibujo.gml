@@ -178,17 +178,66 @@ function esc_blob(h, r, col, seed) {
 	cv_close(); cv_fill();
 }
 /// Fondo de pozas y géiseres; los avisos y burbujas del juego van encima
+/// La base de cada charco o géiser no cambia: se pinta una vez en su propio lienzo
 function esc_hazard_base(m) {
 	for (var n = 0; n < array_length(ST.hazards); n++) { var h = ST.hazards[n];
 		if (!inViewPad(h.x, h.y, h.r + 20)) continue;
-		if (h[$ "bl"] == undefined) { h.bl = array_create(6, undefined); for (var s = 1; s < 6; s++) { h.bl[s] = array_create(28); for (var i = 0; i < 28; i++) h.bl[s][i] = esc_h2(i, s, 3); } }
-		if (h.kind == "pool") { esc_blob(h, h.r + 13, "#1e1608", 1); esc_blob(h, h.r, "#b4c484", 2); esc_blob(h, h.r - 7, "#58702c", 2); esc_blob(h, h.r * .8, "#728e38", 4); esc_blob(h, h.r * .45, "#8ea64c", 5); }
-		else {
-			esc_blob(h, h.r * .82, "#33262b", 1); esc_blob(h, h.r * .62, "#6f575a", 2); esc_blob(h, h.r * .46, "#1d1518", 3);
-			cv_stroke_style("#b4602c"); cv_line_width(6); cv_begin();
-			for (var k = 0; k < 9; k++) { var a = k * .698 + h.bl[4][k] * .4; cv_move(h.x + cos(a) * h.r * .45, h.y + sin(a) * h.r * .45); cv_line(h.x + cos(a + .1) * h.r * .72, h.y + sin(a + .1) * h.r * .72); cv_line(h.x + cos(a - .04) * h.r * .95, h.y + sin(a - .04) * h.r * .95); }
-			cv_stroke();
+		var sz = ceil(h.r + 20) * 2, C = h[$ "cvs"];
+		if (C == undefined) { C = cv_canvas(sz, sz); h.cvs = C; array_push(m.hzc, C); }
+		if (!surface_exists(C.surf)) { cv_target_push(C, true); cv_translate(sz / 2 - h.x, sz / 2 - h.y); esc_hazard_paint(h); cv_target_pop(); }
+		cv_draw_canvas(C, h.x - sz / 2, h.y - sz / 2);
+	}
+}
+function esc_hazard_paint(h) {
+	if (h[$ "bl"] == undefined) { h.bl = array_create(6, undefined); for (var s = 1; s < 6; s++) { h.bl[s] = array_create(28); for (var i = 0; i < 28; i++) h.bl[s][i] = esc_h2(i, s, 3); } }
+	if (h.kind == "pool") { esc_blob(h, h.r + 13, "#1e1608", 1); esc_blob(h, h.r, "#b4c484", 2); esc_blob(h, h.r - 7, "#58702c", 2); esc_blob(h, h.r * .8, "#728e38", 4); esc_blob(h, h.r * .45, "#8ea64c", 5); }
+	else {
+		esc_blob(h, h.r * .82, "#33262b", 1); esc_blob(h, h.r * .62, "#6f575a", 2); esc_blob(h, h.r * .46, "#1d1518", 3);
+		cv_stroke_style("#b4602c"); cv_line_width(6); cv_begin();
+		for (var k = 0; k < 9; k++) { var a = k * .698 + h.bl[4][k] * .4; cv_move(h.x + cos(a) * h.r * .45, h.y + sin(a) * h.r * .45); cv_line(h.x + cos(a + .1) * h.r * .72, h.y + sin(a + .1) * h.r * .72); cv_line(h.x + cos(a - .04) * h.r * .95, h.y + sin(a - .04) * h.r * .95); }
+		cv_stroke();
+	}
+}
+
+/// Todas las piezas del mapa en una sola malla (se arma una vez); sh_piezas las mece
+global.esc_fmt = undefined;
+function esc_mesh(m) {
+	if (global.esc_fmt == undefined) {
+		vertex_format_begin();
+		vertex_format_add_position_3d();
+		vertex_format_add_custom(vertex_type_float2, vertex_usage_texcoord);
+		vertex_format_add_custom(vertex_type_float4, vertex_usage_texcoord);
+		vertex_format_add_custom(vertex_type_float4, vertex_usage_texcoord);
+		global.esc_fmt = vertex_format_end();
+	}
+	var vb = vertex_create_buffer(), KD = { rock: 0, crystal: 0, smoke: 0, lily: 0, plant: 1, tree: 2, shroom: 3, tube: 4, blob: 5 };
+	static QX = [0, 1, 1, 0, 1, 0];
+	static QY = [0, 0, 1, 0, 1, 1];
+	vertex_begin(vb, global.esc_fmt);
+	for (var i = 0; i < array_length(m.items); i++) { var o = m.items[i], s = o.sp, sd = o.flip ? -1 : 1, kd = (o.t == "v" && m.theme == "fumarolas") ? 6 : (KD[$ o.kind] ?? 1), bx = round(o.x), by = round(o.y);
+		for (var v = 0; v < 6; v++) {
+			var lx = QX[v] ? s.w + 9 : -9, ly = QY[v] ? s.h : -5;      // margen para el vaivén
+			vertex_position_3d(vb, bx + (lx - s.w / 2) * ESC_S * sd, by + (ly - s.h) * ESC_S, i);
+			vertex_float2(vb, lx, ly);
+			vertex_float4(vb, s.sx, s.sy, s.w, s.h);
+			vertex_float4(vb, o.ph, o.x, kd, sd);
 		} }
+	vertex_end(vb);
+	vertex_freeze(vb);
+	return vb;
+}
+function esc_draw_items(m, t) {
+	if (m[$ "vb"] == undefined) m.vb = esc_mesh(m);
+	var pu = array_create(32, 0), n = 0, i;
+	for (i = 0; i < 8; i++) pu[i * 4] = -10;
+	for (i = 0; i < array_length(m.vis) && n < 8; i++) if (m.vis[i].push > .01) { pu[n * 4] = m.vis[i].i; pu[n * 4 + 1] = m.vis[i].push; n++; }
+	var tex = sprite_get_texture(m.spr, 0), uv = sprite_get_uvs(m.spr, 0), tw = texture_get_texel_width(tex), th = texture_get_texel_height(tex);
+	shader_set(sh_piezas);
+	shader_set_uniform_f_array(shader_get_uniform(sh_piezas, "u_push"), pu);
+	shader_set_uniform_f(shader_get_uniform(sh_piezas, "u_uv"), uv[0] - uv[4] * tw, uv[1] - uv[5] * th, tw, th);
+	shader_set_uniform_f(shader_get_uniform(sh_piezas, "u_t"), t);
+	vertex_submit(m.vb, pr_trianglelist, tex);
+	shader_reset();
 }
 
 // ---------- Pasadas ----------
@@ -198,17 +247,17 @@ function drawMapDecor() {
 	var m = esc_current();
 	if (m == undefined) { drawMembrana(); return; }
 	var v = esc_view_rect(60), t = ST.timeElapsed;
-	esc_draw_ground(m, v);
+	 esc_draw_ground(m, v);
 	cv_save(); cv_alpha(.3); cv_stroke_style(mapTheme().border); cv_line_width(6); cv_stroke_rect(12, 12, m.W - 24, m.W - 24); cv_restore();
 	cv_font("ps2p", 14); cv_text_align("center"); cv_text_baseline("alphabetic"); cv_fill_style("rgba(248,250,252,.16)");
 	var S = global.MAP_SECTORS;
 	for (var i = 0; i < array_length(S); i++) if (inViewPad(S[i].x, S[i].y - S[i].r + 34, 240)) cv_fill_text(S[i].name, S[i].x, S[i].y - S[i].r + 34);
-	esc_hazard_base(m);
+	 esc_hazard_base(m);
 	cv_save(); cv_alpha(.75); drawMapHazards(v.x0, v.x1, v.y0, v.y1); cv_restore();
 	esc_react(m);
 	drawMembrana();
 	m.vis = esc_near(m, v.x0, v.y0, v.x1, v.y1);
-	for (var k = 0; k < array_length(m.vis); k++) { var o = m.vis[k]; esc_item(m, o, t, round(o.x), round(o.y), ESC_S, 1); }
+	 esc_draw_items(m, t);
 }
 function drawAmbientMotes() { }   // el líquido del escenario las sustituye
 /// Grietas y suelo que se encienden al pasar
@@ -301,7 +350,7 @@ function drawSceneryFront() {
 		draw_surface_ext(global.esc_tmp, wx - ax * ESC_S, wy - ay * ESC_S, ESC_S, ESC_S, 0, c_white, al);
 	}
 	for (i = 0; i < array_length(L); i++) if (L[i].t != "s") esc_emit(m, L[i], t);
-	esc_liquid(m, t);
+	esc_liquid_estampa(m, t);
 }
 /// Estelas, ondas y calor de quien se mueve
 function esc_wake(m, who, t) {
@@ -337,6 +386,21 @@ function esc_bubble(xx, yy, n, col, a) {
 	esc_dot(esc_q(xx - n * ESC_S * .4), esc_q(yy - n * ESC_S * .4), ESC_S, ESC_S, c_white, a);
 }
 /// El líquido: sedimento, destellos, burbujas y corrientes
+/// El plancton y las burbujas del primer plano se pintan 30 veces por segundo y se desplazan con la cámara entre medias
+global.esc_liqC = undefined;
+function esc_liquid_estampa(m, t) {
+	var v = esc_view_rect(0), w = ceil(v.w) + 8, h = ceil(v.h) + 8, C = global.esc_liqC;
+	if (C != undefined && (C.w != w || C.h != h)) { if (surface_exists(C.surf)) surface_free(C.surf); C = undefined; }
+	if (C == undefined) { C = cv_canvas(w, h); C.on = true; C.x = 0; C.y = 0; global.esc_liqC = C; }
+	C.on = !C.on;
+	if (C.on || !surface_exists(C.surf)) {
+		C.x = round(v.x0) - 4; C.y = round(v.y0) - 4;
+		cv_target_push(C, true); cv_translate(-C.x, -C.y);
+		esc_liquid(m, t);
+		cv_target_pop();
+	}
+	cv_draw_canvas(C, C.x, C.y);
+}
 function esc_liquid(m, t) {
 	var C = global.ESC_COL[$ m.theme], v = esc_view_rect(0), W = v.w, H = v.h, X = v.x0, Y = v.y0, cx = ST.camera.x, cy = ST.camera.y, u = ESC_S, i, a, up = m.theme == "fumarolas";
 	var low = global.IS_TOUCH ? .5 : 1, snow = esc_rgb(C.snow), bub = esc_rgb(C.bub), sp0 = esc_rgb(C.spark[0]), sp1 = esc_rgb(C.spark[1]);

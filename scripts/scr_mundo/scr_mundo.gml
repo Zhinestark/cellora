@@ -1124,8 +1124,17 @@ function resolveCollisions(dt) {
 			}
 		} }
 	// 1.9.37: las Madres y las construcciones ya no empujan: todos las saltan (ver obstacleAt)
-	var ms = ST.mobs, nm = array_length(ms);
-	for (var i2 = 0; i2 < nm; i2++) { var ma = ms[i2];
+	// por columnas tan anchas como el par más grande: solo se comparan los vecinos
+	var ms = ST.mobs, nm = array_length(ms), rmax = 20;
+	for (var i0 = 0; i0 < nm; i0++) rmax = max(rmax, ms[i0].radius);
+	var cw = rmax * 2, ncol = ceil(global.WORLD_SIZE / cw) + 2, cols = array_create(ncol, undefined);
+	for (var i1 = 0; i1 < nm; i1++) { var mz = ms[i1]; if (mz.hp <= 0) continue; var ci = clamp(floor(mz.x / cw), 0, ncol - 1); if (cols[ci] == undefined) cols[ci] = [mz]; else array_push(cols[ci], mz); }
+	for (var cc = 0; cc < ncol; cc++) {
+		if (cols[cc] == undefined) continue;
+		var own = array_length(cols[cc]);
+		ms = (cc + 1 < ncol && cols[cc + 1] != undefined) ? array_concat(cols[cc], cols[cc + 1]) : cols[cc];
+		nm = array_length(ms);
+	for (var i2 = 0; i2 < own; i2++) { var ma = ms[i2];
 		if (ma.hp <= 0) continue;
 		for (var j2 = i2 + 1; j2 < nm; j2++) { var mb = ms[j2];
 			if (mb.hp <= 0) continue;
@@ -1135,7 +1144,7 @@ function resolveCollisions(dt) {
 			if (dd <= 0 || dd >= mD) continue;
 			var nnx = ddx / dd, nny = ddy / dd, iia = 1 / mobMass(ma), iib = 1 / mobMass(mb), ss = iia + iib, pp = (mD - dd) * 0.6;
 			ma.x -= nnx * pp * iia / ss; ma.y -= nny * pp * iia / ss;
-			mb.x += nnx * pp * iib / ss; mb.y += nny * pp * iib / ss; } }
+			mb.x += nnx * pp * iib / ss; mb.y += nny * pp * iib / ss; } } }
 	var pets = [];
 	for (var pq = 0; pq < array_length(ST.battlePets); pq++) if (ST.battlePets[pq].hp > 0) array_push(pets, ST.battlePets[pq]);
 	for (var pi2 = 0; pi2 < array_length(pets); pi2++) { var pt = pets[pi2];
@@ -1353,6 +1362,10 @@ function updateMobsAndMinions(dt) {
 	ST.guardTimer -= dt;
 	if (ST.guardTimer <= 0) { ST.guardTimer = 45; spawnGuardInvaders(false); }
 	var W = global.WORLD_SIZE;
+	// lo que cada agente ofrece como blanco se calcula una vez, no por cada criatura
+	var AG = [], AR = [];
+	for (var k0 = 0; k0 < array_length(ST.agents); k0++) { var a0 = ST.agents[k0]; if (a0.respawnTimer > 0 || a0.spawnGrace > 0) continue; array_push(AG, a0); array_push(AR, (0.85 + getCargoRatio(a0) * 0.45) * a0.stealth); }
+	var nAG = array_length(AG);
 	for (var i = array_length(ST.mobs) - 1; i >= 0; i--) {
 		if (i >= array_length(ST.mobs)) continue;
 		var m = ST.mobs[i];
@@ -1376,12 +1389,11 @@ function updateMobsAndMinions(dt) {
 		if (m.scatterT > 0) m.scatterT -= dt;
 		if (m.behavior != "neutral") {
 			var bestD = m.aggroRange, isInv = m.type == "invader";
-			for (var k = 0; k < array_length(ST.agents); k++) { var a = ST.agents[k];
-				if (a.respawnTimer > 0 || a.spawnGrace > 0) continue;   // 1.5.33: nadie persigue a quien acaba de reaparecer
-				if (isInv && !invaderMayTarget(m, a)) continue;
-				var d = dist(m.x, m.y, a.x, a.y);
-				var eff = m.aggroRange * (0.85 + getCargoRatio(a) * 0.45) * a.stealth;
-				if (d < eff && d < bestD) { bestD = d; targetAgent = a; } }
+			var mxx = m.x, myy = m.y, aggro = bestD;
+			for (var k = 0; k < nAG; k++) { var a = AG[k];   // 1.5.33: nadie persigue a quien acaba de reaparecer
+				var d = point_distance(mxx, myy, a.x, a.y);
+				if (d >= bestD || d >= aggro * AR[k] || a.respawnTimer > 0 || (isInv && !invaderMayTarget(m, a))) continue;
+				bestD = d; targetAgent = a; }
 			// quien lo golpea manda sobre la cercanía, aunque esté fuera de su radio o de sus correas
 			var hunted = updateAggro(m, dt);
 			if (hunted != undefined) targetAgent = hunted;

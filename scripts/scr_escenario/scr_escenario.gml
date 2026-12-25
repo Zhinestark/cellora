@@ -133,7 +133,7 @@ function esc_build() {
 	var m = { theme: theme, spr: asset_get_index("spr_esc_" + theme), row: theme == "abismo" ? 0 : (theme == "cienaga" ? 8 : 16), W: W, N: N, A: A, items: [],
 		gw: gw, grid: array_create(gw * gw, undefined), cgw: cgw, crackGrid: array_create(cgw * cgw, undefined), crackCh: array_create(gw * gw, undefined),
 		terr: array_create(gw * gw, undefined), relGrid: array_create(cgw * cgw, undefined), ogw: ogw, occ: array_create(ogw * ogw, undefined),
-		fgw: fgw, feet: array_create(fgw * fgw, undefined), hops: array_create(fgw * fgw, undefined), solid: array_create(gw * gw, undefined),
+		hzc: [], fgw: fgw, feet: array_create(fgw * fgw, undefined), hops: array_create(fgw * fgw, undefined), solid: array_create(gw * gw, undefined),
 		chunks: array_create(gw * gw, -1), chTick: array_create(gw * gw, 0), chN: 0, tick: 0, fx: [], relief: [], cracks: [], zones: [], haz: [], keep: [], lastT: 0 };
 	m.bs = [AB.x / ESC_S, AB.y / ESC_S, EB.x / ESC_S, EB.y / ESC_S];
 	m.nn = ceil(N / 56) + 3; m.n4 = array_create(m.nn * m.nn); m.n5 = array_create(m.nn * m.nn);
@@ -276,6 +276,8 @@ function rebuildMapDecor() { esc_free(); }
 function esc_free() {
 	var m = global.esc;
 	if (m != undefined) for (var i = 0; i < array_length(m.chunks); i++) if (m.chunks[i] != -1 && surface_exists(m.chunks[i])) surface_free(m.chunks[i]);
+	if (m != undefined) for (var j = 0; j < array_length(m.hzc); j++) if (surface_exists(m.hzc[j].surf)) surface_free(m.hzc[j].surf);
+	if (m != undefined && m[$ "vb"] != undefined) vertex_delete_buffer(m.vb);
 	global.esc = undefined;
 }
 /// Mapa preparado (se arma la primera vez que se pide en la partida)
@@ -300,14 +302,23 @@ function esc_hides(o, xx, yy, r, fly, air) {
 	var ft = yy + r * .45;
 	return o.tall && !fly && ft < o.by && abs(xx - o.x) < o.w * .5 + r * .6 && yy + r > o.y - o.h && yy - r < o.y && !(air && !o.huge && ft > o.by - 44);
 }
+/// Las piezas altas que pueden tapar a alguien en cada celda se buscan una vez y se guardan en m.hideC
 function esc_behind(u, onlyHuge) {
 	var m = global.esc;
 	if (m == undefined) return false;
 	var r = u[$ "radius"] ?? (u[$ "size"] ?? 22), fly = u[$ "_fly"] ?? false, air = u[$ "_air"] ?? false;
-	for (var i = max(0, floor((u.x - 300) / ESC_SPAN)); i <= min(m.gw - 1, floor((u.x + 300) / ESC_SPAN)); i++)
-		for (var j = max(0, floor((u.y - 80) / ESC_SPAN)); j <= min(m.gw - 1, floor((u.y + 560) / ESC_SPAN)); j++) {
-			var L = m.grid[i * m.gw + j]; if (L == undefined) continue;
-			for (var k = 0; k < array_length(L); k++) if ((!onlyHuge || L[k].huge) && esc_hides(L[k], u.x, u.y, r, fly, air)) return true; }
+	var ci = floor(u.x / ESC_FINO), cj = floor(u.y / ESC_FINO), C = m[$ "hideC"];
+	if (fly || ci < 0 || cj < 0 || ci >= m.fgw || cj >= m.fgw) return false;
+	if (C == undefined) { C = array_create(m.fgw * m.fgw, undefined); m.hideC = C; }
+	var L = C[cj * m.fgw + ci];
+	if (L == undefined) {
+		L = [];
+		var x0 = ci * ESC_FINO, y0 = cj * ESC_FINO, R = 160;   // R: radio máximo previsto
+		for (var i = 0; i < array_length(m.items); i++) { var o = m.items[i];
+			if (o.tall && o.x + o.w * .5 + R * .6 > x0 && o.x - o.w * .5 - R * .6 < x0 + ESC_FINO && o.by > y0 && o.y - o.h - R < y0 + ESC_FINO) array_push(L, o); }
+		C[@ cj * m.fgw + ci] = L;
+	}
+	for (var k = 0; k < array_length(L); k++) if ((!onlyHuge || L[k].huge) && esc_hides(L[k], u.x, u.y, r, fly, air)) return true;
 	return false;
 }
 function scenery_behind(u) { return esc_behind(u, false); }

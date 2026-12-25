@@ -22,9 +22,8 @@ function stampPixel(key, r, angle, time, fn, data) {
 	var frame = floor(time * 8) mod 8;
 	if (frame < 0) frame += 8;
 	var stp = ((round((angle ?? 0) / TAU * 24) mod 24) + 24) mod 24;
-	var fid = key + "|" + string(r) + "|" + string(frame) + "|" + string(stp);
+	var lastKey = key + "|" + string(r), fid = lastKey + "|" + string(frame * 24 + stp);
 	var e = global.PIXEL_CACHE[? fid];
-	var lastKey = key + "|" + string(r);
 	if (e != undefined) e.u = ++global.PIXEL_TICK;
 	if (e == undefined && global.PIXEL_BUDGET >= (global.IS_TOUCH ? 2 : 3)) {
 		var le = global.PIXEL_LAST[? lastKey];

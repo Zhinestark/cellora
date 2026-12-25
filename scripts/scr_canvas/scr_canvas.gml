@@ -22,6 +22,7 @@ function cv_init() {
 		lilita: "fonts/lilitaone.ttf"
 	};
 	global.cv_measure_font = -1;
+	draw_set_circle_precision(64);
 }
 
 function cv_state_new() {
@@ -38,21 +39,26 @@ function cv_state_new() {
 	};
 }
 
+/// Copia el estado reutilizando estructuras ya soltadas (cv_save se llama cientos de veces por fotograma)
+global.cv_pool = [];
 function cv_state_copy(s) {
-	return {
-		m: [s.m[0], s.m[1], s.m[2], s.m[3], s.m[4], s.m[5]],
-		fill_c: s.fill_c, fill_a: s.fill_a, fill_g: s.fill_g,
-		stroke_c: s.stroke_c, stroke_a: s.stroke_a, stroke_g: s.stroke_g,
-		lw: s.lw, alpha: s.alpha, cap: s.cap, join: s.join, dash: s.dash,
-		font_key: s.font_key, font_px: s.font_px, font_bold: s.font_bold, font: s.font,
-		align: s.align, baseline: s.baseline, add: s.add
-	};
+	if (array_length(global.cv_pool) == 0) array_push(global.cv_pool, cv_state_new());
+	var o = array_pop(global.cv_pool);
+	array_copy(o.m, 0, s.m, 0, 6);
+	o.fill_c = s.fill_c; o.fill_a = s.fill_a; o.fill_g = s.fill_g;
+	o.stroke_c = s.stroke_c; o.stroke_a = s.stroke_a; o.stroke_g = s.stroke_g;
+	o.lw = s.lw; o.alpha = s.alpha; o.cap = s.cap; o.join = s.join; o.dash = s.dash;
+	o.font_key = s.font_key; o.font_px = s.font_px; o.font = s.font;
+	o.align = s.align; o.baseline = s.baseline; o.add = s.add;
+	return o;
 }
 
 // ---------- Colores CSS ----------
 /// Devuelve [color_gm, alpha] para una cadena CSS (#rgb, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), nombres)
+/// Color con alfa variable sin pasar por texto (para lo que cambia en cada fotograma)
+function cv_rgba(r, g, b, a) { return [make_color_rgb(r, g, b), clamp(a, 0, 1)]; }
 function css_col(str) {
-	if (!is_string(str)) return [c_white, 1];
+	if (!is_string(str)) return is_array(str) ? str : [c_white, 1];
 	var hit = global.cv_col_cache[? str];
 	if (hit != undefined) return hit;
 	var s = string_lower(string_trim(str));
@@ -246,7 +252,7 @@ function cv_grad_eval(g, px, py) {
 // ---------- Transformaciones ----------
 function cv_save() { array_push(global.cv_stack, cv_state_copy(global.cv)); }
 function cv_restore() {
-	if (array_length(global.cv_stack) > 0) { global.cv = array_pop(global.cv_stack); cv_apply_matrix(); }
+	if (array_length(global.cv_stack) > 0) { array_push(global.cv_pool, global.cv); global.cv = array_pop(global.cv_stack); cv_apply_matrix(); }
 }
 function cv_apply_matrix() {
 	var m = global.cv.m;
@@ -280,18 +286,28 @@ function cv_reset_transform() { cv_set_transform(1, 0, 0, 1, 0, 0); }
 function cv_scale_factor() { var m = global.cv.m; return sqrt(abs(m[0] * m[3] - m[1] * m[2])); }
 
 // ---------- Rutas ----------
-function cv_begin() { global.cv_path = []; global.cv_closed = []; global.cv_cur = -1; }
+/// Un círculo o elipse completo y solo en la ruta se guarda como figura (cv_prim) y se pinta de una vez, sin generar sus puntos.
+global.cv_prim = undefined;
+function cv_begin() { global.cv_path = []; global.cv_closed = []; global.cv_cur = -1; global.cv_prim = undefined; }
+function cv_prim_flush() {
+	var P = global.cv_prim;
+	global.cv_prim = undefined;
+	cv_ellipse(P[0], P[1], P[2], P[3], 0, P[4], P[4] + (P[5] ? -TAU : TAU), P[5], true);
+}
 function cv_move(xx, yy) {
+	if (global.cv_prim != undefined) cv_prim_flush();
 	array_push(global.cv_path, [xx, yy]);
 	array_push(global.cv_closed, false);
 	global.cv_cur = array_length(global.cv_path) - 1;
 }
 function cv_line(xx, yy) {
+	if (global.cv_prim != undefined) cv_prim_flush();
 	if (global.cv_cur < 0) { cv_move(xx, yy); return; }
 	var p = global.cv_path[global.cv_cur];
 	array_push(p, xx, yy);
 }
 function cv_close() {
+	if (global.cv_prim != undefined) return;
 	if (global.cv_cur < 0) return;
 	global.cv_closed[global.cv_cur] = true;
 	var p = global.cv_path[global.cv_cur];
@@ -315,6 +331,8 @@ function cv_arc(xx, yy, r, a0, a1, ccw = false) {
 		if (sweep <= -TAU) sweep = -TAU;
 		else if (sweep > 0) { sweep = sweep mod TAU; if (sweep > 0) sweep -= TAU; }
 	}
+	if (global.cv_prim != undefined) cv_prim_flush();
+	if (abs(sweep) == TAU && global.cv_cur < 0) { global.cv_prim = [xx, yy, r, r, a0, sweep < 0]; return; }
 	var n = cv_arc_segs(r, sweep);
 	for (var i = 0; i <= n; i++) {
 		var a = a0 + sweep * i / n;
@@ -324,11 +342,13 @@ function cv_arc(xx, yy, r, a0, a1, ccw = false) {
 	}
 }
 /// ellipse(xx,yy,rx,ry,rot,a0,a1,ccw)
-function cv_ellipse(xx, yy, rx, ry, rot, a0, a1, ccw = false) {
+function cv_ellipse(xx, yy, rx, ry, rot, a0, a1, ccw = false, raw = false) {
 	rx = max(0, rx); ry = max(0, ry);
 	var sweep = a1 - a0;
 	if (!ccw) { if (sweep >= TAU) sweep = TAU; else if (sweep < 0) { sweep = sweep mod TAU; if (sweep < 0) sweep += TAU; } }
 	else { if (sweep <= -TAU) sweep = -TAU; else if (sweep > 0) { sweep = sweep mod TAU; if (sweep > 0) sweep -= TAU; } }
+	if (global.cv_prim != undefined) cv_prim_flush();
+	if (!raw && rot == 0 && abs(sweep) == TAU && global.cv_cur < 0) { global.cv_prim = [xx, yy, rx, ry, a0, sweep < 0]; return; }
 	var n = cv_arc_segs(max(rx, ry), sweep);
 	var cr = cos(rot), sr = sin(rot);
 	for (var i = 0; i <= n; i++) {
@@ -340,6 +360,7 @@ function cv_ellipse(xx, yy, rx, ry, rot, a0, a1, ccw = false) {
 	}
 }
 function cv_quad(cpx, cpy, xx, yy) {
+	if (global.cv_prim != undefined) cv_prim_flush();
 	if (global.cv_cur < 0) cv_move(cpx, cpy);
 	var p = global.cv_path[global.cv_cur], L = array_length(p);
 	var x0 = p[L - 2], y0 = p[L - 1];
@@ -350,6 +371,7 @@ function cv_quad(cpx, cpy, xx, yy) {
 	}
 }
 function cv_bezier(c1x, c1y, c2x, c2y, xx, yy) {
+	if (global.cv_prim != undefined) cv_prim_flush();
 	if (global.cv_cur < 0) cv_move(c1x, c1y);
 	var p = global.cv_path[global.cv_cur], L = array_length(p);
 	var x0 = p[L - 2], y0 = p[L - 1];
@@ -382,6 +404,24 @@ function cv_fill() {
 	var s = global.cv;
 	var ga = s.alpha;
 	if (ga <= 0) return;
+	if (global.cv_prim != undefined) {
+		var P = global.cv_prim;
+		if (s.fill_g == undefined) {
+			if (P[2] <= 0 || P[3] <= 0 || s.fill_a <= 0) return;
+			cv_blend_begin();
+			draw_set_alpha(s.fill_a * ga);
+			draw_ellipse_color(P[0] - P[2], P[1] - P[3], P[0] + P[2], P[1] + P[3], s.fill_c, s.fill_c, false);
+			draw_set_alpha(1);
+			cv_blend_end();
+			return;
+		}
+		var G = s.fill_g, ns = array_length(G.stops);
+		if (G.kind == 1 && P[2] == P[3] && G.x0 == P[0] && G.y0 == P[1] && G.x1 == P[0] && G.y1 == P[1] && G.r0 == 0 && G.r1 > 0 && (ns == 2 || ns == 3) && G.stops[0][0] == 0 && G.stops[ns - 1][0] == 1) {
+			if (P[2] > 0) { cv_blend_begin(); cv_radial_disc(P, G, ns, ga); cv_blend_end(); }
+			return;
+		}
+		cv_prim_flush();
+	}
 	cv_blend_begin();
 	var nsub = array_length(global.cv_path);
 	for (var k = 0; k < nsub; k++) {
@@ -532,6 +572,11 @@ function cv_stroke() {
 	var col = s.stroke_c, a = s.stroke_a * ga;
 	if (s.stroke_g != undefined) { var st = s.stroke_g.stops; if (array_length(st) > 0) { col = st[0][1]; a = st[0][2] * ga; } }
 	if (a <= 0) return;
+	if (global.cv_prim != undefined) {
+		var P = global.cv_prim;
+		if (P[2] == P[3]) { if (P[2] > 0) { cv_blend_begin(); cv_ring(P[0], P[1], P[2], s.lw, s.dash, P[4], col, a); cv_blend_end(); } return; }
+		cv_prim_flush();
+	}
 	cv_blend_begin();
 	var nsub = array_length(global.cv_path);
 	for (var k = 0; k < nsub; k++) {
@@ -547,6 +592,63 @@ function cv_stroke() {
 	cv_blend_end();
 }
 
+global.cv_disc = undefined;
+function cv_radial_stop(name, st) { shader_set_uniform_f(shader_get_uniform(sh_radial, name), color_get_red(st[1]) / 255, color_get_green(st[1]) / 255, color_get_blue(st[1]) / 255, st[2]); }
+function cv_radial_disc(P, G, ns, ga) {
+	if (global.cv_disc == undefined) {
+		vertex_format_begin(); vertex_format_add_position_3d(); var fm = vertex_format_end(), vb = vertex_create_buffer();
+		vertex_begin(vb, fm);
+		vertex_position_3d(vb, -1, -1, 0); vertex_position_3d(vb, 1, -1, 0); vertex_position_3d(vb, 1, 1, 0);
+		vertex_position_3d(vb, -1, -1, 0); vertex_position_3d(vb, 1, 1, 0); vertex_position_3d(vb, -1, 1, 0);
+		vertex_end(vb); vertex_freeze(vb);
+		global.cv_disc = vb;
+	}
+	var M = global.cv.m, r = P[2], S = G.stops, md = S[ns == 3 ? 1 : 0];
+	matrix_set(matrix_world, [M[0] * r, M[1] * r, 0, 0, M[2] * r, M[3] * r, 0, 0, 0, 0, 1, 0, M[4] + M[0] * P[0] + M[2] * P[1], M[5] + M[1] * P[0] + M[3] * P[1], 0, 1]);
+	shader_set(sh_radial);
+	cv_radial_stop("u_c0", S[0]); cv_radial_stop("u_c1", md); cv_radial_stop("u_c2", S[ns - 1]);
+	shader_set_uniform_f(shader_get_uniform(sh_radial, "u_t"), md[0], r / G.r1, ga);
+	vertex_submit(global.cv_disc, pr_trianglelist, -1);
+	shader_reset();
+	cv_apply_matrix();
+}
+/// Anillo (liso o a trazos) desde una malla guardada por radio, grosor y trazo
+global.cv_rings = undefined;
+function cv_ring(xx, yy, r, w, dash, a0, col, a) {
+	if (global.cv_rings == undefined) {
+		global.cv_rings = ds_map_create();
+		vertex_format_begin(); vertex_format_add_position_3d(); global.cv_ring_fmt = vertex_format_end();
+		global.cv_ring_u = shader_get_uniform(sh_malla, "u_col");
+	}
+	var sc = cv_scale_factor(), qk = r * sc > 12 ? 1 : 0.125, nd = array_length(dash);   // los grandes se redondean a medio píxel o menos
+	r = max(qk / 2, round(r * 2 / qk) * qk / 2);
+	var n = clamp(ceil(TAU * r * sc / 4), 12, 120), key = string(r) + "|" + string(w) + "|" + string(n) + "|" + (nd > 0 ? string(dash[0]) + "," + string(dash[nd - 1]) + "," + string(a0) : "");
+	var vb = global.cv_rings[? key];
+	if (vb == undefined) {
+		if (ds_map_size(global.cv_rings) > 500) { var ks = ds_map_values_to_array(global.cv_rings); for (var q = 0; q < array_length(ks); q++) vertex_delete_buffer(ks[q]); ds_map_clear(global.cv_rings); }
+		vb = vertex_create_buffer();
+		vertex_begin(vb, global.cv_ring_fmt);
+		var r0 = max(0, r - w / 2), r1 = r + w / 2, arcs = [];
+		if (nd == 0) arcs = [0, TAU];
+		else { var pos = 0, on = true, di = 0, len = TAU * r; while (pos < len) { var e = min(len, pos + max(0.5, dash[di])); if (on) array_push(arcs, a0 + pos / r, a0 + e / r); pos = e; on = !on; di = (di + 1) mod nd; } }
+		for (var i = 0; i < array_length(arcs); i += 2) {
+			var b0 = arcs[i], bs = arcs[i + 1] - b0, m = max(1, ceil(bs / TAU * n));
+			for (var j = 0; j < m; j++) { var c0 = b0 + bs * j / m, c1 = b0 + bs * (j + 1) / m, cs0 = cos(c0), sn0 = sin(c0), cs1 = cos(c1), sn1 = sin(c1);
+				vertex_position_3d(vb, cs0 * r1, sn0 * r1, 0); vertex_position_3d(vb, cs1 * r1, sn1 * r1, 0); vertex_position_3d(vb, cs1 * r0, sn1 * r0, 0);
+				vertex_position_3d(vb, cs0 * r1, sn0 * r1, 0); vertex_position_3d(vb, cs1 * r0, sn1 * r0, 0); vertex_position_3d(vb, cs0 * r0, sn0 * r0, 0); }
+		}
+		vertex_end(vb);
+		vertex_freeze(vb);
+		global.cv_rings[? key] = vb;
+	}
+	var M = global.cv.m;
+	matrix_set(matrix_world, [M[0], M[1], 0, 0, M[2], M[3], 0, 0, 0, 0, 1, 0, M[4] + M[0] * xx + M[2] * yy, M[5] + M[1] * xx + M[3] * yy, 0, 1]);
+	shader_set(sh_malla);
+	shader_set_uniform_f(global.cv_ring_u, color_get_red(col) / 255, color_get_green(col) / 255, color_get_blue(col) / 255, a);
+	vertex_submit(vb, pr_trianglelist, -1);
+	shader_reset();
+	cv_apply_matrix();
+}
 function cv_stroke_poly(p, n, col, a, s, closed) {
 	var hw = s.lw / 2;
 	var sc = cv_scale_factor();
@@ -623,10 +725,7 @@ function cv_fill_rect(xx, yy, w, h) {
 	var a = s.fill_a * s.alpha;
 	if (a <= 0) return;
 	cv_blend_begin();
-	draw_primitive_begin(pr_trianglestrip);
-	draw_vertex_color(xx, yy, s.fill_c, a); draw_vertex_color(xx + w, yy, s.fill_c, a);
-	draw_vertex_color(xx, yy + h, s.fill_c, a); draw_vertex_color(xx + w, yy + h, s.fill_c, a);
-	draw_primitive_end();
+	draw_sprite_part_ext(spr_esc_ruido, 0, 1002, 1002, 1, 1, xx, yy, w, h, s.fill_c, a);   // píxel blanco: más rápido que una malla
 	cv_blend_end();
 }
 function cv_stroke_rect(xx, yy, w, h) { cv_begin(); cv_rect(xx, yy, w, h); cv_stroke(); }
