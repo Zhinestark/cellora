@@ -15,13 +15,13 @@ function count_organs(team, type) {
 
 // ---------- habilidades ----------
 function activateRacialSkill(agent) {
+	if (agent != undefined && agent.isPlayer && global.tut.active) global.tut.ev.skill++;
 	if (agent == undefined || agent.respawnTimer > 0 || agent.skillCooldown > 0) return;
 	var r = global.RACES[$ agent.race] ?? global.RACES.amoeba;
 	if (agent.isPlayer && agent.raceLvl < 2) {
 		if (current_time - agent._lvToast > 2500) { agent._lvToast = current_time; pushToast(r.skillName + " se aprende en el nivel 2. Sube tu personaje con ADN en PERSONAJE."); }
 		return;
 	}
-	if (agent.isPlayer && sget(global.tut, "active", false)) global.tut.ev.skill++;
 	var up5 = agent.raceLvl >= 5;   // nivel 5: habilidad racial mejorada
 	var kit = kitOf(agent.race);
 	var dur = r.duration * ((up5 && kit != "virus") ? 1.3 : 1);
@@ -84,8 +84,8 @@ function activateRacialSkill(agent) {
 	if (agent.isPlayer) sfx_play("skill");
 }
 function triggerDash(agent) {
+	if (agent != undefined && agent.isPlayer && global.tut.active) global.tut.ev.dash++;
 	if (agent == undefined || agent.respawnTimer > 0 || agent.dashCooldown > 0 || agent.fly != undefined) return;
-	if (agent.isPlayer && sget(global.tut, "active", false)) global.tut.ev.dash++;
 	agent.dashCooldown = max(1.4, 3.2 - 0.45 * runLv(agent, "sc_dash"));
 	agent.dashTimer = 0.24;
 	var imp = 470 * (1 + 0.12 * runLv(agent, "sc_dash")) / sqrt(agent.mass);

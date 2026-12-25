@@ -412,6 +412,7 @@
     {"id":{"name":"scr_prueba","path":"scripts/scr_prueba/scr_prueba.yy",},},
     {"id":{"name":"scr_render","path":"scripts/scr_render/scr_render.yy",},},
     {"id":{"name":"scr_tienda","path":"scripts/scr_tienda/scr_tienda.yy",},},
+    {"id":{"name":"scr_tutorial","path":"scripts/scr_tutorial/scr_tutorial.yy",},},
     {"id":{"name":"scr_ui_cr","path":"scripts/scr_ui_cr/scr_ui_cr.yy",},},
     {"id":{"name":"scr_unidades","path":"scripts/scr_unidades/scr_unidades.yy",},},
     {"id":{"name":"scr_voces","path":"scripts/scr_voces/scr_voces.yy",},},

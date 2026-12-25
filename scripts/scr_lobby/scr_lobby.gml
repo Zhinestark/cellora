@@ -212,6 +212,7 @@ function lab_tab_play(X, Y, W, H) {
 	var nm = string(PF.name) + ((L.editName && (current_time div 400) mod 2 == 0) ? "|" : "");
 	cr_plain(nm, rx + rw / 2, ny + 17, "#2a1250", 14, "center", "middle", "lilita");
 	// tutorial
+	if (!ayuda_vista("tutorial")) cr_rrect(rx - 4, Y + 280, rw + 8, 50, 12, cv_rgba(125, 255, 196, 0.25 + 0.25 * sin(current_time / 160)));   // brilla hasta hacerlo una vez
 	cr_btn(rx, Y + 284, rw, 42, "> TUTORIAL DE PARTIDA", "mint", "lab:tutorial", 14);
 	// desplegable de dificultad (por encima del resto)
 	if (L.diffOpen) {

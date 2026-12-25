@@ -131,6 +131,7 @@ function damageMotherByInvader(mom, amount) {
 	if (mom.team == "ally") { sfx_play("lose"); pushToast("Los invasores se reagrupan unos segundos: aprovecha para defender."); }
 }
 function spawnInvaderWave(lvl) {
+	if (global.tut.active) return;
 	var pool = lvl <= 2 ? ["larva", "tick"] : (lvl == 3 ? ["larva", "tick", "worm", "spiky"] : ["tick", "worm", "spiky", "giant"]);
 	var total = 0, boss = false, roamers = 0;
 	var perSide = min(14, lvl - 1), picks = [];
@@ -192,6 +193,7 @@ function invaderGuardPosts() {
 	return far;
 }
 function spawnGuardInvaders(initial) {
+	if (global.tut.active) return;
 	var cfg = global.DIFFICULTIES[$ ST.difficulty] ?? global.DIFFICULTIES.normal;
 	var cap = cfg[$ "invGuards"] ?? 0;
 	if (cap == 0) return;

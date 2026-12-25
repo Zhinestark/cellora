@@ -161,6 +161,7 @@ function skl_draw(p, vw, vh) {
 	}
 	var maxH = vh - 270, over = H > maxH, HH = over ? maxH : H, sc = 0;
 	fill_r(X, Y, W, HH, "#7dffc4"); cv_clear_rect(X + 2, Y + 2, W - 4, HH - 4); fill_r(X + 2, Y + 2, W - 4, HH - 4, "rgba(21,10,40,.9)");
+	global.hud_rects.skl = [X, Y, W, HH, current_time];
 	ui_btn(X, Y, W, HH, "hud:none", false);
 	ui_text("Mejora: " + string(pts) + (pts == 1 ? " punto" : " puntos"), X + 7, Y + 16, "#f1e9ff", 10, "left", "silkb", "middle");
 	var hx = ui_btn(X + W - 32, Y + 3, 28, 26, "skl:x");
@@ -318,7 +319,7 @@ function hud_pintar() {
 	}
 	org_panel_draw();
 	if (p == undefined) return;
-	if (H.pill) {   // texto de objetivo
+	if (H.pill && !global.tut.active) {   // texto de objetivo
 		var O = hud_objetivo(p);
 		cv_font("ps2p", 7.4); var pw = round(cv_measure_text(txt_clean(O[0]))) + 24, px = round(vw / 2 - pw / 2);
 		fill_r(px, 44, pw, 21, O[2] ? O[1] : "#34195d"); fill_r(px + 2, 46, pw - 4, 17, "#080f1b");
@@ -334,14 +335,14 @@ function hud_pintar() {
 	px_button(bx, 4, 53, 38, "", "#46217e", "#f9f7fd", "hud:cfg", true, 6.7);
 	cr_glyph("⚙", bx + 8, 18, 8, "#f9f7fd"); ui_text("HUD", bx + 22, 22, "#f9f7fd", 6.7, "left", "ps2p", "middle");
 	if (global.IS_TOUCH) { bx -= 4 + 70; px_button(bx, 4, 70, 38, ST.autoAim ? "AUTO ON" : "AUTO OFF", ST.autoAim ? "#7dffc4" : "#46217e", ST.autoAim ? "#062113" : "#f9f7fd", "hud:aim", true, 6); }
-	if (H.radar) hud_radar(vw, vh, H);
-	if (H.squad) hud_squad_panel(p, vh, k);
+	if (H.radar && tut_ok("radar")) hud_radar(vw, vh, H);
+	if (H.squad && tut_ok("squad")) hud_squad_panel(p, vh, k);
 	if (H.strip) hud_strip(p, vw, k);
 	hud_bottom_dock(p, vw, vh);
 	skl_draw(p, vw, vh);
 	if (ST.squadPending != undefined) hud_recruit_choice(vw, vh);
 	hud_toasts(vw);
-	hud_map_banner(vw);
+	if (!global.tut.active) hud_map_banner(vw);
 	zona_draw(vw, vh);
 	if (global.hud_cfg_open) hud_cfg_draw(vw);
 }
@@ -373,6 +374,12 @@ function hud_strip(p, vw, k) {
 }
 /// Casilla redondeada de la barra (.slot). st: "" normal, "rol" con el color y la trama del rol, "pase" punteada
 function hud_slot(X, Y, W, H, o) {
+	if (global.tut.active) {   // en el tutorial cada control aparece cuando toca
+		var G = { "act:dash": "dash", "act:skill": "skill", "act:infector": "inf", "act:role": "role", "hud:build": "build" }, gt = G[$ o.act];
+		if (gt != undefined && !tut_ok(gt)) return false;
+		if (o.act == "act:pass") return false;
+		global.hud_rects[$ o.act] = [X, Y, W, H, current_time];
+	}
 	var hov = ui_btn(X, Y, W, H, o.act, true), en = o.en, col = o.col, abierto = o.sel && o.st == "rol";
 	if (o.st == "") {
 		cr_rrect(X, Y + 4, W, H, 10, "#07030d"); cr_rrect(X, Y, W, H, 10, "#0c0616");
@@ -518,7 +525,7 @@ function hud_bottom_dock(p, vw, vh) {
 	cx += 6;
 	for (var j = 0; j < n2; j++) { hud_slot(cx, sy + 8, sw, sh, G2[j]); cx += sw + 10; }
 	// obras del Ingeniero: se despliegan encima
-	if (!isEng || !global.build_open) return;
+	if (!isEng || !global.build_open || !tut_ok("build")) return;
 	var canBuild = ST.allyMother.stage >= 2, SB = global.SPECIAL_BUILDS;
 	var B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["heavy", "5", "TORRE+", SB.heavy.cost], ["wall", "6", "BARRERA", SB.wall.cost], ["warehouse", "7", "Almacén", SB.warehouse.cost]];
 	var mult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop")), gw = 20 + 6 * sw + 20, gx = round(vw / 2 - gw / 2), gy = sy - 8 - (sh + 16), tip = -1;
@@ -733,6 +740,7 @@ function ui_action(act) {
 			else if (parts[1] == "open") global.skl.hidden = false;
 			else runBuySkill(parts[1]);
 			break;
+		case "tut": tut_action(parts[1]); break;
 		case "hcfg": hud_cfg_action(parts[1]); break;
 		case "act":
 			if (p == undefined) break;

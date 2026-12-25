@@ -9,13 +9,13 @@ function juego_iniciar() {
 	pixel_init();
 	audio_iniciar();
 	fog_init();
-	global.tut = { active: false, ev: { shots: 0, dash: 0, skill: 0 } };
 	global.hudTick = 0;
-	global.selftest = -1; global.estres = undefined; global.ritmo = undefined; global.prueba_hab = false;
+	global.selftest = -1; global.estres = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false;
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;
 		if (parameter_string(i) == "-ritmo") { global.selftest = 0; global.ritmo = { f: 0, fr: 0, t0: 0, t1: 0 }; }
 		if (parameter_string(i) == "-habitat") { global.selftest = 0; global.prueba_hab = true; }
+		if (parameter_string(i) == "-tutorial") { global.selftest = 0; global.prueba_tut = true; }
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
 	if (global.selftest >= 0) exception_unhandled_handler(function(e) { show_debug_message("ERROR " + e.longMessage); return 1; });   // en las pruebas, el fallo sale por la consola
@@ -66,12 +66,14 @@ function juego_paso() {
 		var p = runPlayer();
 		if (p != undefined) updateSquadRecruitContext(p);
 	} else { updateCellAnim(ST.scopeAnim, dt); habitat_paso(dt); }
+	tut_paso(dt);
 	starter_guard();
 	hud_tick(dt);
 	audio_paso();
 	if (global.ritmo != undefined) ritmo_paso();
 	else if (global.estres != undefined) estres_paso();
 	else if (global.prueba_hab) habitat_prueba_paso();
+	else if (global.prueba_tut) tut_prueba_paso();
 	else if (global.selftest >= 0) selftest_paso();
 }
 /// Prueba automática (-selftest): recorre el laboratorio, abre un cofre y juega unos segundos guardando capturas.
@@ -116,6 +118,7 @@ function juego_dibujar() {
 		if (global.estres != undefined) global.estres.dib += get_timer() - tR;
 		if (global.perf_m != undefined) global.perf_m[$ "== dibujo"] = (global.perf_m[$ "== dibujo"] ?? 0) + get_timer() - tR;
 		hud_draw();
+		tut_draw(view_w(), view_h());
 		if (ST.mode == "gameover") end_modal_draw();
 	} else lobby_draw();
 	cv_reset_transform();
