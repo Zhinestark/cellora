@@ -10,7 +10,8 @@ function defaultProfile() {
 		saveVersion: 2,
 		name: "Célula Alfa",
 		dna: 0, gems: 0, xp: 0, level: 1,
-		unlockedRaces: ["amoeba", "virus"],
+		unlockedRaces: ["amoeba"],
+		starter: undefined,   // personaje inicial elegido
 		unlockedEyes: ["classic", "angry"],
 		unlockedMouths: ["smile", "flat"],
 		unlockedHats: ["none"],
@@ -19,20 +20,22 @@ function defaultProfile() {
 		unlockedTrails: ["none", "bubbles"],
 		permUpgrades: { mitosis: 0, membrane: 0, enzymes: 0, cargo: 0, synapse: 0 },
 		inventory: {
-			infectors: 0, enclosures: 0,
+			infectors: 0, enclosures: 0, treeSeeds: 0,
 			crops: { glucose: 0, protein: 0, solar: 0 },
 			decors: { algae: 0, crystal: 0, coral: 0, anemone: 0, vent: 0, stone: 0 },
 			eggs: []
 		},
 		habitat: { theme: "abyss", unlockedThemes: ["abyss"], unlockedDomesticSpecies: [], enclosures: [], decors: [], crops: [], fauna: [] },
 		frags: {},
-		chests: { habitat: [0, 0, 0, 0], creatures: [0, 0, 0, 0], cosmetic: [0, 0, 0, 0], tech: [0, 0, 0, 0], resources: [0, 0, 0, 0] },
+		raceCards: {},   // cartas acumuladas de cada personaje
+		raceLv: {},      // nivel (1-5) de cada personaje
+		chests: { habitat: [0, 0, 0, 0], creatures: [0, 0, 0, 0], cosmetic: [0, 0, 0, 0], tech: [0, 0, 0, 0], resources: [0, 0, 0, 0], heroes: [0, 0, 0, 0] },
 		cosmeticShards: 0, techComponents: 0,
 		shop: { freeAt: 0, dealsDay: "", dealsBought: [] },
-		achievements: { version: 1, progress: { kills: 0, biomass: 0, abilities: 0 }, claimed: [] },
+		achievements: { version: 2, progress: ach_progress_zero(), sets: { combos: [], creatures: [] }, claimed: [] },
 		roleQuests: {
-			engineer: { progress: 0, claimed: false }, scout: { progress: 0, claimed: false },
-			harvester: { progress: 0, claimed: false }, hunter: { progress: 0, claimed: false }
+			engineer: { progress: 0, claimed: false, extra: {} }, scout: { progress: 0, claimed: false, extra: {} },
+			harvester: { progress: 0, claimed: false, extra: {} }, hunter: { progress: 0, claimed: false, extra: {} }
 		},
 		quests: [
 			{ id: "q_bio", title: "Deposita 250 de biomasa", target: 250, progress: 0, reward: 120, claimed: false },
@@ -51,8 +54,13 @@ function perfil_normalizar(p) {
 		var k = names[i];
 		if (p[$ k] == undefined) p[$ k] = df[$ k];
 	}
-	if (p.dna >= 99999) p.dna = 0;
-	if (p.gems >= 99999) p.gems = 0;
+	p.dna = min(1000000000, max(0, floor(p.dna)));
+	p.gems = min(1000000000, max(0, floor(p.gems)));
+	// personajes desbloqueados sin repetir; personaje inicial válido o se vuelve a elegir
+	var ur = [];
+	for (var u = 0; u < array_length(p.unlockedRaces); u++) if (!arr_includes(ur, p.unlockedRaces[u])) array_push(ur, p.unlockedRaces[u]);
+	p.unlockedRaces = ur;
+	if (!is_string(p[$ "starter"]) || global.RACES[$ p.starter] == undefined) p.starter = undefined;
 	struct_merge_missing(p.inventory, df.inventory);
 	struct_merge_missing(p.habitat, df.habitat);
 	struct_merge_missing(p.achievements, df.achievements);
@@ -60,6 +68,39 @@ function perfil_normalizar(p) {
 	struct_merge_missing(p.roleQuests, df.roleQuests);
 	struct_merge_missing(p.chests, df.chests);
 	struct_merge_missing(p.shop, df.shop);
+	// logros v2: contadores nuevos y conjuntos (combos de personaje y rol, criaturas descubiertas)
+	var A = p.achievements;
+	if (!is_struct(A.progress)) A.progress = {};
+	var ak = global.ACH_PROGRESS_KEYS;
+	for (var a = 0; a < array_length(ak); a++) A.progress[$ ak[a]] = min(100000000, max(0, floor(A.progress[$ ak[a]] ?? 0)));
+	if (!is_struct(A[$ "sets"])) A.sets = {};
+	var sk = global.ACH_SET_KEYS;
+	for (var s = 0; s < array_length(sk); s++) {
+		var src = A.sets[$ sk[s]], dst = [];
+		if (is_array(src)) for (var e = 0; e < array_length(src) && array_length(dst) < 300; e++) if (is_string(src[e]) && string_length(src[e]) > 0 && string_length(src[e]) <= 48 && !arr_includes(dst, src[e])) array_push(dst, src[e]);
+		A.sets[$ sk[s]] = dst;
+	}
+	A.progress.combos = max(A.progress.combos, array_length(A.sets.combos));
+	A.progress.discovered = max(A.progress.discovered, array_length(A.sets.creatures));
+	A.version = 2;
+	// misiones de rol con objetivos extra
+	var rq = ["engineer", "scout", "harvester", "hunter"];
+	for (var r0 = 0; r0 < 4; r0++) {
+		var q0 = p.roleQuests[$ rq[r0]], ex = is_struct(q0[$ "extra"]) ? q0.extra : {}, extra = {}, defs = global.ROLE_QUEST_EXTRA[$ rq[r0]] ?? [];
+		for (var d0 = 0; d0 < array_length(defs); d0++) { var e0 = ex[$ defs[d0].id] ?? {};
+			extra[$ defs[d0].id] = { progress: min(defs[d0].target, max(0, floor(e0[$ "progress"] ?? 0))), claimed: e0[$ "claimed"] ?? false }; }
+		q0.extra = extra;
+	}
+	// cartas y nivel de cada personaje
+	var rids = struct_get_names(global.RACES);
+	if (!is_struct(p.raceCards)) p.raceCards = {};
+	if (!is_struct(p.raceLv)) p.raceLv = {};
+	for (var r1 = 0; r1 < array_length(rids); r1++) {
+		var cv0 = floor(real(p.raceCards[$ rids[r1]] ?? 0));
+		p.raceCards[$ rids[r1]] = cv0 > 0 ? min(cv0, 9999) : 0;
+		p.raceLv[$ rids[r1]] = min(global.RACE_LV_MAX, max(1, floor(real(p.raceLv[$ rids[r1]] ?? 1))));
+	}
+	p.inventory.treeSeeds = max(0, floor(p.inventory.treeSeeds ?? 0));
 	// Cosméticos por personaje
 	var races = struct_get_names(global.RACES);
 	var cats = struct_get_names(global.COS_DEFAULTS);
@@ -232,3 +273,5 @@ function getEffectivePalette(custom) {
 	}
 	return pal;
 }
+
+function ach_progress_zero() { var o = {}, k = global.ACH_PROGRESS_KEYS; for (var i = 0; i < array_length(k); i++) o[$ k[i]] = 0; return o; }

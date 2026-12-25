@@ -11,13 +11,30 @@ function juego_iniciar() {
 	fog_init();
 	global.tut = { active: false, ev: { shots: 0, dash: 0, skill: 0 } };
 	global.hudTick = 0;
-	global.selftest = -1;
-	for (var i = 1; i <= parameter_count(); i++) if (parameter_string(i) == "-selftest") global.selftest = 0;
+	global.selftest = -1; global.estres = undefined;
+	for (var i = 1; i <= parameter_count(); i++) {
+		if (parameter_string(i) == "-selftest") global.selftest = 0;
+		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
+	}
 }
 function runPlayer() {
 	var ag = global.state.agents;
 	for (var i = 0; i < array_length(ag); i++) if (ag[i].isPlayer) return ag[i];
 	return undefined;
+}
+function juego_mundo_paso(dt) {
+	updateAgents(dt);
+	updateMothersAndOrgans(dt);
+	updateEnemyAI(dt);
+	updateMobsAndMinions(dt);
+	updateContaminados(dt);
+	updateCreatureVoices(dt);
+	updateCollectors(dt);
+	updateBattlePetsAndEggs(dt);
+	updateEntities(dt);
+	updateFogOfWar(dt);
+	updateProgressTracking(dt);
+	updateNexus(dt);
 }
 function juego_paso() {
 	global.PIXEL_BUDGET = 0;
@@ -28,21 +45,15 @@ function juego_paso() {
 	if (ST.mode == "playing") {
 		if (global.IS_TOUCH) ST.camera.zoom = clamp(min(view_w(), view_h()) / 480, 0.8, 1);
 		if (ST.runPick == undefined) {
-			updateAgents(dt);
-			updateMothersAndOrgans(dt);
-			updateEnemyAI(dt);
-			updateMobsAndMinions(dt);
-			updateCollectors(dt);
-			updateBattlePetsAndEggs(dt);
-			updateEntities(dt);
-			updateFogOfWar(dt);
+			juego_mundo_paso(dt);
 		}
 		var p = runPlayer();
 		if (p != undefined) updateSquadRecruitContext(p);
 	} else updateCellAnim(ST.scopeAnim, dt);
 	hud_tick(dt);
 	audio_paso();
-	if (global.selftest >= 0) selftest_paso();
+	if (global.estres != undefined) estres_paso();
+	else if (global.selftest >= 0) selftest_paso();
 }
 /// Prueba automática (-selftest): recorre el laboratorio, abre un cofre y juega unos segundos guardando capturas.
 function selftest_paso() {

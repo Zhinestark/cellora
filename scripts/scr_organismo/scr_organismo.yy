@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_organismo",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_organismo",
+  "parent":{
+    "name":"Partida",
+    "path":"folders/Scripts/Partida.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

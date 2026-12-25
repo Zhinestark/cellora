@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_prueba",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_prueba",
+  "parent":{
+    "name":"Nucleo",
+    "path":"folders/Scripts/Nucleo.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

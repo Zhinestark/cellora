@@ -204,6 +204,7 @@ function hud_draw() {
 	ui_text(fmt_time(ST.timeElapsed), tx + tw / 2, ty + th / 2, "#ffffff", 10, "center", "ps2p", "middle");
 	ui_text("ETAPA " + string(em.stage) + "/5", rx, ty + 6, "#ffd45e", 6); ui_text("MADRE RIVAL", rx + colW, ty + 6, "#ff576d", 6, "right");
 	ui_bar(rx, ty + 16, colW, 9, em.hp / em.maxHp, "#ff576d");
+	org_panel_draw();
 	if (p == undefined) return;
 	// píldora de objetivo
 	var pill, pc;
@@ -504,6 +505,7 @@ function ui_action(act) {
 	var p = runPlayer();
 	var parts = string_split(act, ":");
 	switch (parts[0]) {
+		case "orgup": org_upgrade(parts[1]); break;
 		case "hud":
 			if (parts[1] == "lab") returnToLab();
 			else if (parts[1] == "tree") statDockToggle();

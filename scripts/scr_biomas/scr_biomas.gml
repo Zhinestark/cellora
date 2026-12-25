@@ -51,6 +51,7 @@ function applyMapTheme(tid) {
 // ---------- aparición de fauna ----------
 function spawnThemeMob(type, xx, yy, themeId) {
 	var m = spawnMob(type, xx, yy);
+	if (apexActive() && m.behavior == "boss") m.genericElite = true;   // sin rótulo ni marca de jefe
 	if (themeId == "abismo") {
 		if (type == "bacteria") { m.special = "abyss_flash"; m.specialCd = 1.0; }
 		else if (type == "protozoa") { m.special = "abyss_prism"; m.specialCd = 2.0; }
@@ -58,12 +59,14 @@ function spawnThemeMob(type, xx, yy, themeId) {
 	}
 	return m;
 }
+function apexSpot() { var b = bossSpots()[0]; return { x: b[0], y: b[1] }; }
+function bossSpotsFree() { var bs = bossSpots(); if (apexActive() && array_length(bs) > 1) array_delete(bs, 0, 1); return bs; }   // el 1er puesto es del ápice
 function mapSpawnInitial() {
 	var th = mapTheme(), W = global.WORLD_SIZE, AB = global.ALLY_BASE, EB = global.ENEMY_BASE;
 	for (var q = 0; q < array_length(th.plan.initial); q++) {
 		var e = th.plan.initial[q];
 		if ((e[$ "where"] ?? "") == "boss") {
-			var bs = bossSpots();
+			var bs = bossSpotsFree();
 			for (var i = 0; i < array_length(bs); i++) spawnThemeMob(e.type, bs[i][0], bs[i][1], th.id);
 		} else if (e[$ "spots"] != undefined) {
 			var anchors = mobAnchors(), start = e.spots[0], fin = e.spots[0] + round((e.spots[1] - e.spots[0]) * global.MAP_SCALE);
@@ -89,8 +92,8 @@ function mapRespawnTick() {
 	for (var q = 0; q < array_length(R); q++) {
 		var e = R[q], isBoss = (e[$ "where"] ?? "") == "boss", n = 0;
 		for (var i = 0; i < array_length(ST.mobs); i++) if (ST.mobs[i].type == e.type) n++;
-		if (n >= (isBoss ? e.cap : round(e.cap * global.MAP_SCALE))) continue;
-		if (isBoss) { var spots = bossSpots(), p = spots[irandom(array_length(spots) - 1)]; spawnThemeMob(e.type, p[0], p[1], th.id); }
+		if (n >= (isBoss ? e.cap - (apexActive() ? 1 : 0) : round(e.cap * global.MAP_SCALE))) continue;
+		if (isBoss) { var spots = bossSpotsFree(), p = spots[irandom(array_length(spots) - 1)]; spawnThemeMob(e.type, p[0], p[1], th.id); }
 		else { var anchors = mobAnchors(), a = anchors[irandom(array_length(anchors) - 1)]; spawnThemeMob(e.type, a[0] + (random(1) - 0.5) * 1200, a[1] + (random(1) - 0.5) * 1200, th.id); }
 		return;
 	}
@@ -105,9 +108,10 @@ function mobFire(m, ang) {
 	for (var i = 0; i < n; i++) {
 		var sa = ang + (i - (n - 1) / 2) * arc;
 		array_push(ST.bullets, { x: m.x + cos(sa) * (m.radius + 7), y: m.y + sin(sa) * (m.radius + 7), vx: cos(sa) * sp, vy: sin(sa) * sp,
-			team: "neutral_mob", ownerId: m.id, dmg: m.bulletDmg, siege: m.type == "invader", radius: rad, color: col, life: life, isInfector: false });
+			team: "neutral_mob", ownerId: m.id, dmg: m.bulletDmg, siege: m.type == "invader" && !m.retreating, war: m.type == "invader", radius: rad, color: col, life: life, isInfector: false });
 	}
 	m.volley++;
+	if (m.apex) apex_attack(m, ST.timeElapsed);
 	if (m.ringN != 0 && m.volley mod (m.ringEvery != 0 ? m.ringEvery : 3) == 0) mobRing(m);
 }
 function mobRing(m) {
@@ -292,7 +296,8 @@ function erupt(h) {
 			var k = d != 0 ? d : 1, ss = ST.screenShake;
 			damageAgent(a, 26, undefined);
 			ST.screenShake = ss;
-			a.vx += (a.x - h.x) / k * 560; a.vy += (a.y - h.y) / k * 560;
+			if (a.respawnTimer > 0) continue;
+			launchGeyser(a);
 		} }
 	var p = runPlayer();
 	if (p != undefined && dist(p.x, p.y, h.x, h.y) < 700) ST.screenShake = min(12, ST.screenShake + 5);
@@ -316,4 +321,12 @@ function updateMapHazards(dt) {
 			else if (h.st == 1 && h.t <= 0) { erupt(h); h.st = 2; h.t = 0.7; }
 			else if (h.st == 2 && h.t <= 0) { h.st = 0; h.t = 7 + random(6); }
 		} }
+}
+
+/// 1.9.41: el géiser te dispara hacia donde miras, por el aire y sobre los obstáculos
+function launchGeyser(a) {
+	var F = global.FLY;
+	a.fly = { t: 0, time: F.time, height: F.height, extra: F.extra, vx: cos(a.angle) * F.speed, vy: sin(a.angle) * F.speed };
+	a.vx = a.fly.vx; a.vy = a.fly.vy; a.dashTimer = 0; a._fly = true; a._air = true;
+	if (a.isPlayer) sfx_play("dash");
 }

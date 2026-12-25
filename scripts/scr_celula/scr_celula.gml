@@ -188,7 +188,9 @@ function cell_body_draw(tt, d) {
 	grad.add(0, tone("#ffffff", isHit)); grad.add(0.3, tone(pal.highlight, isHit)); grad.add(1, tone(pal.main, isHit));
 	var edge = tone(d.isEnemy ? "#ff576d" : pal.shade, isHit), wob = sin(tt * 6);
 	var hl = tone(pal.highlight, isHit), mn = tone(pal.main, isHit), sh = tone(pal.shade, isHit);
-	if (race == "virus") {
+	var RZ = { race: race, r: r, pal: pal, isHit: isHit, grad: grad, edge: edge, wob: wob, tt: tt };
+	if (cell_race_body_new(RZ)) { }
+	else if (race == "virus") {
 		for (var k = 0; k < 10; k++) {
 			var a = k / 10 * TAU + 0.31, xx = cos(a), yy = sin(a);
 			artStroke(edge, 0.14 * r, xx * 0.8 * r, yy * 0.8 * r, xx * 1.15 * r, yy * 1.15 * r, xx * 1.45 * r, yy * 1.45 * r);
@@ -246,6 +248,7 @@ function cell_body_draw(tt, d) {
 	var wt = tone("#ffffff", isHit);
 	artOval(wt, wt, -0.33 * r, -0.01 * r, 0.09 * r, 0.09 * r, 0.5);
 	for (var k8 = 0; k8 < 3; k8++) { var a8 = tt * 1.5 + k8 * 2.1; artOval(hl, hl, (-0.1 + cos(a8) * 0.3) * r, sin(a8) * 0.5 * r, 0.1 * r, 0.1 * r, 0.5); }
+	cell_race_overlay_new(RZ);
 	var ink = tone("rgba(8,14,16,.62)", isHit);
 	var K = tone("#080e10", isHit);
 	if (pattern == "spots") {

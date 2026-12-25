@@ -726,3 +726,17 @@ function cv_draw_sprite(spr, sub, xx, yy, w = undefined, h = undefined) {
 	if (w == undefined) { w = sprite_get_width(spr); h = sprite_get_height(spr); }
 	draw_sprite_stretched_ext(spr, sub, xx, yy, w, h, c_white, global.cv.alpha);
 }
+/// drawImage(img, sx, sy, w, h, dx, dy, dw, dh) de una parte de un sprite; flash = silueta blanca (source-atop #fff)
+function cv_draw_sprite_part(spr, sx, sy, w, h, dx, dy, dw, dh, flash = false) {
+	if (flash) gpu_set_fog(true, c_white, 0, 0);
+	draw_sprite_part_ext(spr, 0, sx, sy, w, h, dx, dy, dw / w, dh / h, c_white, global.cv.alpha);
+	if (flash) gpu_set_fog(false, c_white, 0, 0);
+}
+/// Parte de un sprite girada alrededor de su centro (cx, cy), a escala k
+function cv_draw_part_rot(spr, sx, sy, w, h, cx, cy, k, ang, flash = false) {
+	var c = cos(ang), s = sin(ang), hx = w * k / 2, hy = h * k / 2;
+	var ox = cx - (hx * c - hy * s), oy = cy - (hx * s + hy * c);   // esquina superior izquierda girada
+	if (flash) gpu_set_fog(true, c_white, 0, 0);
+	draw_sprite_general(spr, 0, sx, sy, w, h, ox, oy, k, k, -radtodeg(ang), c_white, c_white, c_white, c_white, global.cv.alpha);
+	if (flash) gpu_set_fog(false, c_white, 0, 0);
+}

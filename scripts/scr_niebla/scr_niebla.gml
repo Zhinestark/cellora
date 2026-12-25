@@ -71,8 +71,18 @@ function updateFogOfWar(dt) {
 		if (bc.hitFlash > 0) bc.hitFlash = max(0, bc.hitFlash - dt);
 		if (bc.alert > 0) bc.alert = max(0, bc.alert - dt);
 		if (bc.pingCd > 0) bc.pingCd = max(0, bc.pingCd - dt);
+		// Guardia: se cierra al recibir daño y se abre tras 0,8 s sin golpes
+		var tNow = ST.timeElapsed, hp0 = bc[$ "_hp"];
+		if (hp0 != undefined && bc.hp < hp0) { bc._hit = tNow; if (!sget(bc, "closed", false)) { bc.closed = true; bc._cl = tNow; } }
+		else if (sget(bc, "closed", false) && tNow - bc._hit >= 0.8) { bc.closed = false; bc._op = tNow; }
+		bc._hp = bc.hp;
+		patrolBeacon(bc, dt);
 		if (bc.life <= 0 || bc.hp <= 0) {
-			if (bc.hp <= 0) { spawnParticles(bc.x, bc.y, "#4fc1ee", 10, 130); spawnShockwave(bc.x, bc.y, 50, "#ff576d"); addFloatingText(bc.x, bc.y - 24, "¡BALIZA DESTRUIDA!", "#ff576d"); }
+			var bpx = bc[$ "px"] ?? bc.x, bpy = bc[$ "py"] ?? bc.y;
+			if (bc.hp <= 0) {
+				dieLikeMob(bpx, bpy, bc.team == "enemy" ? "#ff576d" : "#4fc1ee", 18, global.ROLE_TUNING.scout.dropMass);
+				if (bc.team == "ally" || isPointVisibleToAlly(bc.x, bc.y)) addFloatingText(bc.x, bc.y - 24, "¡BALIZA DESTRUIDA!", "#ff576d");
+			} else spawnParticles(bpx, bpy, "#a0589f", 8, 100);   // se agotó: no suelta masa
 			array_delete(ST.beacons, b, 1); continue;
 		}
 		if (bc.team == "ally") {
@@ -89,6 +99,13 @@ function updateFogOfWar(dt) {
 				}
 			}
 		}
+	}
+	// si la Madre rival asoma un borde, se despeja entera (dibujo, minimapa y apuntado)
+	var mom = ST.enemyMother;
+	if (mom != undefined) {
+		var see = isPointVisibleToAlly(mom.x, mom.y);
+		for (var q = 0; q < 24 && !see; q++) { var qa = q / 24 * TAU; see = isPointVisibleToAlly(mom.x + cos(qa) * mom.radius * 1.1, mom.y + sin(qa) * mom.radius * 1.1); }
+		if (see) revealFogCircle(mom.x, mom.y, mom.radius * 1.3);
 	}
 	ST.fogDirty = true;
 }

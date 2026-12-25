@@ -47,48 +47,58 @@ function spawnBiomassOrb(xx, yy, value = 12, vx = 0, vy = 0) {
 function createAgent(opts) {
 	var r = global.RACES[$ opts.race] ?? global.RACES.amoeba;
 	var roleDef = global.ROLES[$ opts.role] ?? global.ROLES.hunter;
-	var maxHp = r.baseHp;
-	var maxCargo = round(r.baseCap * roleDef.cargoMult);
-	var spd = r.baseSpeed * roleDef.speedMult;
-	var dmg = round(r.bulletDmg * roleDef.dmgMult);
-	var fireRate = r.fireRate * (roleDef[$ "fireMult"] ?? 1);
-	var vis = round(330 * roleDef.visionMult);
+	var lv = sget(opts, "isPlayer", false) ? raceLevel(r.id) : 1;   // solo el jugador tiene nivel de personaje
+	var syn = raceSynergy(r.id, roleDef.id);                          // 1.5.42: sinergia personaje + rol
+	var maxHp = round(r.baseHp * raceLvMult(r.id, "hp", lv) * syn_get(syn, "hp"));
+	var maxCargo = round(r.baseCap * roleDef.cargoMult * raceLvMult(r.id, "cargo", lv) * syn_get(syn, "cargo"));
+	var spd = r.baseSpeed * roleDef.speedMult * syn_get(syn, "spd");
+	var dmg = round(r.bulletDmg * roleDef.dmgMult * raceLvMult(r.id, "dmg", lv) * syn_get(syn, "dmg"));
+	var fireRate = r.fireRate * (roleDef[$ "fireMult"] ?? 1) * syn_get(syn, "rate");
+	var cdMult = (lv >= 5 ? 0.9 : 1) * syn_get(syn, "cd");             // nivel 5: la habilidad racial recarga −10%
+	var vis = round(330 * roleDef.visionMult * syn_get(syn, "vis"));
 	return {
 		id: opts.id, name: opts.name, team: opts.team, isPlayer: sget(opts, "isPlayer", false),
-		race: r.id, role: roleDef.id,
-		base: { maxHp: maxHp, baseSpeed: spd, bulletDmg: dmg, fireRate: fireRate, maxCargo: maxCargo, skillMaxCd: r.cooldown, visionRadius: vis },
+		race: r.id, role: roleDef.id, raceLvl: lv,
+		base: { maxHp: maxHp, baseSpeed: spd, bulletDmg: dmg, fireRate: fireRate, maxCargo: maxCargo, skillMaxCd: r.cooldown * cdMult, visionRadius: vis },
 		regen: 0, magnetMult: 1, cdMult: 1,
 		visionRadius: vis, beaconTimer: 3.0, healAuraTimer: 1.2,
 		toolCd: 2.0, warCry: 0, markTimer: 0, nodeCargo: 0,
 		custom: opts[$ "custom"] ?? { race: r.id, skin: "classic", trail: "none", colorId: "race" },
 		x: opts.x, y: opts.y, vx: 0, vy: 0,
-		radius: r.id == "leukocyte" ? 28 : 24, mass: r.mass,
+		radius: kitOf(r.id) == "leukocyte" ? 28 : 24, mass: r.mass,
 		hp: maxHp, maxHp: maxHp, cargo: 0, maxCargo: maxCargo,
 		baseSpeed: spd, bulletDmg: dmg, fireRate: fireRate, fireTimer: 0,
 		stealth: r.stealth,
 		angle: opts.team == "ally" ? -pi / 4 : (3 * pi) / 4,
-		skillCooldown: 0, skillMaxCd: r.cooldown, skillActive: 0,
+		skillCooldown: 0, skillMaxCd: r.cooldown * cdMult, skillActive: 0,
 		dashCooldown: 0, dashTimer: 0, respawnTimer: 0,
 		carriedEggs: [], anim: createCellAnimState(),
 		aiTimer: 0, aiGoal: { x: global.WORLD_SIZE / 2, y: global.WORLD_SIZE / 2 },
 		// campos que el original añade sobre la marcha
 		manualAngle: undefined, aimLock: undefined, trailTimer: 0, mitosisClones: [], minionCd: 0,
 		botStage: 0, intent: undefined, shield: 0, lastHitBy: undefined, dashAng: 0, pingCd: 0,
-		auraT: 0, enemyBuildT: 0, stuckT: 0, lastPos: undefined, buildCd: 0, engAccT: 0, ramCd: 0
+		auraT: 0, enemyBuildT: 0, stuckT: 0, lastPos: undefined, buildCd: 0, engAccT: 0, ramCd: 0,
+		// 1.5.41-1.9.x
+		spawnGrace: 0, hurtT: -99, foeId: undefined, foeT: 0, markedUntil: 0, slowUntil: 0, abTick: 0, fly: undefined, _fly: false, _air: false, _z: 0,
+		plan: undefined, supportGoal: undefined, supportGoalWhy: "", _lvToast: -9999
 	};
 }
 
 function startMatch() {
+	rollMinionLooks();
 	if (ST.habitatMode) ST.habitatMode = false;
 	global.aud.starting = true;
 	ST.mode = "playing";
 	ST.timeElapsed = 0; ST.evoCountdown = 75;
 	ST.placingOrganType = undefined; ST.placingRoleTool = undefined;
 	ST.run = undefined; ST.runPick = undefined;
-	ST.stats = { bioDeposited: 0, kills: 0, organsBuilt: 0 };
+	ST.stats = { bioDeposited: 0, kills: 0, organsBuilt: 0, bounty: 0 };
 	ST.bullets = []; ST.biomassOrbs = []; ST.sporeClouds = []; ST.particles = []; ST.shockwaves = [];
 	ST.trailParticles = []; ST.dashGhosts = []; ST.floatingTexts = []; ST.organs = []; ST.minions = [];
 	ST.minionSeq = 0; ST.tacticalMarkers = []; ST.tacticalMarkerMode = undefined;
+	org_reset();
+	ST.virusFx = []; ST.prog = undefined; ST.motherAlertAt = -99; ST.nexus = undefined; ST.rivalRaid = undefined;
+	ST.contaminados = []; ST.contamKey = undefined; ST.roamToastDone = false;
 	ST.battlePets = []; ST.battleEggs = []; ST.mobs = [];
 	ST.invTimer = 0; ST.invLevel = 1;
 	ST.threat = 1; ST.waveNum = 0; ST.nextBossThreat = 4; ST.guardTimer = 40;
@@ -103,10 +113,10 @@ function startMatch() {
 	var ms0 = global.MOTHER_STAGES[0];
 	ST.allyMother = { team: "ally", x: global.ALLY_BASE.x, y: global.ALLY_BASE.y, stage: 1, biomass: 0, hp: ms0.maxHp, maxHp: ms0.maxHp,
 		radius: ms0.radius, spawnTimer: 3, turretTimer: 1.5, breathePhase: 0, depositPulse: 0, hitFlash: 0, eyeAngle: -pi / 4, orbitAngle: 0,
-		shield: 0, diedByInvader: false, aiDecisionTimer: 0, squadRecruitTimer: 0 };
+		shield: 0, diedByInvader: false, aiDecisionTimer: 0, squadRecruitTimer: 0, invRelief: 0, burst: false, burstAt: 0, stageAtFall: 0 };
 	ST.enemyMother = { team: "enemy", x: global.ENEMY_BASE.x, y: global.ENEMY_BASE.y, stage: 1, biomass: 0, hp: ms0.maxHp, maxHp: ms0.maxHp,
 		radius: ms0.radius, spawnTimer: 3, turretTimer: 1.5, aiDecisionTimer: 2.0, breathePhase: 1.5, depositPulse: 0, hitFlash: 0, eyeAngle: (3 * pi) / 4, orbitAngle: 0,
-		shield: 0, diedByInvader: false, squadRecruitTimer: 0 };
+		shield: 0, diedByInvader: false, squadRecruitTimer: 0, invRelief: 0, burst: false, burstAt: 0, stageAtFall: 0 };
 	ST.agents = [];
 	var player = createAgent({ id: "player", name: PF.name, team: "ally", isPlayer: true, race: ST.custom.race, role: ST.custom.role,
 		custom: struct_copy(ST.custom), x: global.ALLY_BASE.x + 120, y: global.ALLY_BASE.y - 120 });
@@ -136,7 +146,7 @@ function startMatch() {
 function spawnMob(typeKey, xx, yy) {
 	var df = global.MOB_TYPES[$ typeKey] ?? global.MOB_TYPES.bacteria;
 	var px = clamp(xx, 180, global.WORLD_SIZE - 180), py = clamp(yy, 180, global.WORLD_SIZE - 180);
-	var fd = sget(global.DIFFICULTIES[$ ST.difficulty] ?? global.DIFFICULTIES.normal, "faunaPower", 1);
+	var fd = sget(currentDifficulty(), "faunaPower", 1);
 	var mob = {
 		id: "mob_" + string(irandom(999999999)), type: df.id, name: df.name, behavior: df.behavior,
 		x: px, y: py, homeX: px, homeY: py, vx: 0, vy: 0,
@@ -155,7 +165,11 @@ function spawnMob(typeKey, xx, yy) {
 		evo: 0, evoBase: undefined, evoMass: 0, evoNeed: [], evoCd: 0, evoStrength: 1, baseName: "", berserk: false,
 		guard: false, post: undefined, postIdx: -1, centerRaid: undefined, entering: false, entryTarget: undefined,
 		pLvl: -1, b0: undefined, dmgK: 1, infectOwner: undefined, ownerTeam: undefined, minionRole: undefined, squadOwner: undefined,
-		lastAttackerId: undefined, retargetT: 0, targetRef: undefined, forage: undefined
+		lastAttackerId: undefined, retargetT: 0, targetRef: undefined, forage: undefined,
+		// 1.5.20-1.9.x: asedio, antiencierro, agresión, guerra entre mobs, ápice
+		siegeClock: undefined, retreatT: 0, retreating: false, ignoreId: undefined, ignoreT: 0, scatterT: 0, chaseId: undefined,
+		threat: undefined, aggroT: 0, provoked: false, warCd: 0, warT: 0, warWith: undefined, duelCd: 0, roamer: false,
+		apex: false, genericElite: false, markedUntil: 0, slowUntil: 0, _aggro: 0, contaminated: false
 	};
 	var ks = global.MOB_EXTRA_KEYS;
 	for (var i = 0; i < array_length(ks); i++) { var v = df[$ ks[i]]; if (v != undefined) mob[$ ks[i]] = v; }
@@ -199,7 +213,13 @@ function rnd_edge_spot(W, M, inset) {
 	var s = irandom(3), t = M + random(W - 2 * M), ins = M + random(inset);
 	return s == 0 ? [t, ins] : (s == 1 ? [W - ins, t] : (s == 2 ? [t, W - ins] : [ins, t]));
 }
-function spawnInitialMobs() { mapSpawnInitial(); spawnGuardInvaders(true); }
+function spawnInitialMobs() {
+	apex_reset();
+	ST.apexTimer = global.APEX_RESPAWN;
+	mapSpawnInitial(); spawnGuardInvaders(true);
+	if (apexActive()) spawnApex();
+}
+function currentDifficulty() { return global.DIFFICULTIES[$ ST.difficulty] ?? global.DIFFICULTIES.normal; }
 
 // ---------- MEJORAS DE PARTIDA (RUN) ----------
 function runLv(agent, sid) { if (agent == undefined || !agent.isPlayer || ST.run == undefined) return 0; return ST.run.cards[$ sid] ?? 0; }
@@ -340,16 +360,21 @@ function toggleAutoFire() { ST.autoFire = !ST.autoFire; pushToast("Auto-Disparo:
 
 // ---------- daño ----------
 function damageAgent(agent, amount, attacker) {
-	if (agent == undefined || agent.respawnTimer > 0) return;
+	if (agent != undefined && sget(agent, "contaminated", false)) { damageContaminado(agent, amount, attacker); return; }
+	if (agent != undefined && sget(agent, "markedUntil", 0) > current_time) amount *= 1.3;
+	if (agent == undefined || agent.respawnTimer > 0 || agent.spawnGrace > 0) return;   // 1.5.41: protección al reaparecer
+	agent.hurtT = ST.timeElapsed;                                                      // el escuadrón reacciona si hieren a su dueño
 	var dmg = amount;
-	if (agent.race == "leukocyte" && agent.skillActive > 0) dmg *= 0.35;
+	if (kitOf(agent.race) == "leukocyte" && agent.skillActive > 0) dmg *= 0.35;
 	if (agent.markTimer > 0) dmg *= global.ROLE_TUNING.hunter.markAmp * (1 + 0.05 * (runLv(attacker, "hn_prey") + runLv(attacker, "sc_mark")));
 	dmg *= (1 - getGuardReduction(agent));
 	agent.hp -= dmg;
 	agent.anim.hitFlash = 0.25;
+	if (attacker != undefined && attacker[$ "id"] != undefined && sget(attacker, "team", "") != agent.team) { agent.foeId = attacker.id; agent.foeT = 4; }
 	if (agent.isPlayer) { ST.screenShake = min(12, ST.screenShake + 4); sfx_play("hurt"); }
 	if (agent.hp <= 0) {
 		agent.hp = 0; agent.respawnTimer = 4.5;
+		agent.fly = undefined; agent._fly = false;
 		var col = agent.team == "ally" ? "#4fc1ee" : "#ff576d";
 		spawnParticles(agent.x, agent.y, col, 16, 150);
 		spawnShockwave(agent.x, agent.y, 70, col);
@@ -371,6 +396,8 @@ function damageAgent(agent, amount, attacker) {
 			ST.stats.kills++;
 			trackProgressEvent("kill", 1);
 			updateQuestProgress("q_kills", 1);
+			trackProgressEvent("pvpKill", 1);
+			trackDefenseKill(attacker, agent);
 			addFloatingText(agent.x, agent.y - 26, "¡ELIMINADO!", "#f3c349");
 			sfx_play("win");
 		} else if (agent.isPlayer) sfx_play("lose");
@@ -378,6 +405,7 @@ function damageAgent(agent, amount, attacker) {
 }
 function mobArmor(m) {
 	var B = global.BAL;
+	if (m.apex) return B.armorInvaderBoss;
 	if (m.type == "invader") {
 		var evoArr = [B.armorInvader, B.armorElite, B.armorInvaderBoss, B.armorInvaderBoss + 1];
 		var byEvo = evoArr[m.evo];
@@ -388,7 +416,7 @@ function mobArmor(m) {
 }
 function isBiomeBoss(m) { return m != undefined && m.behavior == "boss" && m.type != "invader" && m.type != "macrophage"; }
 function applyMobPressure(m) {
-	if (m.behavior == "neutral" || m.type == "invader") return;
+	if (m.behavior == "neutral" || m.type == "invader" || m.apex) return;
 	var lv = pressureLevel(), B = global.BAL;
 	if (m.pLvl == lv) return;
 	if (m.b0 == undefined) m.b0 = { dmg: m.bulletDmg, contact: m.contact, fire: (m.fireRate != 0 ? m.fireRate : 1.4), aggro: m.aggroRange, maxHp: m.maxHp };
@@ -405,6 +433,8 @@ function applyMobPressure(m) {
 	m.hp = max(1, round(m.maxHp * hpf));
 }
 function damageMob(mob, amount, attacker) {
+	if (mob != undefined && sget(mob, "contaminated", false)) { damageContaminado(mob, amount, attacker); return; }
+	if (mob != undefined && sget(mob, "markedUntil", 0) > current_time) amount *= 1.3;
 	if (mob == undefined || mob.hp <= 0) return;
 	var armor = mobArmor(mob);
 	if (armor > 0) amount = max(amount * global.BAL.armorMinFrac, amount - armor);
@@ -413,8 +443,16 @@ function damageMob(mob, amount, attacker) {
 	if (mob.behavior == "neutral") {
 		mob.fleeTimer = 2.6;
 		if (attacker != undefined) mob.angle = arctan2(mob.y - attacker.y, mob.x - attacker.x);
-	} else if (attacker != undefined && attacker[$ "id"] != undefined) mob.aggroTargetId = attacker.id;
+	} else if (attacker != undefined && attacker[$ "id"] != undefined) {
+		// 1.9.67: se queda con quien atacó primero; el daño reciente de cada uno decide si cambia (updateAggro)
+		if (mob.threat == undefined) mob.threat = {};
+		mob.threat[$ attacker.id] = sget(mob.threat, attacker.id, 0) + amount;
+		if (mob.aggroTargetId == undefined) mob.aggroTargetId = attacker.id;
+		mob.aggroT = 1; mob.provoked = true;
+		if (mob.ignoreId == attacker.id) mob.ignoreT = 0;   // 1.5.33: si lo atacas, deja de ignorarte
+	}
 	if (mob.hp <= 0) {
+		if (mob.apex) apex_die(mob, ST.timeElapsed);
 		var isHunter = attacker != undefined && sget(attacker, "role", "") == "hunter";
 		var HT = global.ROLE_TUNING.hunter, kL = runLv(attacker, "hn_loot");
 		var totalOrbs = mob.orbs + (isHunter ? HT.lootOrbs + (kL >= 3 ? 1 : 0) + (kL >= 5 ? 1 : 0) : 0);
@@ -428,7 +466,8 @@ function damageMob(mob, amount, attacker) {
 			ST.stats.kills++;
 			trackProgressEvent("kill", 1);
 			updateQuestProgress("q_kills", 1);
-			if (mob.reward > 0) { PF.dna += mob.reward; saveProfile(); pushToast("☠ Invasor derribado: +" + string(mob.reward) + " ADN"); }
+			trackDefenseKill(attacker, mob);
+			if (mob.reward > 0) { ST.stats.bounty += mob.reward; pushToast("☠ Invasor derribado: botín de " + string(mob.reward) + " ADN (se cobra al terminar)"); }
 			addFloatingText(mob.x, mob.y - mob.radius - 12, "+" + string(perOrb * totalOrbs) + " BOTÍN", "#f3c349");
 			sfx_play("win");
 		}
@@ -436,14 +475,6 @@ function damageMob(mob, amount, attacker) {
 }
 
 // ---------- misiones y logros ----------
-function trackProgressEvent(ev, amount = 1) {
-	if (!(amount > 0)) return;
-	var role = ST.custom.role, rq = global.ROLE_QUESTS[$ role];
-	if (rq != undefined && rq.event == ev) { var q = PF.roleQuests[$ role]; if (q != undefined && !q.claimed) q.progress = min(rq.target, q.progress + amount); }
-	var key = ev == "kill" ? "kills" : (ev == "deposit" ? "biomass" : (ev == "ability" ? "abilities" : undefined));
-	if (key != undefined) PF.achievements.progress[$ key] = min(100000000, (PF.achievements.progress[$ key] ?? 0) + amount);
-	saveProfile();
-}
 function claimRoleQuest(role) {
 	var df = global.ROLE_QUESTS[$ role], q = PF.roleQuests[$ role];
 	if (df == undefined || q == undefined || q.claimed || q.progress < df.target) return false;
@@ -455,11 +486,16 @@ function claimAchievement(aid) {
 	var df = arr_find_by(global.PERMANENT_ACHIEVEMENTS, "id", aid);
 	if (df == undefined || arr_includes(PF.achievements.claimed, aid) || (PF.achievements.progress[$ df.key] ?? 0) < df.target) return false;
 	array_push(PF.achievements.claimed, aid);
+	if (sget(df, "race", "") != "") {
+		if (!arr_includes(PF.unlockedRaces, df.race)) array_push(PF.unlockedRaces, df.race);
+		saveProfile(); sfx_play("win"); pushToast("Logro: " + df.title + " · desbloqueas " + global.RACES[$ df.race].name); return true;
+	}
 	PF.cosmeticShards += df.shards;
 	saveProfile(); sfx_play("win"); pushToast("Logro: " + df.title + " · +" + string(df.shards) + " fragmentos");
 	return true;
 }
 function updateQuestProgress(qid, delta) {
+	refreshDailyQuests();
 	var q = arr_find_by(PF.quests, "id", qid);
 	if (q != undefined && !q.claimed) { q.progress = min(q.target, q.progress + delta); saveProfile(); }
 }

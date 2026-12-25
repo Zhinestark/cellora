@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_obras_arte",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_obras_arte",
+  "parent":{
+    "name":"Dibujo",
+    "path":"folders/Scripts/Dibujo.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

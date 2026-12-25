@@ -92,6 +92,9 @@ function sfx_play(ev, kind = undefined) {
 			else if (kind == "hunter") sfx_raw(S.hunter, { gain: .85, cd: 300, prio: 1 });
 			else sfx_raw(S.hunter, { gain: .55, rate: 1.12, cd: 300, prio: 1, key: "skillgen" });
 			break;
+		// 1.9.66: chasquido húmedo del virus al recibir daño y al lisarse (el original los sintetiza; aquí, el soplo grave)
+		case "virusHit": if (inMatch) sfx_raw(global.snd_puff, { gain: .42, rate: 1.35, cd: 90, jit: .14, key: "vhit" }); break;
+		case "virusPop": if (inMatch) sfx_raw(global.snd_puff, { gain: .7, rate: .7, cd: 120, jit: .1, prio: 1, key: "vpop" }); break;
 		case "dash": sfx_raw(S.hunter, { gain: .4, rate: 1.4, cd: 600, key: "dash" }); break;
 		case "bounce": if (inMatch) sfx_raw(S.hit, { gain: .4, cd: 400, jit: .06 }); else sfx_raw(S.sel, { gain: .55, cd: 80, prio: 1 }); break;
 		case "win": if (A.sup) break; sfx_raw(S.buy, { gain: inMatch ? .5 : .75, cd: inMatch ? 700 : 200, prio: 1 }); break;
