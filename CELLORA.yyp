@@ -410,6 +410,7 @@
     {"id":{"name":"scr_pixel","path":"scripts/scr_pixel/scr_pixel.yy",},},
     {"id":{"name":"scr_progresion","path":"scripts/scr_progresion/scr_progresion.yy",},},
     {"id":{"name":"scr_prueba","path":"scripts/scr_prueba/scr_prueba.yy",},},
+    {"id":{"name":"scr_recorrido","path":"scripts/scr_recorrido/scr_recorrido.yy",},},
     {"id":{"name":"scr_render","path":"scripts/scr_render/scr_render.yy",},},
     {"id":{"name":"scr_tienda","path":"scripts/scr_tienda/scr_tienda.yy",},},
     {"id":{"name":"scr_tutorial","path":"scripts/scr_tutorial/scr_tutorial.yy",},},

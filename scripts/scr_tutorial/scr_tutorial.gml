@@ -150,7 +150,7 @@ function tut_action(k) { if (k == "exit") tut_fin(true); else if (k == "skip") t
 function tut_draw(vw, vh) {
 	var T = global.tut, p = runPlayer();
 	if (!T.active || p == undefined) return;
-	var s = T.steps[T.i], ok = T.win >= 0, z = ST.camera.zoom, lost = !ok && T.quiet > 12, col = ok ? "#7dffc4" : "#ffd45e";
+	var s = T.steps[T.i], ok = T.win >= 0, z = ST.camera.zoom, lost = !ok && T.quiet > 12, col = "#7dffc4";
 	// aro del control resaltado
 	var R = (!ok && s[$ "hl"] != undefined) ? global.hud_rects[$ s.hl] : undefined;
 	if (R != undefined && current_time - R[4] < 150) { var c = (current_time div 300) mod 3 == 1 ? "#fff6c8" : "#ffd45e";
@@ -175,7 +175,7 @@ function tut_draw(vw, vh) {
 	// tarjeta mínima
 	var CW = min(360, floor(vw * 0.36)), X = vw - 12 - CW, Y = 256, L = ui_wrap(s.t, "ps2p", 12.8, CW - 26), nl = array_length(L), HL = lost ? ui_wrap(s.hint, "ps2p", 7.4, CW - 46) : [], nh = array_length(HL);
 	var H = 22 + nl * 19 + 6 + 20 + (nh > 0 ? nh * 12.5 + 22 : 0);
-	fill_r(X, Y + 4, CW, H, "rgba(0,0,0,.5)"); fill_r(X, Y, CW, H, col); fill_r(X + 3, Y + 3, CW - 6, H - 6, "#0b1321");
+	fill_r(X, Y + 4, CW, H, "rgba(0,0,0,.5)"); fill_r(X, Y, CW, H, col); fill_r(X + 3, Y + 3, CW - 6, H - 6, "#1a0b2e");
 	if (current_time - (T[$ "t_in"] ?? 0) < 200) fill_r(X + 3, Y + 3, CW - 6, H - 6, "rgba(255,255,255,.18)");
 	ui_btn(X, Y, CW, H, "tut:none", false);
 	var yy = Y + 11;

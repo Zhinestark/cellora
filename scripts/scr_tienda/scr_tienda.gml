@@ -484,6 +484,7 @@ function pet_portrait(species, cx, cy, S, domestic) {
 	cv_restore();
 }
 function shop_section(X, yy, W, title, col, right) {
+	array_push(global.shop_secs, [title, yy]);
 	cr_rrect(X, yy, W, 28, 8, CR_OL);
 	cr_rrect(X + 3, yy + 3, W - 6, 22, 6, mixHex(col, "#ffffff", 0.18), shadeHex(col, 0.55));
 	cv_alpha(0.22); cr_rrect(X + 3, yy + 3, W - 6, 10, 6, "#ffffff"); cv_alpha(1);
@@ -564,6 +565,7 @@ function shop_draw(X, Y, W, H) {
 	ui_clip_begin(X - 2, sy, W + 4, sh);
 	var yy = sy - sc, cw = W - 14, gap = 12, cardW = floor((cw - 3 * gap) / 4), cardH = 232;
 	var s0 = shopState();
+	global.shop_secs = [];   // secciones dibujadas y su altura, para el recorrido
 	// 1. Ofertas diarias
 	shop_section(X, yy, cw, "OFERTAS DIARIAS", "#f3c349", "RENUEVA EN " + shop_fmt(shop_ms_to_midnight())); yy += 38;
 	chest_card(X, yy, cardW, cardH, "habitat", 0, "free", 0);
@@ -622,6 +624,7 @@ function shop_draw(X, Y, W, H) {
 	cr_para("¿Te gusta CELLORA? Con tu donación seguimos creando criaturas, mapas y mejoras.", X + 62, yy + 22, "#efe6ff", 8, cw - 200, "crs", 13);
 	cr_btn(X + cw - 124, yy + 18, 110, 32, "♥ DONAR", "pink", "shop:donate", 11);
 	yy += 84;
+	for (var q = 0, SS = global.shop_secs, sn = array_length(SS); q < sn; q++) ui_mark("sec_" + string(q), X + 4, SS[q][1] + 4, cw - 8, (q + 1 < sn ? SS[q + 1][1] - 18 : yy - 14) - SS[q][1] - 4, "shop");
 	ui_clip_end();
 	ui_scroll_update("shop", X, sy, W, sh, yy - (sy - sc));
 	var unused = s0;

@@ -57,7 +57,7 @@ function lobby_draw() {
 	commitLook();
 	var vw = view_w(), vh = view_h(), L = global.lab;
 	if (ST.inspectRace == undefined || global.RACES[$ ST.inspectRace] == undefined) ST.inspectRace = ST.custom.race;
-	if (sget(ST, "habitatMode", false)) { var ty = habitat_draw(vw, vh); hud_toasts(vw, ty); return; }
+	if (sget(ST, "habitatMode", false)) { var ty = habitat_draw(vw, vh); lab_tour_draw(vw, vh); hud_toasts(vw, ty); return; }
 	// fondo del laboratorio: #0f0620 con resplandor violeta y rombos diagonales
 	fill_r(0, 0, vw, vh, "#0f0620");
 	var g = cv_radial(vw / 2, vh * 0.42, 10, vw / 2, vh * 0.42, max(vw, vh) * 0.7).add(0, "rgba(106,47,214,0.42)").add(1, "rgba(106,47,214,0)");
@@ -100,6 +100,7 @@ function lab_topbar(X, Y, W, H) {
 	cv_alpha(0.12); cr_rrect(X + 3, Y + 3, W - 6, round((H - 6) * 0.45), 4, "#ffffff"); cv_alpha(1);
 	// avatar con la célula del jugador
 	var ax = X + 8, ay = Y + 5;
+	ui_mark("perfil", ax, ay, 162, 43);
 	cr_rrect(ax, ay, 43, 43, 8, CR_OL);
 	cr_rrect(ax + 3, ay + 3, 37, 37, 6, "#7dffc4", "#2fd196");
 	cr_rrect(ax + 5, ay + 5, 33, 33, 5, "#ffd6e6", "#ff9ac4");
@@ -114,6 +115,7 @@ function lab_topbar(X, Y, W, H) {
 	// píldoras de moneda
 	var px0 = X + 230, pr = X + W - 250, gap = 8, pw = floor((pr - px0 - gap) / 2);
 	lab_pill(px0, Y + 5, pw, 42, "spr_cur_dna", PF.dna);
+	ui_mark("p_dna", px0, Y + 5, pw, 42); ui_mark("p_gem", px0 + pw + gap, Y + 5, pw, 42);
 	lab_pill(px0 + pw + gap, Y + 5, pw, 42, "spr_cur_gem", PF.gems);
 	// hábitat, sonido y recorrido
 	var bx = X + W - 244;
@@ -121,6 +123,7 @@ function lab_topbar(X, Y, W, H) {
 	lab_spr("spr_cur_habitat", bx + 6, Y + 8, 28, lab_cur_frame());
 	cr_btn(bx + 48, Y + 7, 34, 32, "", "violet", "hud:mute", 10);
 	lab_speaker(bx + 65, Y + 23, global.audio_cfg.muted);
+	if (!ayuda_vista("lab")) cr_rrect(bx + 86, Y + 3, 42, 40, 10, cv_rgba(125, 255, 196, 0.25 + 0.25 * sin(current_time / 160)));
 	cr_btn(bx + 90, Y + 7, 34, 32, "?", "mint", "lab:tour", 14);
 	reset_btn_draw(bx + 132, Y + 7, 106, 34);
 }
@@ -148,6 +151,7 @@ function lab_nav(X, Y, W, H) {
 	for (var i = 0; i < n; i++) {
 		var T = global.LAB_TABS[i], iy = round(Y + i * ih), on = global.lab.tab == T.id;
 		var hov = ui_btn(X, iy, W, ih, "lab:tab:" + T.id);
+		ui_mark("nav_" + T.id, X + 4, iy + 4, W - 8, ih - 8);
 		if (on) {
 			fill_r(X, iy, W, ceil(ih), "#4a2a8a");
 			var gg = cv_linear(X, 0, X + W, 0).add(0, "rgba(125,255,196,0.30)").add(0.92, "rgba(125,255,196,0)");
@@ -168,6 +172,7 @@ function lab_nav(X, Y, W, H) {
 function lab_tab_play(X, Y, W, H) {
 	var L = global.lab, T = current_time / 1000;
 	var sw = round(W * 0.47), sh = 162;
+	ui_mark("escenario", X, Y, sw, sh);
 	// escenario con la célula
 	cr_rrect(X, Y, sw, sh, 10, CR_OL);
 	cr_rrect(X + 3, Y + 3, sw - 6, sh - 6, 8, "#cfc4ee");
@@ -187,6 +192,7 @@ function lab_tab_play(X, Y, W, H) {
 	cr_plain("ENTER · JUGAR · M · SONIDO", rx + rw / 2, Y + 4, "#c5b4ec", 7, "center", "top", "crs");
 	var R = global.RACES[$ ST.custom.race], RO = global.ROLES[$ ST.custom.role];
 	var by = Y + 30;
+	ui_mark("titulo", rx, by, rw, 40);
 	cr_rrect(rx, by, rw, 40, 9, CR_OL);
 	cr_rrect(rx + 3, by + 3, rw - 6, 34, 7, "#b98cff", "#7a3fe0");
 	cv_alpha(0.3); cr_rrect(rx + 3, by + 3, rw - 6, 15, 7, "#ffffff"); cv_alpha(1);
@@ -199,6 +205,7 @@ function lab_tab_play(X, Y, W, H) {
 	cr_btn(rx, jy, jw, 56, "JUGAR", "mint", "lob:play", 22);
 	var ax = rx + jw + 8, aw = rw - jw - 8;
 	var ah = ui_btn(ax, jy, aw, 56, "lab:tab:squad");
+	ui_mark("aliados", ax, jy, aw, 56);
 	cr_rrect(ax, jy, aw, 56, 10, "#ff7ab8"); cr_rrect(ax + 3, jy + 3, aw - 6, 50, 8, ah ? "#4a1f5e" : "#3a1a6b");
 	cr_plain("⚑ JUGAR CON ALIADOS", ax + aw / 2, jy + 28, "#ff9ac9", 7, "center", "middle", "crs", aw - 10);
 	// dificultad
@@ -316,6 +323,7 @@ function lab_tab_char(X, Y, W, H) {
 	cr_plain("CON ROL", X + 12, by, "#c5b4ec", 6, "left", "top", "crs");
 	cv_font("lilita", 8); cr_plain(RO.name, X + 16 + cv_measure_text("CON ROL"), by, RO.color, 6, "left", "top", "crs");
 	cr_btn(X + kw - 76, by - 6, 62, 18, "NÚMEROS >", "dark", "lab:rolestats", 6, true, "crs", false);
+	ui_mark("c_ventaja", X + 8, by + 12, kw - 16, 20, "char"); ui_mark("c_barras", X + 8, by + 32, kw - 16, 98, "char"); ui_mark("c_hab", X + 12, ky + kh - 28, kw - 24, 22, "char");
 	cr_plain(RO.shortPerk, X + 12, by + 18, "#efe6ff", 9, "left", "top", "crs", kw - 24);
 	lab_role_bars(X + 12, by + 38, kw - 24, R, RO);
 	// habilidad
@@ -404,6 +412,7 @@ function lab_tab_locker(X, Y, W, H) {
 	// panel izquierdo
 	var lw = 188;
 	cr_card(X, Y, lw, topH);
+	ui_mark("editor", X, Y, lw, topH);
 	cr_text("EDITOR CELULAR", X + lw / 2, Y + 18, "#8cd9f8", 12, "center", "middle");
 	var ps = clamp(topH - 180, 80, 162), px = round(X + lw / 2 - ps / 2);
 	lab_dark_square(px, Y + 36, ps);
@@ -603,6 +612,7 @@ function lab_tab_squad(X, Y, W, H) {
 // =====================================================================================
 function lab_tab_quests(X, Y, W, H) {
 	var sc = ui_scroll_get("quests");
+	ui_mark("misiones", X, Y, W, H);
 	ui_clip_begin(X - 4, Y - 4, W + 8, H + 8);
 	refreshDailyQuests();
 	var y0 = Y - sc, yy = y0, cw = W - 14;
@@ -743,6 +753,7 @@ function lab_modal_body(Mo, X, Y, W, measure) {
 				cr_plain("ESTADÍSTICA", X, ty, "#8cd9f8", 7, "left", "middle", "crs"); cr_plain("BASE → CON ROL", X + W * 0.42, ty, "#8cd9f8", 7, "left", "middle", "crs");
 				for (var i = 0; i < array_length(rows); i++) {
 					var r = rows[i], ly = ty + 18 + i * 18;
+					ui_mark("rs_" + string(i), X - 2, ly - 8, W + 4, 16);
 					var up = string_char_at(r[3], 1) == "+" && string_copy(r[3], 1, 3) != "+0%", dn = string_char_at(r[3], 1) == "-";
 					cr_plain(r[0], X, ly, "#efe6ff", 8, "left", "middle", "crs");
 					cr_plain(r[1] + " → " + r[2], X + W * 0.42, ly, "#ffffff", 8, "left", "middle", "crs");

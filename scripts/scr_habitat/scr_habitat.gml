@@ -661,7 +661,3 @@ function hab_fauna(dt) {
 	}
 }
 
-// ---------- pendientes de la fase 8 (recorrido, tutorial y manual) ----------
-function lab_tour_start() {}
-function lab_tour_draw(vw, vh) {}
-function lab_tour_action(parts) {}

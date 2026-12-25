@@ -16,7 +16,7 @@ function habitat_draw(vw, vh) {
 	cv_reset_transform();
 	hab_topbar(vw);
 	hab_status(vw);
-	var hy = hab_wild_pet() != undefined ? hab_tame_panel(vw) : hab_hint(vw);
+	var hy = (hab_wild_pet() != undefined || global.tour.tame) ? hab_tame_panel(vw) : hab_hint(vw);
 	hab_rail(vh);
 	if (ST.habitatTrayOpen) hab_tray(vw, vh);
 	hab_ctx_draw(vw, vh);
@@ -71,7 +71,7 @@ function hab_status(vw) {
 	var thr = array_length(ST.habitatParasites) > 0, w = 178 + (thr ? 104 : 0);
 	cv_font("ps2p", 8);
 	for (i = 0; i < 5; i++) w += cv_measure_text(P[i][0]) + (P[i][1] != "" ? 30 : 0);
-	px_box(84, 80, w, 29, "rgba(11,19,33,0.82)");
+	px_box(84, 80, w, 29, "rgba(11,19,33,0.82)"); ui_mark("h_estado", 84, 80, w, 29);
 	ui_text("PLACA HOGAR", 97, 91, "#ffd45e", 8);
 	fill_r(193, 91, 48, 8, "#0a0611"); fill_r(195, 93, round(44 * vit / 100), 4, vit < 40 ? "#ff576d" : (vit < 70 ? "#f3c349" : "#4ddb8f"));
 	var px = 252;
@@ -95,6 +95,7 @@ function hab_hint(vw) {
 	}
 	if (vw < 940) return 116;
 	var L = ui_wrap(t, "ps2p", 8, 330), h = array_length(L) * 13 + 16;
+	ui_mark("h_pista", vw - 372, 80, 360, h);
 	fill_r(vw - 372, 80, 360, h, "#34195d"); fill_r(vw - 370, 82, 356, h - 4, "rgba(8,15,27,0.92)");
 	for (var i = 0; i < array_length(L); i++) ui_text(L[i], vw - 192, 90 + i * 13, c, 8, "center");
 	return 80 + h + 8;
@@ -103,7 +104,7 @@ function hab_hint(vw) {
 // ---------- muelle lateral ----------
 function hab_rail(vh) {
 	var R = global.HAB_RAIL, st = min(52, floor((vh - 104 - 16) / 10.4)), S = min(46, st - 6), Y = 88, H = st * 10 + 24, tip = "", ty = 0;
-	ui_btn(12, Y, 64, H, "hab:none");
+	ui_btn(12, Y, 64, H, "hab:none"); ui_mark("muelle", 12, Y, 64, H);
 	fill_r(12, Y, 64, H, "#0a0611"); fill_r(15, Y + 3, 58, H - 6, "rgba(11,19,33,.82)");
 	var yy = Y + 9;
 	for (var i = 0; i < array_length(R); i++) { var b = R[i];
@@ -209,7 +210,7 @@ function hab_hscroll(key, X, Y, W, H, cw) {
 	if (mx > 0) { var tw = max(40, W * W / cw); fill_r(X, Y + H - 6, W, 6, "#0a0611"); fill_r(X + (W - tw) * s / mx, Y + H - 5, tw, 4, "#532991"); }
 }
 function hab_tray_frame(X, Y, W, H, cat) {
-	ui_btn(X, Y, W, H, "hab:none");
+	ui_btn(X, Y, W, H, "hab:none"); ui_mark("bandeja", X, Y, W, H);
 	px_box(X, Y, W, H, "rgba(11,19,33,0.92)");
 	ui_text(global.HAB_TRAY[$ cat], X + 13, Y + 18, "#ffd45e", 8);
 	if (cat == "crops") { var N = [["crops", "Cultivos", 88], ["grass", "Pasto", 64], ["tree", "Árbol", 64]], px = X + 79;
@@ -268,15 +269,17 @@ function hab_pet_icon(f, cx, cy, S) {
 
 // ---------- domesticación ----------
 function hab_tame_panel(vw) {
-	var w = hab_wild_pet(), X = vw - 346, Y = 80, iso = hab_enclosure_at(w.x, w.y) != undefined, tx = iso ? "AISLADO" : "SUELTO";
-	ui_btn(X, Y, 330, 163, "hab:none");
+	var w = hab_wild_pet(), ej = w == undefined;   // sin cría salvaje, el recorrido enseña la ficha con un ejemplo
+	if (ej) w = { name: "Protozoo feroz", maxLevel: 15, hp: 100, maxHp: 100, tameAttemptsLeft: 5 };
+	var X = vw - 346, Y = 80, iso = ej || hab_enclosure_at(w.x, w.y) != undefined, tx = iso ? "AISLADO" : "SUELTO";
+	ui_btn(X, Y, 330, 163, "hab:none"); ui_mark("h_doma", X, Y, 330, 163);
 	fill_r(X - 3, Y - 3, 336, 169, "#0a0611"); fill_r(X, Y, 330, 163, "#ffd45e"); fill_r(X + 3, Y + 3, 324, 157, "#28124a");
 	ui_text("CRÍA SALVAJE", X + 15, Y + 18, "#ffd45e", 9);
 	fill_r(X + 243, Y + 14, 72, 18, "#0a0611"); fill_r(X + 244, Y + 15, 70, 16, iso ? "#084c3c" : "#4a0715"); ui_text(tx, X + 279, Y + 23, iso ? "#4ddb8f" : "#faa7af", 8, "center", "ps2p", "middle");
 	ui_text(string_upper(w.name) + " (MÁX NV." + string(w.maxLevel) + ")", X + 15, Y + 41, "#ffffff", 9);
 	ui_text("SALUD (BÁJALA CON CLIC)", X + 15, Y + 59, "#a586d3", 8); ui_text(string(ceil(w.hp)) + "/" + string(w.maxHp), X + 315, Y + 59, "#ff576d", 8, "right");
 	ui_bar(X + 15, Y + 71, 300, 8, w.hp / w.maxHp, "#ff576d");
-	ui_text("PROB: " + string(hab_tame_chance(w)) + "%", X + 15, Y + 87, "#8cd9f8", 8); ui_text("INTENTOS: " + string(w.tameAttemptsLeft) + "/5", X + 315, Y + 87, "#ffd45e", 8, "right");
+	ui_text("PROB: " + string(ej ? 10 : hab_tame_chance(w)) + "%", X + 15, Y + 87, "#8cd9f8", 8); ui_text("INTENTOS: " + string(w.tameAttemptsLeft) + "/5", X + 315, Y + 87, "#ffd45e", 8, "right");
 	px_button(X + 15, Y + 104, 300, 44, "[T] DOMESTICAR", "#ffd45e", "#281b04", "hab:tame", true, 11);
 	return Y + 176;
 }

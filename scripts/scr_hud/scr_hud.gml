@@ -726,6 +726,7 @@ function returnToLab() {
 function ui_action(act) {
 	var p = runPlayer();
 	var parts = string_split(act, ":");
+	tour_pulsado(act);
 	switch (parts[0]) {
 		case "orgup": org_upgrade(parts[1]); break;
 		case "hud":
