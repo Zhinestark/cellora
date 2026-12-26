@@ -149,3 +149,114 @@ function habitat_prueba_paso() {
 	if (f == 1160) { habitat_toggle(false); show_debug_message("HAB fauna=" + string(array_length(h.fauna)) + " cultivos=" + string(array_length(h.crops)) + " muros=" + string(array_length(h.walls))); }
 	if (f == 1180) game_end();
 }
+
+/// -botones: pulsa como un jugador lo que se ve en pantalla (siempre lo menos pulsado) en el laboratorio, la tienda, el hábitat,
+/// el tutorial y las partidas, con las compras incluidas. No toca la partida guardada. -clics=N y -semilla=N opcionales.
+function botones_iniciar() {
+	global.botones = { n: 0, total: 6000, cuenta: {}, fallos: {}, nf: 0, enPartida: 0, partidas: 0, reinicios: 0, modo: "", solo: false };
+	for (var a = 1; a <= parameter_count(); a++) { var s = parameter_string(a);
+		if (string_pos("-clics=", s) == 1) global.botones.total = real(string_delete(s, 1, 7));
+		if (s == "-solopartida") global.botones.solo = true;   // encadena partidas y tutoriales con cada rol, dificultad y personaje
+		if (string_pos("-semilla=", s) == 1) random_set_seed(real(string_delete(s, 1, 9))); }
+}
+function botones_fallo(donde, e) {
+	var B = global.botones, k = e.message + (array_length(e.stacktrace) > 0 ? " " + e.stacktrace[0] : "");
+	B.nf++;
+	if (B.fallos[$ k] != undefined) { B.fallos[$ k]++; return; }
+	B.fallos[$ k] = 1;
+	show_debug_message("ERROR [" + donde + "] rol=" + ST.custom.role + " dif=" + ST.difficulty + " mapa=" + ST.mapTheme + " tutorial=" + string(global.tut.active) + "\n" + e.longMessage);
+}
+function botones_fondos() {   // recursos para poder comprarlo todo
+	PF.dna = 60000; PF.gems = 9000; PF.cosmeticShards = 900; PF.techComponents = 60;
+	var R = lab_race_all(), I = PF.inventory, i;
+	for (i = 0; i < array_length(R); i++) { PF.raceCards[$ R[i]] = 40; if (random(1) < 0.4 && !arr_includes(PF.unlockedRaces, R[i])) array_push(PF.unlockedRaces, R[i]); }
+	I.infectors = 5; I.enclosures = 2; I.treeSeeds = 3;
+	if (array_length(I.eggs) < 3) array_push(I.eggs, { id: "eb" + string(irandom(99999)), species: choose("rotifer", "tardigrade", "diatom"), name: "Huevo" }, { id: "ew" + string(irandom(99999)), species: choose("euglena", "volvox", "wild_macrophage"), name: "Huevo", isWild: true });
+	var Q = PF.quests; for (i = 0; i < array_length(Q); i++) if (random(1) < 0.5) Q[i].progress = Q[i].target;
+	var RQ = PF.roleQuests, rk = struct_get_names(RQ);
+	for (i = 0; i < array_length(rk); i++) if (random(1) < 0.4) { var rq = RQ[$ rk[i]]; if (!is_struct(rq)) continue; rq.progress = 99999; if (is_struct(rq[$ "extra"])) { var xk = struct_get_names(rq.extra); for (var j = 0; j < array_length(xk); j++) if (is_struct(rq.extra[$ xk[j]])) rq.extra[$ xk[j]].progress = 99999; } }
+	if (random(1) < 0.3) shopState().freeAt = 0;
+	if (random(1) < 0.3) shopState().dealsBought = [];
+}
+function botones_revisa(act) {   // cuentas que nunca pueden salir mal
+	var V = [["dna", PF.dna], ["gems", PF.gems], ["xp", PF.xp], ["level", PF.level], ["shards", sget(PF, "cosmeticShards", 0)], ["tech", sget(PF, "techComponents", 0)], ["infectors", PF.inventory.infectors], ["enclosures", PF.inventory.enclosures]];
+	for (var i = 0; i < array_length(V); i++) { var q = V[i]; if (!is_numeric(q[1]) || is_nan(q[1]) || q[1] < 0) botones_fallo(act, { message: "saldo malo " + q[0], longMessage: q[0] + "=" + string(q[1]), stacktrace: [] }); }
+}
+function botones_clave(act) {   // agrupa los que llevan un número final para contar
+	var P = string_split(act, ":"), n = array_length(P);
+	return (n > 2 && string_digits(P[n - 1]) == P[n - 1]) ? P[0] + ":" + P[1] + ":#" : act;
+}
+function botones_paso() {
+	var B = global.botones, i, act = "", M = ST.mouse;
+	global.selftest = 0;
+	if (B.n >= B.total || (B.n > 0 && B.n mod 3000 == 0)) {
+		var K = struct_get_names(B.cuenta), txt = ""; array_sort(K, true);
+		for (i = 0; i < array_length(K); i++) txt += K[i] + "=" + string(B.cuenta[$ K[i]]) + "  ";
+		show_debug_message("BOTONES " + txt);
+		if (B.n < B.total) { B.n++; return; }
+		show_debug_message("BOTONES FIN clics=" + string(B.n) + " botones=" + string(array_length(K)) + " partidas=" + string(B.partidas) + " reinicios=" + string(B.reinicios) + " escuadron=" + string(sget(B, "esq", 0)) + " fallos=" + string(B.nf) + " distintos=" + string(struct_names_count(B.fallos)));
+		game_end(); return;
+	}
+	if (B.n mod 1500 == 0) window_set_size(choose(1280, 1024, 1600, 900), choose(720, 640, 900));   // el jugador cambia la ventana
+	var md = global.tut.active ? "tutorial" : (ST.mode == "lobby" ? (ST.habitatMode ? "habitat" : "lab:" + global.lab.tab) : ST.mode);
+	try {
+		if (ST.mode == "lobby") {
+			B.enPartida = 0;
+			if (B.n mod 60 == 0) botones_fondos();
+			if (B.n mod 400 == 399) { act = "recarga"; syncHabitatFaunaToProfile(); global.profile = perfil_normalizar(json_parse(json_stringify(PF))); }   // como cerrar y volver a abrir
+			if (B.solo) {
+				var RL = ["engineer", "scout", "harvester", "hunter"], DF = ["extinction", "normal", "nightmare", "hard"], RZ = lab_race_all(), np = B.partidas;
+				act = "empezar"; global.reveal = undefined; global.lab.modal = undefined; ST.habitatMode = false; PF.starter = true;
+				ST.custom.race = RZ[np mod 11]; ST.custom.role = RL[np mod 4]; ST.difficulty = DF[(np div 4 + np) mod 4];
+				if (np mod 5 == 4) tutorial_start(); else startMatch();
+				B.n++; return;   // los botones en pantalla aún son los del laboratorio
+			}
+			if (random(1) < 0.1) { var S = struct_get_names(global.ui_scroll); for (i = 0; i < array_length(S); i++) global.ui_scroll[$ S[i]] = random(1) * 900; }
+		} else {
+			var p = runPlayer(), am = ST.allyMother, em = ST.enemyMother;
+			if (B.enPartida++ == 0) { B.partidas++; show_debug_message("BOTONES partida " + ST.custom.race + "/" + ST.custom.role + "/" + ST.difficulty + "/" + ST.mapTheme + (global.tut.active ? "/tutorial" : "")); }
+			if (p != undefined && ST.mode == "playing") {
+				p.hp = max(p.hp, p.maxHp * 0.6); p.skillCooldown = 0; p.toolCd = 0;
+				if (B.enPartida mod 20 == 0) { p.cargo = p.maxCargo; am.biomass += 300; if (ST.run != undefined) ST.run.skillPoints += 2; }
+				if (B.enPartida mod 45 == 0) { p.x = clamp(random_range(0, 1) < 0.4 ? em.x - 300 : random(global.WORLD_SIZE), 200, global.WORLD_SIZE - 200); p.y = clamp(random_range(0, 1) < 0.4 ? em.y + 300 : random(global.WORLD_SIZE), 200, global.WORLD_SIZE - 200); }
+				if (B.enPartida == 5 && !global.tut.active) am.biomass += 2500;
+				var esc = (B.enPartida div 25) mod 3;   // por ratos: junto a una unidad aliada, junto a una obra propia o suelto
+				if (esc == 0) { var mn = nearestRecruitableMinion(p); if (mn == undefined) for (i = 0; i < array_length(ST.minions); i++) if (ST.minions[i].team == "ally" && sget(ST.minions[i], "squadOwnerId", undefined) == undefined) mn = ST.minions[i]; if (mn != undefined) { p.x = mn.x + 30; p.y = mn.y; } }
+				if (esc == 1 && p.role == "engineer") { var OA = org_alive("ally"); if (array_length(OA) > 0) { var oa = OA[(B.enPartida div 75) mod array_length(OA)]; p.x = oa.x + 40; p.y = oa.y; for (i = 0; i < array_length(OA); i++) if (OA[i].type == "warehouse") OA[i].storedBiomass = 300; } else { p.x = am.x + 200; p.y = am.y; } }
+				p.vx = random_range(-300, 300); p.vy = random_range(-300, 300);
+				if (B.enPartida mod 40 == 12) array_push(ST.minions, minion_new(p.x + 50, p.y, "ally"), minion_new(p.x - 50, p.y, "ally"), minion_new(p.x, p.y + 60, "ally"));
+				if (B.enPartida mod 80 == 12) for (i = 0; i < array_length(ST.minions); i++) if (ST.minions[i].team == "ally" && array_length(squadMinionsFor(p)) < 2) recruitMinion(ST.minions[i], p, choose("hunter", "harvester"));
+				if (B.enPartida == 500 && !global.tut.active) { act = "final"; if (random(1) < 0.5) am.hp = -9999; else em.hp = -9999; }
+				repeat (4) if (ST.mode == "playing") { act = "mundo"; ST.timeElapsed += 0.05; juego_mundo_paso(0.05); }
+			}
+		}
+		if (global.lab.editName && random(1) < 0.2) { act = "nombre"; keyboard_string = choose("", "Ñandú 7", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"); lab_name_end(); }
+		// el botón visible menos pulsado
+		var L = global.ui_prev, best = undefined, bv = 999999;
+		for (i = 0; i < array_length(L); i++) { var b = L[i];
+			if (!b.en || b.w < 2 || b.act == "lab:copy" || string_pos("lab:idioma:", b.act) == 1) continue;   // ni portapapeles ni idioma
+			var cx = b.x + b.w * random_range(0.1, 0.9), cy = b.y + b.h * random_range(0.1, 0.9), hit = ui_hit(cx, cy);
+			if (hit != b || cx < 0 || cy < 0 || cx > view_w() || cy > view_h()) continue;
+			var v = sget(B.cuenta, botones_clave(b.act), 0) + random(1.5);
+			if (b.act == "lab:reset") v = v * 60 + 40;
+			else if (string_pos("ini:train", b.act) == 1 || b.act == "lab:tutorial") v = v * 25 + 15;
+			else if (arr_includes(["hab:exit", "hud:lab", "tut:exit", "tour:exit", "tour:skip", "end:lab"], b.act)) v = v * 12 + 6;
+			else if (b.act == "lob:play") v = v * 4;
+			if (v < bv) { bv = v; best = { act: b.act, x: cx, y: cy }; } }
+		if (best != undefined && random(1) < 0.8) { M.x = best.x; M.y = best.y; act = best.act; }
+		else { M.x = random(view_w()); M.y = random(view_h()); var o = ui_hit(M.x, M.y); act = o != undefined ? (o.en ? o.act : "apagado") : "fondo:" + md; }
+		if (act != "lab:copy" && string_pos("lab:idioma:", act) != 1) {
+			var k = botones_clave(act); B.cuenta[$ k] = sget(B.cuenta, k, 0) + 1;
+			var res = global.reset_t;
+			input_clic(M); M.down = false;
+			if (act == "lab:reset") { if (res < 0) { input_clic(M); } B.reinicios++; global.lab.tab = "play"; }
+		}
+		if (ST.mode == "lobby" && ST.habitatMode && random(1) < 0.1) { act = "teclas del hábitat"; switch (irandom(3)) { case 0: hab_drop_food(); break; case 1: hab_tame(); break; case 2: hab_paint(M.x, M.y); break; case 3: var ho = array_concat(PF.habitat.crops, PF.habitat.trees), hq = array_length(ho) > 0 ? ho[irandom(array_length(ho) - 1)] : { x: 0, y: 0 }; ST.habitatTool = "interact"; hab_ctx_open(hq.x, hq.y); } }
+		if (ST.mode == "playing" && random(1) < 0.1) { var p3 = runPlayer(); act = "teclas de partida"; if (p3 != undefined) switch (irandom(4)) { case 0: skl_toggle(); break; case 1: fireInfectorDart(p3); break; case 2: triggerDash(p3); break; case 3: passMassToAlly(p3); break; case 4: pressRoleToolButton(p3); } }
+		if (ST.mode == "playing" && random(1) < 0.1) { var p4 = runPlayer(); if (array_length(squadMinionsFor(p4)) > 0) { global.sq_open = true; B.esq = sget(B, "esq", 0) + 1; } }   // después del clic, que pliega el panel
+		botones_revisa(act);
+	} catch (e) { botones_fallo(act, e); }
+	B.n++;
+	if (md != B.modo) { B.modo = md; B.foto = B.n + 25; }
+	if (B.n == sget(B, "foto", -1) && sget(B, "nfotos", 0) < 40) { B.nfotos = sget(B, "nfotos", 0) + 1; screen_save("botones_" + string(B.nfotos) + "_" + string_replace_all(md, ":", "_") + ".png"); }
+}

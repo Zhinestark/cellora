@@ -34,7 +34,7 @@ function audio_iniciar() {
 	global.snd_puff_buf = b;
 	if (global.audio_cfg.muted) audio_master_gain(0);
 }
-function audio_guardar_cfg() { archivo_guardar_texto("audio.json", json_stringify(global.audio_cfg)); }
+function audio_guardar_cfg() { if (global.selftest < 0) archivo_guardar_texto("audio.json", json_stringify(global.audio_cfg)); }
 function dB(d) { return power(10, d / 20); }
 
 /// Reproduce un efecto: o = { gain, cd, jit, key, prio, rate, delay, duck, hold }

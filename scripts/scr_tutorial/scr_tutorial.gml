@@ -202,7 +202,7 @@ function tut_prueba_paso() {
 		if (P.r > 0) screen_save("selftest_tut_fin.png");
 		if (P.r >= 4) { show_debug_message("TUTORIAL FIN"); game_end(); return; }
 		show_debug_message("TUTORIAL rol " + RL[P.r]);
-		ST.custom.role = RL[P.r]; P.r++; P.n = 0; P.last = -1; tutorial_start(); return;
+		ST.custom.role = RL[P.r]; var DF = ["extinction", "hard", "nightmare", "normal"]; ST.difficulty = DF[P.r]; P.r++; P.n = 0; P.last = -1; tutorial_start(); return;   // en alta salen mascotas contaminadas sin virus dueño
 	}
 	var p = runPlayer(), s = T.steps[T.i];
 	if (T.i != P.last) { P.last = T.i; P.n = 0; show_debug_message("TUTORIAL paso " + string(T.i) + " " + s.t); }

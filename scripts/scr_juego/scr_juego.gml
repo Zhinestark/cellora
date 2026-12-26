@@ -10,7 +10,7 @@ function juego_iniciar() {
 	audio_iniciar();
 	fog_init();
 	global.hudTick = 0;
-	global.selftest = -1; global.estres = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
+	global.selftest = -1; global.estres = undefined; global.botones = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;
 		if (parameter_string(i) == "-ritmo") { global.selftest = 0; global.ritmo = { f: 0, fr: 0, t0: 0, t1: 0 }; }
@@ -20,6 +20,7 @@ function juego_iniciar() {
 		if (parameter_string(i) == "-portada") { global.selftest = 0; global.prueba_po = true; }
 		if (parameter_string(i) == "-idiomas") { global.selftest = 0; global.prueba_idi = true; }
 		if (string_copy(parameter_string(i), 1, 8) == "-idioma=") idi = string_delete(parameter_string(i), 1, 8);
+		if (parameter_string(i) == "-botones") { global.selftest = 0; botones_iniciar(); }
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
 	if (global.selftest >= 0) exception_unhandled_handler(function(e) { show_debug_message("ERROR " + e.longMessage); return 1; });   // en las pruebas, el fallo sale por la consola
@@ -80,6 +81,7 @@ function juego_paso() {
 	audio_paso();
 	if (global.ritmo != undefined) ritmo_paso();
 	else if (global.estres != undefined) estres_paso();
+	else if (global.botones != undefined) botones_paso();
 	else if (global.prueba_hab) habitat_prueba_paso();
 	else if (global.prueba_tut) tut_prueba_paso();
 	else if (global.prueba_rec) rec_prueba_paso();

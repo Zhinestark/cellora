@@ -142,7 +142,7 @@ function updateContaminados(dt) {
 			}
 		}
 		if (goal == undefined) {   // acompaña a su virus, cada mascota en su sitio; la exploradora va por delante
-			var gap = sget(home, "radius", 24) + p.radius + 30, fwd = (p.role == "scout" && alive) ? 240 : 0, ang = alive ? o.angle : 0;
+			var gap = sget(home, "radius", 24) + p.radius + 30, fwd = (p.role == "scout" && alive) ? 240 : 0, ang = o != undefined ? sget(o, "angle", 0) : 0;   // sin virus rivales su dueña es la Madre, que no tiene ángulo
 			goal = { x: home.x + cos(ang) * fwd + cos(a) * gap, y: home.y + sin(ang) * fwd + sin(a) * gap }; stp = 12;
 		}
 		var dx = goal.x - p.x, dy = goal.y - p.y, dd = point_distance(0, 0, dx, dy);

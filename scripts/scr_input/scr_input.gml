@@ -19,24 +19,7 @@ function input_paso() {
 	if (ST.mode == "lobby" && !ST.habitatMode && keyboard_check_pressed(vk_escape) && !typing) { if (global.reveal != undefined) reveal_action("bg"); else if (global.lab.modal != undefined) lab_modal_close(); }
 
 	// clic: primero los botones del HUD
-	if (mouse_check_button_pressed(mb_left)) {
-		var b = ui_hit(M.x, M.y), pre = b != undefined ? string_split(b.act, ":")[0] : "";
-		if (ST.mode == "playing") {   // un clic fuera pliega el escuadrón y cierra los ajustes de la interfaz
-			if (global.sq_open && pre != "sq") global.sq_open = false;
-			if (global.hud_cfg_open && pre != "hcfg" && pre != "hud") global.hud_cfg_open = false;
-		}
-		if (b != undefined) { if (b.en) { sfx_play("click"); ui_action(b.act); } }
-		else if (ST.mode == "lobby" && ST.habitatMode) habitat_click(M.x, M.y);
-		else if (ST.mode == "lobby") { lab_name_end(); global.lab.diffOpen = false; }
-		else if (ST.mode == "playing" && ST.endInfo == undefined) {
-			var p = runPlayer();
-			if (p != undefined) {
-				if (ST.placingOrganType != undefined) placeOrganAt(p);
-				else if (ST.placingRoleTool != undefined) placeRoleToolAt(p);
-				else M.down = true;
-			}
-		}
-	}
+	if (mouse_check_button_pressed(mb_left)) input_clic(M);
 	if (mouse_check_button_released(mb_left)) M.down = false;
 	if (ST.mode != "playing" || ST.endInfo != undefined) { M.down = false; return; }
 	var p2 = runPlayer();
@@ -54,5 +37,24 @@ function input_paso() {
 	else {
 		var T = ["turret", "heal", "", "colony", "heavy", "wall", "warehouse"];
 		for (var i = 0; i < 7; i++) if (T[i] != "" && keyboard_check_pressed(ord(string(i + 1)))) { selectOrganToPlace(T[i]); break; }
+	}
+}
+/// Un clic en (M.x, M.y): primero los botones y, si no hay ninguno, el mundo
+function input_clic(M) {
+	var b = ui_hit(M.x, M.y), pre = b != undefined ? string_split(b.act, ":")[0] : "";
+	if (ST.mode == "playing") {   // un clic fuera pliega el escuadrón y cierra los ajustes de la interfaz
+		if (global.sq_open && pre != "sq") global.sq_open = false;
+		if (global.hud_cfg_open && pre != "hcfg" && pre != "hud") global.hud_cfg_open = false;
+	}
+	if (b != undefined) { if (b.en) { sfx_play("click"); ui_action(b.act); } }
+	else if (ST.mode == "lobby" && ST.habitatMode) habitat_click(M.x, M.y);
+	else if (ST.mode == "lobby") { lab_name_end(); global.lab.diffOpen = false; }
+	else if (ST.mode == "playing" && ST.endInfo == undefined) {
+		var p = runPlayer();
+		if (p != undefined) {
+			if (ST.placingOrganType != undefined) placeOrganAt(p);
+			else if (ST.placingRoleTool != undefined) placeRoleToolAt(p);
+			else M.down = true;
+		}
 	}
 }
