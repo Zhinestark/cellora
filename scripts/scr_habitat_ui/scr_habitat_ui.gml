@@ -83,7 +83,7 @@ function hab_status(vw) {
 }
 /// Pista según la herramienta (arriba a la derecha). Devuelve hasta dónde llega, para poner debajo los avisos.
 function hab_hint(vw) {
-	var t = "WASD MOVER · CLIC COSECHAR/DISPARAR · [F] ALIMENTAR · [T] DOMESTICAR", c = "#8cd9f8", df;
+	var t = global.IS_TOUCH ? "" : "WASD MOVER · CLIC COSECHAR/DISPARAR · [F] ALIMENTAR · [T] DOMESTICAR", c = "#8cd9f8", df;
 	if (array_length(ST.habitatParasites) > 0) { t = "¡PARÁSITOS INVASORES! HAZ CLIC PARA DISPARARLES O DEJA QUE TUS DEFENSORES ACTÚEN"; c = "#faa7af"; }
 	else switch (ST.habitatTool) {
 		case "place_enclosure": t = "MODO CORRAL: CLIC EN LA PLACA PARA COLOCAR BARRERA DE AISLAMIENTO"; c = "#4fc1ee"; break;
@@ -93,6 +93,7 @@ function hab_hint(vw) {
 		case "wall": t = "MODO MURO: ARRASTRA PARA LEVANTAR BLOQUES (" + string(WALL_COST) + " ADN CADA UNO)"; c = "#4fc1ee"; break;
 		case "erase": t = "MODO QUITAR: CLIC SOBRE CORRAL, CULTIVO, PASTO O DECORACIÓN PARA GUARDARLO"; c = "#ff8fa9"; break;
 	}
+	if (t == "") return 80;
 	if (vw < 940) return 116;
 	var L = ui_wrap(t, "ps2p", 8, 330), h = array_length(L) * 13 + 16;
 	ui_mark("h_pista", vw - 372, 80, 360, h);
@@ -204,7 +205,7 @@ function hab_tray(vw, vh) {
 /// Desplazamiento horizontal con la rueda
 function hab_hscroll(key, X, Y, W, H, cw) {
 	var s = ui_scroll_get(key), M = ST.mouse, mx = max(0, cw - W);
-	if (point_in_rectangle(M.x, M.y, X, Y - 40, X + W, Y + H)) { if (mouse_wheel_down()) s += 90; if (mouse_wheel_up()) s -= 90; }
+	if (point_in_rectangle(M.x, M.y, X, Y - 40, X + W, Y + H)) { if (mouse_wheel_down()) s += 90; if (mouse_wheel_up()) s -= 90; s -= global.tac.ddx; }
 	s = clamp(s, 0, mx);
 	global.ui_scroll[$ key] = s;
 	if (mx > 0) { var tw = max(40, W * W / cw); fill_r(X, Y + H - 6, W, 6, "#0a0611"); fill_r(X + (W - tw) * s / mx, Y + H - 5, tw, 4, "#532991"); }
@@ -403,6 +404,6 @@ function habitat_input() {
 		else if (ST.habitatTool != "interact") ST.habitatTool = "interact";
 		else { habitat_toggle(false); return; }
 	}
-	if (!mouse_check_button(mb_left)) ST.habDrag = false;
+	if (!mouse_check_button(mb_left) || global.IS_TOUCH) ST.habDrag = false;
 	else if (ST.habDrag && !mouse_check_button_pressed(mb_left) && ui_hit(ST.mouse.x, ST.mouse.y) == undefined) hab_paint(ST.mouse.x, ST.mouse.y);
 }

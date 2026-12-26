@@ -202,6 +202,7 @@ function cr_bar(xx, yy, w, h, frac, col, bg = "#140828") {
 global.ui_scroll = {};
 global.ui_clip = undefined;
 global.ui_clip_stack = [];
+function ui_scissor(xx, yy, w, h) { var k = global.GUI_K; gpu_set_scissor(max(0, floor(xx * k)), max(0, floor(yy * k)), max(1, ceil(w * k)), max(1, ceil(h * k))); }
 function ui_clip_begin(xx, yy, w, h) {
 	var C = global.ui_clip;
 	if (C != undefined) {
@@ -210,13 +211,13 @@ function ui_clip_begin(xx, yy, w, h) {
 		xx = max(xx, C[0]); yy = max(yy, C[1]); w = max(0, x2 - xx); h = max(0, y2 - yy);
 	} else array_push(global.ui_clip_stack, undefined);
 	global.ui_clip = [xx, yy, w, h];
-	gpu_set_scissor(max(0, floor(xx)), max(0, floor(yy)), max(1, ceil(w)), max(1, ceil(h)));
+	ui_scissor(xx, yy, w, h);
 }
 function ui_clip_end() {
 	var P = array_length(global.ui_clip_stack) > 0 ? array_pop(global.ui_clip_stack) : undefined;
 	global.ui_clip = P;
-	if (P == undefined) gpu_set_scissor(0, 0, max(1, display_get_gui_width()), max(1, display_get_gui_height()));
-	else gpu_set_scissor(max(0, floor(P[0])), max(0, floor(P[1])), max(1, ceil(P[2])), max(1, ceil(P[3])));
+	if (P == undefined) ui_scissor(0, 0, display_get_gui_width(), display_get_gui_height());
+	else ui_scissor(P[0], P[1], P[2], P[3]);
 }
 /// Panel desplazable: devuelve el desplazamiento actual (px). Aplica la rueda del ratón si el cursor está encima.
 function ui_scroll_get(key) {
@@ -230,6 +231,7 @@ function ui_scroll_update(key, xx, yy, w, h, contentH, inModal = false) {
 	if (point_in_rectangle(M.x, M.y, xx, yy, xx + w, yy + h) && (inModal || !lab_modal_open())) {
 		if (mouse_wheel_down()) s += 60;
 		if (mouse_wheel_up()) s -= 60;
+		s -= global.tac.ddy;
 	}
 	s = clamp(s, 0, max(0, contentH - h));
 	global.ui_scroll[$ key] = s;

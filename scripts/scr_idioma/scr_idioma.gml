@@ -232,7 +232,7 @@ function fb_clase(str, key) {
 function fb_font(clase, key, px) {
 	var z = round(px * (key == "lilita" ? 1 : 1.25)), fid = "fb" + string(clase) + "_" + string(z), f = global.cv_fonts[? fid];
 	if (f == undefined) {
-		f = font_add(global.FB_FONTS[clase], z * 0.75, false, false, 32, 0xFFFF);
+		f = font_add(global.FB_FONTS[clase], z * 0.75 * global.GUI_K, false, false, 32, 0xFFFF);
 		if (f == -1) f = cv_get_font(key, px);
 		global.cv_fonts[? fid] = f;
 	}

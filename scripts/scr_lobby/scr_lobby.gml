@@ -189,7 +189,7 @@ function lab_tab_play(X, Y, W, H) {
 	if (rq > 0) { cr_rrect(X + sw - 20, Y + 4, 16, 16, 8, "#ff576d"); cr_plain(string(rq), X + sw - 12, Y + 12, "#fff", 8, "center", "middle", "crs"); }
 	// columna derecha
 	var rx = X + round(W * 0.52), rw = X + W - rx;
-	cr_plain("ENTER · JUGAR · M · SONIDO", rx + rw / 2, Y + 4, "#c5b4ec", 7, "center", "top", "crs");
+	if (!global.IS_TOUCH) cr_plain("ENTER · JUGAR · M · SONIDO", rx + rw / 2, Y + 4, "#c5b4ec", 7, "center", "top", "crs");
 	var R = global.RACES[$ ST.custom.race], RO = global.ROLES[$ ST.custom.role];
 	var by = Y + 30;
 	ui_mark("titulo", rx, by, rw, 40);
@@ -803,7 +803,7 @@ function lobby_action(parts) {
 	switch (parts[1]) {
 		case "tab": L.tab = parts[2]; L.modal = undefined; sfx_play("tab"); break;
 		case "diff": L.diffOpen = !L.diffOpen; break;
-		case "name": if (!L.editName) { L.editName = true; keyboard_string = PF.name; } break;
+		case "name": if (!L.editName) { L.editName = true; keyboard_string = PF.name; if (os_type == os_android || os_type == os_ios) keyboard_virtual_show(kbv_type_default, kbv_returnkey_done, kbv_autocapitalize_none, false); } break;
 		case "poke": ST.scopeAnim.hitFlash = 0.4; sfx_play("bounce"); break;
 		case "more": lab_modal("more"); break;
 		case "rolestats": lab_modal("rolestats", { w: 520 }); break;

@@ -4,13 +4,15 @@ function juego_iniciar() {
 	cv_init();
 	gpu_set_texfilter(false);
 	datos_cargar();
+	for (var j = 1; j <= parameter_count(); j++) if (parameter_string(j) == "-movil") { global.IS_TOUCH = true; global.tac.emu = true; window_set_size(1200, 540); }
+	if (global.IS_TOUCH && !global.tac.emu) application_surface_enable(false);   // todo se dibuja en la capa GUI: esa copia de pantalla entera sobraba
 	estado_crear();
 	global.profile = loadProfile();
 	pixel_init();
 	audio_iniciar();
 	fog_init();
 	global.hudTick = 0;
-	global.selftest = -1; global.muestrario = undefined; global.estres = undefined; global.botones = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
+	global.selftest = -1; global.muestrario = undefined; global.prueba_tac = undefined; global.estres = undefined; global.botones = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;
 		if (parameter_string(i) == "-muestrario") { global.selftest = 0; global.muestrario = 0; }
@@ -21,6 +23,7 @@ function juego_iniciar() {
 		if (parameter_string(i) == "-portada") { global.selftest = 0; global.prueba_po = true; }
 		if (parameter_string(i) == "-idiomas") { global.selftest = 0; global.prueba_idi = true; }
 		if (string_copy(parameter_string(i), 1, 8) == "-idioma=") idi = string_delete(parameter_string(i), 1, 8);
+		if (parameter_string(i) == "-tactil") { global.selftest = 0; global.prueba_tac = 0; }
 		if (parameter_string(i) == "-botones") { global.selftest = 0; botones_iniciar(); }
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
@@ -63,6 +66,7 @@ function juego_mundo_paso(dt) {
 function juego_paso() {
 	global.t_ini = get_timer();
 	global.PIXEL_BUDGET = 0;
+	if (global.IS_TOUCH) tac_pantalla();
 	atlas_revisar();
 	var dt = clamp(delta_time / 1000000, 0, 0.05);
 	global.ui_prev = global.ui_btns;
@@ -82,7 +86,8 @@ function juego_paso() {
 	starter_guard();
 	hud_tick(dt);
 	audio_paso();
-	if (global.ritmo != undefined) ritmo_paso();
+	if (global.prueba_tac != undefined) tac_prueba_paso();
+	else if (global.ritmo != undefined) ritmo_paso();
 	else if (global.estres != undefined) estres_paso();
 	else if (global.botones != undefined) botones_paso();
 	else if (global.prueba_hab) habitat_prueba_paso();
@@ -132,7 +137,15 @@ function juego_dibujar() {
 	if (global.portada.on) { portada_draw(view_w(), view_h()); cv_reset_transform(); return; }
 	if (ST.mode == "playing" || ST.mode == "gameover") {
 		var tR = get_timer();
-		renderGameplay();
+		if (global.IS_TOUCH && global.tac.k < 1) {   // el mundo con menos píxeles y estirado; la interfaz sigue nítida
+			var kk = global.GUI_K * global.tac.k, MC = global.tac.lienzo, mw = ceil(view_w() * kk), mh = ceil(view_h() * kk);
+			if (MC != undefined && (MC.w != mw || MC.h != mh)) { if (surface_exists(MC.surf)) surface_free(MC.surf); MC = undefined; }
+			if (MC == undefined) { MC = cv_canvas_k(view_w(), view_h(), kk); global.tac.lienzo = MC; }
+			cv_target_push(MC, true); renderGameplay(); cv_target_pop();
+			gpu_set_blendenable(false); gpu_set_texfilter(true);
+			draw_surface_stretched(MC.surf, 0, 0, MC.w / kk, MC.h / kk);
+			gpu_set_texfilter(false); gpu_set_blendenable(true);
+		} else renderGameplay();
 		if (global.estres != undefined) global.estres.dib += get_timer() - tR;
 		if (global.perf_m != undefined) global.perf_m[$ "== dibujo"] = (global.perf_m[$ "== dibujo"] ?? 0) + get_timer() - tR;
 		hud_draw();

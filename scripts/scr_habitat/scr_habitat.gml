@@ -478,11 +478,12 @@ function habitat_paso(dt) {
 	var P = ST.habitatPlayer, K = ST.keys, cam = ST.habitatCam, R = global.HABITAT_RADIUS, i;
 	updateCellAnim(P.anim, dt);
 	var mx = (K.right ? 1 : 0) - (K.left ? 1 : 0), my = (K.down ? 1 : 0) - (K.up ? 1 : 0), ml = point_distance(0, 0, mx, my);
+	if (global.tac.hab) { mx = global.tac.dx; my = global.tac.dy; ml = 1; }
 	if (ml > 1) { mx /= ml; my /= ml; }
 	P.vx += (mx * 230 - P.vx) * min(1, 10 * dt); P.vy += (my * 230 - P.vy) * min(1, 10 * dt);
 	P.x += P.vx * dt; P.y += P.vy * dt;
 	hab_limit(P, P.radius + 12);
-	P.angle = arctan2(hab_wy(ST.mouse.y) - P.y, hab_wx(ST.mouse.x) - P.x);
+	if (global.tac.hab) P.angle = arctan2(my, mx); else if (!global.IS_TOUCH) P.angle = arctan2(hab_wy(ST.mouse.y) - P.y, hab_wx(ST.mouse.x) - P.x);
 	cam.x += (P.x - cam.x) * min(1, 7 * dt); cam.y += (P.y - cam.y) * min(1, 7 * dt);
 	// la cuenta atrás de las invasiones solo corre con el hábitat despejado
 	if (array_length(ST.habitatParasites) == 0) {

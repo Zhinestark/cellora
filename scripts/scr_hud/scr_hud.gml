@@ -282,8 +282,8 @@ global.hud_fase = 0;
 global.hud_cv = undefined;
 function hud_draw() {
 	var w = view_w(), h = view_h(), D = global.hud_cv, own = global.ui_btns, i;
-	if (D != undefined && (D[0].w != w || D[0].h != h)) { for (i = 0; i < 2; i++) if (surface_exists(D[i].surf)) surface_free(D[i].surf); D = undefined; }
-	if (D == undefined) { D = [cv_canvas(w, h), cv_canvas(w, h)]; D[0].b = []; D[1].b = []; global.hud_cv = D; }
+	if (D != undefined && (D[0].w != ceil(w * global.GUI_K) || D[0].h != ceil(h * global.GUI_K))) { for (i = 0; i < 2; i++) if (surface_exists(D[i].surf)) surface_free(D[i].surf); D = undefined; }
+	if (D == undefined) { D = [cv_canvas_k(w, h, global.GUI_K), cv_canvas_k(w, h, global.GUI_K)]; D[0].b = []; D[1].b = []; global.hud_cv = D; }
 	perf("");
 	for (i = 0; i < 2; i++) { var C = D[i];
 		if (global.hud_fase == i || !surface_exists(C.surf)) {
@@ -295,7 +295,8 @@ function hud_draw() {
 		}
 	}
 	global.ui_btns = array_concat(own, D[0].b, D[1].b);
-	perf("hud:resto"); cv_draw_canvas(D[0], 0, 0); cv_draw_canvas(D[1], 0, 0); perf("hud:estampa");
+	perf("hud:resto"); cv_draw_canvas(D[0], 0, 0, D[0].w / global.GUI_K, D[0].h / global.GUI_K); cv_draw_canvas(D[1], 0, 0, D[1].w / global.GUI_K, D[1].h / global.GUI_K); perf("hud:estampa");
+	if (global.IS_TOUCH) tac_draw(w, h);
 	global.hud_fase = (global.hud_fase + 1) mod (global.IS_TOUCH ? 3 : 2);
 }
 function hud_objetivo(p) {
@@ -409,7 +410,7 @@ function hud_slot(X, Y, W, H, o) {
 			cv_line_dash([7, 5]); cr_rstroke(X, Y, W, H, 10, col, 3); cv_line_dash([]);
 		}
 	}
-	var is = o.st == "" ? 30 : 34, ix = round(X + W / 2 - is / 2), iy = Y + (H < 76 ? 14 : 19);
+	var is = o.st == "" ? 30 : 34, ix = round(X + W / 2 - is / 2), iy = Y + (H < 76 ? (global.IS_TOUCH ? 6 : 14) : 19);
 	cv_alpha(en ? 1 : 0.5);
 	if (is_string(o.ico)) { if (!draw_ico(o.ico, ix, iy, is)) ui_text(o.ico, X + W / 2, iy + is / 2, col, 18, "center", "silkb", "middle"); }
 	else if (is_method(o.ico)) o.ico(ix, iy, is);
@@ -532,7 +533,7 @@ function hud_bottom_dock(p, vw, vh) {
 	var mp = massPassStatus(p);
 	if (mp.show) { var sp = slot_def("F", roleIconSprite("pass"), "PASAR", mp.ready ? "+" + string(mp.amount) : mp.reason, "act:pass", mp.ready, 0, false, mp.ready ? "rol" : "pase"); sp.col = "#4ddb8f"; sp.col2 = "#d6ffe9"; sp.badge = mp.ready ? "+" + string(mp.amount) : ""; array_push(G2, sp); }
 	var sw = vh < 640 ? 64 : 78, sh = vh < 640 ? 66 : 80, n1 = array_length(G1), n2 = array_length(G2);
-	var barW = 20 + n1 * sw + (n1 - 1) * 4 + n2 * (sw + 10), sx = round(vw / 2 - barW / 2), sy = vh - 8 - sh - 16;
+	var barW = 20 + n1 * sw + (n1 - 1) * 4 + n2 * (sw + 10), sx = global.IS_TOUCH ? vw - barW - 118 : round(vw / 2 - barW / 2), sy = vh - 8 - sh - 16;   // en táctil, a mano del pulgar derecho
 	fill_r(sx, sy, barW, sh + 16, "#0a0611"); cv_clear_rect(sx + 2, sy + 2, barW - 4, sh + 12); fill_r(sx + 2, sy + 2, barW - 4, sh + 12, "rgba(8,15,27,.6)");
 	var cx = sx + 10;
 	for (var i = 0; i < n1; i++) { hud_slot(cx, sy + 8, sw, sh, G1[i]); cx += sw + 4; }
@@ -542,7 +543,7 @@ function hud_bottom_dock(p, vw, vh) {
 	if (!isEng || !global.build_open || !tut_ok("build")) return;
 	var canBuild = ST.allyMother.stage >= 2, SB = global.SPECIAL_BUILDS;
 	var B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["heavy", "5", "TORRE+", SB.heavy.cost], ["wall", "6", "BARRERA", SB.wall.cost], ["warehouse", "7", "Almacén", SB.warehouse.cost]];
-	var mult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop")), gw = 20 + 6 * sw + 20, gx = round(vw / 2 - gw / 2), gy = sy - 8 - (sh + 16), tip = -1;
+	var mult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop")), gw = 20 + 6 * sw + 20, gx = global.IS_TOUCH ? vw - gw - 118 : round(vw / 2 - gw / 2), gy = sy - 8 - (sh + 16), tip = -1;
 	fill_r(gx, gy, gw, sh + 16, "#0a0611"); fill_r(gx + 2, gy + 2, gw - 4, sh + 12, "#08101c");
 	for (var b = 0; b < 6; b++) { var e = B[b], o = slot_def(e[1], obra_ico(e[0]), e[2], string(round(e[3] * mult)), "build:" + e[0], canBuild, 0, ST.placingOrganType == e[0]); o.oro = true;
 		if (hud_slot(gx + 10 + b * (sw + 4), gy + 8, sw, sh, o)) tip = b; }

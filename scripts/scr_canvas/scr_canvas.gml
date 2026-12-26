@@ -186,11 +186,13 @@ function cv_font(key, px) {
 	s.font_key = key; s.font_px = px;
 	s.font = cv_get_font(key, px);
 }
+global.GUI_K = 1;   // píxeles de pantalla por unidad de interfaz (solo cambia en táctil)
 function cv_get_font(key, px) {
 	var fid = key + "_" + string(px);
 	var f = global.cv_fonts[? fid];
 	if (f == undefined) {
 		var file = variable_struct_get(global.cv_font_files, key);
+		px = max(1, round(px * global.GUI_K));   // en el móvil la letra se crea al tamaño real de la pantalla
 		if (file == undefined) file = global.cv_font_files.ps2p;
 		// font_add mide en puntos: 0,75 pt = 1 px. Las fuentes del laboratorio (lilita, crs) ya llevan sus medidas ajustadas.
 		f = font_add(file, (key == "ps2p" || key == "silk" || key == "silkb") ? px * 0.75 : px, false, false, 32, 0x24FF);
@@ -839,9 +841,10 @@ function cv_fill_text(str, xx, yy) {
 	str = tr(string(str));
 	cv_text_setup(str);
 	draw_set_color(col); draw_set_alpha(a);
-	draw_text(xx, yy + cv_text_dy(str), str);
+	cv_txt(xx, yy + cv_text_dy(str), str);
 	draw_set_alpha(1);
 }
+function cv_txt(xx, yy, str) { if (global.GUI_K == 1) draw_text(xx, yy, str); else draw_text_transformed(xx, yy, str, 1 / global.GUI_K, 1 / global.GUI_K, 0); }
 function cv_stroke_text(str, xx, yy) {
 	var s = global.cv;
 	var a = s.stroke_a * s.alpha;
@@ -850,7 +853,7 @@ function cv_stroke_text(str, xx, yy) {
 	cv_text_setup(str); yy += cv_text_dy(str);
 	draw_set_color(s.stroke_c); draw_set_alpha(a);
 	var w = max(1, round(s.lw / 2));
-	for (var ox = -w; ox <= w; ox += w) for (var oy = -w; oy <= w; oy += w) if (ox != 0 || oy != 0) draw_text(xx + ox, yy + oy, str);
+	for (var ox = -w; ox <= w; ox += w) for (var oy = -w; oy <= w; oy += w) if (ox != 0 || oy != 0) cv_txt(xx + ox, yy + oy, str);
 	draw_set_alpha(1);
 }
 function cv_measure_text(str) {
@@ -859,7 +862,7 @@ function cv_measure_text(str) {
 	var fb = fb_clase(str, s.font_key);
 	if (s.font == -1) s.font = cv_get_font(s.font_key, s.font_px);
 	draw_set_font(fb > 0 ? fb_font(fb, s.font_key, s.font_px) : s.font);
-	return string_width(str);
+	return string_width(str) / global.GUI_K;
 }
 /// Las fuentes de otros alfabetos dejan más aire arriba y abajo que las del juego
 function cv_text_dy(str) {
@@ -876,6 +879,8 @@ function cv_canvas_ok(cvs) {
 	return true;
 }
 /// Empieza a dibujar en un lienzo: guarda el contexto yy empieza con transformación identidad
+/// Lienzo con más (o menos) píxeles que unidades: dentro se dibuja con las medidas de siempre
+function cv_canvas_k(w, h, k) { var C = cv_canvas(w * k, h * k); C.k = k; return C; }
 function cv_target_push(cvs, clear = false) {
 	cv_canvas_ok(cvs);
 	array_push(global.cv_targets, { st: global.cv, stack: global.cv_stack, path: global.cv_path, closed: global.cv_closed, cur: global.cv_cur });
@@ -883,6 +888,8 @@ function cv_target_push(cvs, clear = false) {
 	global.cv_stack = [];
 	surface_set_target(cvs.surf);
 	if (clear) draw_clear_alpha(c_black, 0);
+	var k = cvs[$ "k"] ?? 1;
+	if (k != 1) matrix_set(matrix_view, matrix_multiply(matrix_build(0, 0, 0, 0, 0, 0, k, k, 1), matrix_get(matrix_view)));
 	cv_target_blend();
 	cv_apply_matrix();
 }

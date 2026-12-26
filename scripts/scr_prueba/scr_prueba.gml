@@ -303,3 +303,51 @@ function muestrario_dibujar() {
 	for (i = 0; i < 6; i++) { drawEngStruct(E[i], cx, cy, false, 0, t); cx += paso; if (cx > W) { cx = 40; cy += 74; } }
 	if (f == 160) { screen_save("selftest_muestrario.png"); game_end(); }
 }
+/// -movil -tactil: dedos simulados que mueven, disparan, usan botones a la vez, deslizan listas y pasean por el hábitat
+function tac_prueba_paso() {
+	var f = global.prueba_tac++, T = global.tac, p = runPlayer(), F = [], i, h = view_h(), w = view_w();
+	for (i = 0; i < TAC_DEDOS; i++) array_push(F, [false, 0, 0]);
+	var dedo = function(F, n, xx, yy) { F[@ n] = [true, xx, yy]; };
+	var bus = function(act) { var B = global.ui_btns; for (var j = 0; j < array_length(B); j++) if (B[j].act == act) return [B[j].x + B[j].w / 2, B[j].y + B[j].h / 2]; return undefined; };
+	if (f == 20) show_debug_message("TACTIL gui=" + string(w) + "x" + string(h) + " ventana=" + string(window_get_width()) + "x" + string(window_get_height()) + " region=" + string(application_get_position()) + " K=" + string(global.GUI_K) + " k=" + string(T.k));
+	if (f == 22) show_debug_message("TACTIL raton=" + string(window_mouse_get_x() / global.GUI_K) + "," + string(window_mouse_get_y() / global.GUI_K) + " gui=" + string(device_mouse_x_to_gui(0)) + "," + string(device_mouse_y_to_gui(0)));
+	if (f == 371) { p.x = ST.allyMother.x + 260; p.y = ST.allyMother.y; }
+	if (f == 21) { PF.starter = "amoeba"; ST.mode = "lobby"; }
+	if (f == 25) screen_save("selftest_tac_lab.png");
+	if (f == 30) { global.lab.tab = "char"; }
+	if (f == 40) screen_save("selftest_tac_char.png");
+	if (f >= 45 && f < 65) dedo(F, 0, w * 0.5, h * 0.8 - (f - 45) * 8);
+	if (f == 66) { show_debug_message("TACTIL deslizar=" + string(ui_scroll_get("char"))); screen_save("selftest_tac_char2.png"); }
+	if (f == 70) { global.lab.tab = "shop"; }
+	if (f == 80) screen_save("selftest_tac_tienda.png");
+	if (f == 85) habitat_toggle(true);
+	if (f == 100) global.tac_a = [ST.habitatPlayer.x, ST.habitatPlayer.y];
+	if (f >= 100 && f < 150) dedo(F, 0, w * 0.4 + min(60, (f - 100) * 4), h * 0.5);
+	if (f == 149) { show_debug_message("TACTIL habitat dx=" + string(ST.habitatPlayer.x - global.tac_a[0])); screen_save("selftest_tac_habitat.png"); }
+	if (f == 155) habitat_toggle(false);
+	if (f == 160) { ST.custom.race = "amoeba"; ST.custom.role = "engineer"; ST.endInfo = undefined; startMatch(); ST.autoAim = false; }
+	if (f < 170 || p == undefined) { T.falso = F; return; }
+	p.hp = p.maxHp;
+	if (f == 200) { global.tac_a = [p.x, p.y]; global.tac_b = 0; }
+	if (f > 200 && f < 330) {   // tres dedos: palanca, FUEGO e IMPULSO
+		dedo(F, 1, 150 + min(60, (f - 200) * 4), h - 150);
+		if (f > 215) dedo(F, 0, w - 50, h - 60);
+		var q = bus("act:dash");
+		if (f == 240 && q != undefined) dedo(F, 2, q[0], q[1]);
+		for (i = 0; i < array_length(ST.bullets); i++) if (ST.bullets[i].ownerId == p.id) global.tac_b = max(global.tac_b, 1);
+		if (f == 243) show_debug_message("TACTIL impulso=" + string(p.dashCooldown));
+		if (f == 300) screen_save("selftest_tac_partida.png");
+	}
+	if (f == 325) show_debug_message("TACTIL mueve=" + string(point_distance(p.x, p.y, global.tac_a[0], global.tac_a[1])) + " dispara=" + string(global.tac_b) + " down=" + string(ST.mouse.down));
+	if (f == 340) show_debug_message("TACTIL suelto: palanca=" + string(ST.touch.active) + " down=" + string(ST.mouse.down));
+	if (f == 345) { var q2 = bus("hud:build"); if (q2 != undefined) dedo(F, 0, q2[0], q2[1]); ST.allyMother.stage = 3; ST.allyMother.biomass = 3000; ST.run.skillPoints = 2; }
+	if (f == 370) { show_debug_message("TACTIL obras=" + string(global.build_open)); screen_save("selftest_tac_obras.png"); var q3 = bus("build:warehouse"); if (q3 != undefined) dedo(F, 0, q3[0], q3[1]); }
+	if (f == 372) { global.tac_a = array_length(ST.organs); show_debug_message("TACTIL colocando=" + string(ST.placingOrganType)); }
+	if (f == 379) ST.camera.x = p.x;
+	if (f >= 380 && f < 384) dedo(F, 0, w * 0.45, h * 0.35);
+	if (f == 390) show_debug_message("TACTIL obras puestas=" + string(array_length(ST.organs) - global.tac_a));
+	if (f == 400) T.k = 0.5;
+	if (f == 430) screen_save("selftest_tac_baja.png");
+	if (f == 440) game_end();
+	T.falso = F;
+}
