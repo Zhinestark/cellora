@@ -79,7 +79,7 @@ function rivalSupportGoal(a) {
 }
 function lanePoint(mom, foe, t, side) {   // t: avance hacia la Madre rival; side: desvío lateral (fracción del trayecto)
 	var dx = foe.x - mom.x, dy = foe.y - mom.y;
-	return { x: mom.x + dx * t - dy * side, y: mom.y + dy * t + dx * side, t: t, side: side, sector: false, until: 0 };
+	return { x: mom.x + dx * t - dy * side, y: mom.y + dy * t + dx * side, t: t, side: side, sector: false, hasta: 0 };
 }
 function beaconPlanValid(a, p) {
 	var r = global.ROLE_TUNING.scout.beaconRadius * (1 + 0.12 * runLv(a, "sc_beacon"));
@@ -107,7 +107,7 @@ function planNode(a) {
 	var mom = rivalMother(a), foe = a.team == "ally" ? ST.enemyMother : ST.allyMother, spots = [];
 	var offs = [[0, 0], [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]];
 	for (var s = 0; s < array_length(global.MAP_SECTORS); s++) { var sc = global.MAP_SECTORS[s];
-		for (var o = 0; o < 5; o++) array_push(spots, { x: sc.x + offs[o][0] * sc.r, y: sc.y + offs[o][1] * sc.r, sector: true, until: 0 }); }
+		for (var o = 0; o < 5; o++) array_push(spots, { x: sc.x + offs[o][0] * sc.r, y: sc.y + offs[o][1] * sc.r, sector: true, hasta: 0 }); }
 	var ts = [0.18, 0.3, 0.42], ss = [0, 0.2, -0.2];
 	for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) array_push(spots, lanePoint(mom, foe, ts[i], ss[j]));
 	var best = undefined, top = -1000000000, NM = [];
@@ -136,11 +136,11 @@ function botToolPlan(a) {
 		if (a.cargo < H.nodeCost + 15 || mine >= H.nodeMax || team >= cap) { a.plan = undefined; return undefined; }
 	}
 	if (a.toolCd > 2) return undefined;
-	if (a.plan == undefined || ST.timeElapsed > a.plan.until || !(scout ? beaconPlanValid(a, a.plan) : nodePlanValid(a, a.plan))) {
+	if (a.plan == undefined || ST.timeElapsed > a.plan.hasta || !(scout ? beaconPlanValid(a, a.plan) : nodePlanValid(a, a.plan))) {
 		if (ST.timeElapsed < a._planT) { a.plan = undefined; return undefined; }   // sin sitio bueno, no se vuelve a buscar enseguida
 		var p = scout ? planBeacon(a) : planNode(a);
 		if (p == undefined) a._planT = ST.timeElapsed + 2;
-		if (p != undefined) p.until = ST.timeElapsed + 25;
+		if (p != undefined) p.hasta = ST.timeElapsed + 25;
 		a.plan = p;
 	}
 	return a.plan;
