@@ -39,15 +39,23 @@ function initMinionStats(mn) {
 	mn.maxHp = round(55 * r.baseHp / 130); mn.hp = mn.maxHp * ratio; mn.maxCargo = st.cap;
 	return st;
 }
+global.unit_looks = {};
 function drawUnitLook(look, xx, yy, radius, time, anim = undefined) {
-	var P = global.UNIT_LOOK_PAL[$ look], virus = arr_includes(global.VIRUS_LOOK_IDS, look);
-	drawPolishedPixelCell(xx, yy, radius, { race: look, skin: "classic", colorId: "race", eyeStyle: "classic", mouthStyle: virus ? "fangs" : "smile", brows: virus }, 0, time,
-		{ anim: anim, paletteOverride: { main: P[0], shade: P[1], highlight: P[2], halo: P[0] } });
+	var U = global.unit_looks[$ look];
+	if (U == undefined) {
+		var P = global.UNIT_LOOK_PAL[$ look], virus = arr_includes(global.VIRUS_LOOK_IDS, look);
+		U = { c: { race: look, skin: "classic", colorId: "race", eyeStyle: "classic", mouthStyle: virus ? "fangs" : "smile", brows: virus },
+			o: { anim: undefined, fijo: true, paletteOverride: { main: P[0], shade: P[1], highlight: P[2], halo: P[0] } } };
+		global.unit_looks[$ look] = U;
+	}
+	U.o.anim = anim;
+	drawPolishedPixelCell(xx, yy, radius, U.c, 0, time, U.o);
 }
 /// Se dibujan con el doble de detalle y se reducen a la mitad: nítidas y algo menores que un jugador.
 function drawMinionUnit(mn, time) {
-	cv_save(); cv_translate(mn.x, mn.y); cv_scale(0.5, 0.5);
-	drawUnitLook(minionLook(mn), 0, 0, 34, time);
+	var st = mn[$ "stats"];
+	cv_save(); cv_pose(mn.x, mn.y, 0, 0, 0, 0.5, 0.5);
+	drawUnitLook(st != undefined ? st.look : minionLook(mn), 0, 0, 34, time);
 	cv_restore();
 }
 
@@ -64,7 +72,7 @@ function swimPose(e, time, fn, data) {
 		p.x = e.x; p.y = e.y; p.t = time;
 	}
 	var w = sin(p.ph) * (0.025 + 0.07 * p.v), foot = e.y + sget(e, "radius", 20);
-	cv_save(); cv_translate(e.x, foot); cv_rotate(p.lean * 0.13); cv_scale(1 - w, 1 + w); cv_translate(-e.x, -foot);
+	cv_save(); cv_pose(e.x, foot, e.x, foot, p.lean * 0.13, 1 - w, 1 + w);
 	fn(data);
 	cv_restore();
 }

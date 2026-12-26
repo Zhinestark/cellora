@@ -180,7 +180,7 @@ function esc_blob(h, r, col, seed) {
 /// Fondo de pozas y géiseres; los avisos y burbujas del juego van encima
 /// La base de cada charco o géiser no cambia: se pinta una vez en su propio lienzo
 function esc_hazard_base(m) {
-	for (var n = 0; n < array_length(ST.hazards); n++) { var h = ST.hazards[n];
+	for (var n = 0, _q1 = ST.hazards; n < array_length(_q1); n++) { var h = _q1[n];
 		if (!inViewPad(h.x, h.y, h.r + 20)) continue;
 		var sz = ceil(h.r + 20) * 2, C = h[$ "cvs"];
 		if (C == undefined) { C = cv_canvas(sz, sz); h.cvs = C; array_push(m.hzc, C); }
@@ -247,17 +247,17 @@ function drawMapDecor() {
 	var m = esc_current();
 	if (m == undefined) { drawMembrana(); return; }
 	var v = esc_view_rect(60), t = ST.timeElapsed;
-	 esc_draw_ground(m, v);
+	esc_draw_ground(m, v); perf("f:suelo");
 	cv_save(); cv_alpha(.3); cv_stroke_style(mapTheme().border); cv_line_width(6); cv_stroke_rect(12, 12, m.W - 24, m.W - 24); cv_restore();
 	cv_font("ps2p", 14); cv_text_align("center"); cv_text_baseline("alphabetic"); cv_fill_style("rgba(248,250,252,.16)");
 	var S = global.MAP_SECTORS;
 	for (var i = 0; i < array_length(S); i++) if (inViewPad(S[i].x, S[i].y - S[i].r + 34, 240)) cv_fill_text(S[i].name, S[i].x, S[i].y - S[i].r + 34);
-	 esc_hazard_base(m);
+	perf("f:sectores"); esc_hazard_base(m);
 	cv_save(); cv_alpha(.75); drawMapHazards(v.x0, v.x1, v.y0, v.y1); cv_restore();
-	esc_react(m);
+	perf("f:peligros"); esc_react(m); perf("f:grietas");
 	drawMembrana();
 	m.vis = esc_near(m, v.x0, v.y0, v.x1, v.y1);
-	 esc_draw_items(m, t);
+	perf("f:membrana y cerca"); esc_draw_items(m, t); perf("f:piezas");
 }
 function drawAmbientMotes() { }   // el líquido del escenario las sustituye
 /// Grietas y suelo que se encienden al pasar
@@ -289,7 +289,7 @@ function drawSceneryFront() {
 	var who = [], extra = [];
 	for (i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i]; if (!(a.respawnTimer > 0)) esc_who(who, a, a.radius, true, undefined); }
 	for (i = 0; i < array_length(ST.mobs); i++) esc_who(who, ST.mobs[i], ST.mobs[i].radius, false, undefined);
-	esc_wake(m, who, t);
+	perf("e:lista"); esc_wake(m, who, t); perf("e:estelas");
 	for (i = 0; i < array_length(ST.minions); i++) esc_who(extra, ST.minions[i], ST.minions[i].radius, false, undefined);
 	for (i = 0; i < array_length(ST.battlePets); i++) esc_who(extra, ST.battlePets[i], ST.battlePets[i].size, false, undefined);
 	for (i = 0; i < array_length(ST.organs); i++) esc_who(extra, ST.organs[i], 24, false, undefined);
@@ -349,8 +349,9 @@ function drawSceneryFront() {
 		matrix_set(matrix_world, wm);
 		draw_surface_ext(global.esc_tmp, wx - ax * ESC_S, wy - ay * ESC_S, ESC_S, ESC_S, 0, c_white, al);
 	}
+	perf("e:tapar");
 	for (i = 0; i < array_length(L); i++) if (L[i].t != "s") esc_emit(m, L[i], t);
-	esc_liquid_estampa(m, t);
+	perf("e:emitir"); esc_liquid_estampa(m, t); perf("e:liquido");
 }
 /// Estelas, ondas y calor de quien se mueve
 function esc_wake(m, who, t) {
@@ -391,9 +392,8 @@ global.esc_liqC = undefined;
 function esc_liquid_estampa(m, t) {
 	var v = esc_view_rect(0), w = ceil(v.w) + 8, h = ceil(v.h) + 8, C = global.esc_liqC;
 	if (C != undefined && (C.w != w || C.h != h)) { if (surface_exists(C.surf)) surface_free(C.surf); C = undefined; }
-	if (C == undefined) { C = cv_canvas(w, h); C.on = true; C.x = 0; C.y = 0; global.esc_liqC = C; }
-	C.on = !C.on;
-	if (C.on || !surface_exists(C.surf)) {
+	if (C == undefined) { C = cv_canvas(w, h); C.x = 0; C.y = 0; global.esc_liqC = C; }
+	if (global.hud_fase == (global.IS_TOUCH ? 2 : 1) || !surface_exists(C.surf)) {   // en el fotograma en que la interfaz trabaja menos
 		C.x = round(v.x0) - 4; C.y = round(v.y0) - 4;
 		cv_target_push(C, true); cv_translate(-C.x, -C.y);
 		esc_liquid(m, t);

@@ -12,7 +12,7 @@ function rivalScoutGoal(a) {
 		var p = { x: clamp(W / 2 + (random(1) - 0.5) * W * 0.85, 260, W - 260), y: clamp(W / 2 + (random(1) - 0.5) * W * 0.85, 260, W - 260) };
 		if (dist(a.x, a.y, p.x, p.y) > 2600) continue;
 		var gap = 1000000000;
-		for (var b = 0; b < array_length(ST.beacons); b++) if (ST.beacons[b].team == a.team) gap = min(gap, dist(ST.beacons[b].x, ST.beacons[b].y, p.x, p.y));
+		for (var b = 0, _q1 = ST.beacons; b < array_length(_q1); b++) if (_q1[b].team == a.team) gap = min(gap, dist(_q1[b].x, _q1[b].y, p.x, p.y));
 		var sc = min(gap, 1200) - dist(a.x, a.y, p.x, p.y) * 0.25;
 		if (sc > bestScore) { bestScore = sc; best = p; }
 	}
@@ -40,7 +40,7 @@ function rivalEngineerBuildDefense(owner) {
 	for (var i = 0; i < array_length(offs); i++) {
 		var ang = base + offs[i], rr = mom.radius + 135;
 		var xx = clamp(mom.x + cos(ang) * rr, 100, W - 100), yy = clamp(mom.y + sin(ang) * rr, 100, W - 100), taken = false;
-		for (var o = 0; o < array_length(ST.organs); o++) if (ST.organs[o].hp > 0 && dist(ST.organs[o].x, ST.organs[o].y, xx, yy) < 82) { taken = true; break; }
+		for (var o = 0, _q2 = ST.organs; o < array_length(_q2); o++) if (_q2[o].hp > 0 && dist(_q2[o].x, _q2[o].y, xx, yy) < 82) { taken = true; break; }
 		if (taken) continue;
 		want.w.storedBiomass -= want.cost;
 		createStructure(want.type, owner.team, xx, yy, owner);
@@ -55,13 +55,13 @@ function rivalSupportGoal(a) {
 	var R = global.RIVAL_ROLE_AI;
 	if (a.role != "hunter") return undefined;
 	var mates = [], foes = [];
-	for (var i = 0; i < array_length(ST.agents); i++) { var t = ST.agents[i];
+	for (var i = 0, _q3 = ST.agents; i < array_length(_q3); i++) { var t = _q3[i];
 		if (t.respawnTimer > 0 || t.hp <= 0) continue;
 		if (t.team == a.team && t != a) array_push(mates, t); else if (t.team != a.team) array_push(foes, t); }
 	for (var m = 0; m < array_length(mates); m++) { var tm = mates[m];
 		if (tm.hp >= tm.maxHp * R.rallyHurt || dist(a.x, a.y, tm.x, tm.y) > R.rallyRange) continue;
 		for (var f = 0; f < array_length(foes); f++) if (dist(foes[f].x, foes[f].y, tm.x, tm.y) < R.rallyFoeRange) return { x: foes[f].x, y: foes[f].y, why: "ACUDE EN APOYO" }; }
-	for (var b = 0; b < array_length(ST.beacons); b++) { var bc = ST.beacons[b];
+	for (var b = 0, _q4 = ST.beacons; b < array_length(_q4); b++) { var bc = _q4[b];
 		if (bc.team != a.team || bc.hp <= 0 || dist(a.x, a.y, bc.x, bc.y) > R.rallyRange) continue;
 		for (var f2 = 0; f2 < array_length(foes); f2++) if (dist(foes[f2].x, foes[f2].y, bc.x, bc.y) <= bc.radius) return { x: foes[f2].x, y: foes[f2].y, why: "ALERTA DE BALIZA" }; }
 	var mom = rivalMother(a), fb = rivalFoeBase(a), ward = undefined, wardScore = -1;
@@ -83,11 +83,11 @@ function lanePoint(mom, foe, t, side) {   // t: avance hacia la Madre rival; sid
 }
 function beaconPlanValid(a, p) {
 	var r = global.ROLE_TUNING.scout.beaconRadius * (1 + 0.12 * runLv(a, "sc_beacon"));
-	for (var i = 0; i < array_length(ST.beacons); i++) { var b = ST.beacons[i]; if (sget(b, "team", "ally") == a.team && dist(b.x, b.y, p.x, p.y) < r * global.BOT_PLAN.beaconGap) return false; }
+	for (var i = 0, _q5 = ST.beacons; i < array_length(_q5); i++) { var b = _q5[i]; if (sget(b, "team", "ally") == a.team && dist(b.x, b.y, p.x, p.y) < r * global.BOT_PLAN.beaconGap) return false; }
 	return beaconSpot(p.x, p.y, r).error == "";
 }
 function nodePlanValid(a, p) {
-	for (var i = 0; i < array_length(ST.collectors); i++) { var c = ST.collectors[i]; if (c.team == a.team && dist(c.x, c.y, p.x, p.y) < global.BOT_PLAN.nodeGap) return false; }
+	for (var i = 0, _q6 = ST.collectors; i < array_length(_q6); i++) { var c = _q6[i]; if (c.team == a.team && dist(c.x, c.y, p.x, p.y) < global.BOT_PLAN.nodeGap) return false; }
 	return !onBeaconEye(p.x, p.y, 40) && !overlapsStructure("heal", p.x, p.y);
 }
 function planBeacon(a) {
@@ -110,14 +110,15 @@ function planNode(a) {
 		for (var o = 0; o < 5; o++) array_push(spots, { x: sc.x + offs[o][0] * sc.r, y: sc.y + offs[o][1] * sc.r, sector: true, until: 0 }); }
 	var ts = [0.18, 0.3, 0.42], ss = [0, 0.2, -0.2];
 	for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) array_push(spots, lanePoint(mom, foe, ts[i], ss[j]));
-	var best = undefined, top = -1000000000;
+	var best = undefined, top = -1000000000, NM = [];
+	for (var m0 = 0, _qm = ST.mobs; m0 < array_length(_qm); m0++) if (_qm[m0].behavior == "neutral") array_push(NM, _qm[m0]);
 	for (var k = 0; k < array_length(spots); k++) { var p = spots[k];
 		var own = dist(p.x, p.y, mom.x, mom.y), otherD = dist(p.x, p.y, foe.x, foe.y);
 		if (!inMap(p) || own < global.RIVAL_ROLE_AI.nodeMinFromMother || own > otherD * 1.15 || !nodePlanValid(a, p)) continue;
 		var sc = (p.sector ? 2 : 0) - dist(a.x, a.y, p.x, p.y) / 900 - own / 2500;
-		for (var b = 0; b < array_length(ST.biomassOrbs); b++) if (dist(ST.biomassOrbs[b].x, ST.biomassOrbs[b].y, p.x, p.y) < 260) sc += 0.25;
-		for (var m = 0; m < array_length(ST.mobs); m++) if (ST.mobs[m].behavior == "neutral" && dist(ST.mobs[m].x, ST.mobs[m].y, p.x, p.y) < 400) sc += 0.3;
-		for (var g = 0; g < array_length(ST.agents); g++) { var og = ST.agents[g]; if (og.team != a.team && !(og.respawnTimer > 0) && dist(og.x, og.y, p.x, p.y) < 700) sc -= 3; }
+		for (var b = 0, _q7 = ST.biomassOrbs; b < array_length(_q7); b++) if (dist(_q7[b].x, _q7[b].y, p.x, p.y) < 260) sc += 0.25;
+		for (var m = 0, _q8 = NM; m < array_length(_q8); m++) if (abs(_q8[m].x - p.x) < 400 && dist(_q8[m].x, _q8[m].y, p.x, p.y) < 400) sc += 0.3;
+		for (var g = 0, _q9 = ST.agents; g < array_length(_q9); g++) { var og = _q9[g]; if (og.team != a.team && !(og.respawnTimer > 0) && dist(og.x, og.y, p.x, p.y) < 700) sc -= 3; }
 		if (sc > top) { top = sc; best = p; }
 	}
 	return best;
@@ -127,16 +128,18 @@ function botToolPlan(a) {
 	if (!scout && a.role != "harvester") return undefined;
 	if (scout) {
 		var nb = 0;
-		for (var i = 0; i < array_length(ST.beacons); i++) if (ST.beacons[i].ownerId == a.id) nb++;
+		for (var i = 0, _q10 = ST.beacons; i < array_length(_q10); i++) if (_q10[i].ownerId == a.id) nb++;
 		if (nb >= (a.team == "ally" ? global.BOT_PLAN.allyBeacons : global.RIVAL_ROLE_AI.beaconMax)) { a.plan = undefined; return undefined; }
 	} else {
 		var H = global.ROLE_TUNING.harvester, cap = a.team == "ally" ? H.nodeTeamMax : global.RIVAL_ROLE_AI.nodeTeamMax, mine = 0, team = 0;
-		for (var j = 0; j < array_length(ST.collectors); j++) { if (ST.collectors[j].ownerId == a.id) mine++; if (ST.collectors[j].team == a.team) team++; }
+		for (var j = 0, _q11 = ST.collectors; j < array_length(_q11); j++) { if (_q11[j].ownerId == a.id) mine++; if (_q11[j].team == a.team) team++; }
 		if (a.cargo < H.nodeCost + 15 || mine >= H.nodeMax || team >= cap) { a.plan = undefined; return undefined; }
 	}
 	if (a.toolCd > 2) return undefined;
 	if (a.plan == undefined || ST.timeElapsed > a.plan.until || !(scout ? beaconPlanValid(a, a.plan) : nodePlanValid(a, a.plan))) {
+		if (ST.timeElapsed < a._planT) { a.plan = undefined; return undefined; }   // sin sitio bueno, no se vuelve a buscar enseguida
 		var p = scout ? planBeacon(a) : planNode(a);
+		if (p == undefined) a._planT = ST.timeElapsed + 2;
 		if (p != undefined) p.until = ST.timeElapsed + 25;
 		a.plan = p;
 	}
@@ -164,7 +167,7 @@ function updateRivalRaid(dt) {
 	}
 	r.t += dt;
 	var m = ST.allyMother;
-	for (var i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i];
+	for (var i = 0, _q12 = ST.agents; i < array_length(_q12); i++) { var a = _q12[i];
 		if (a.team == "enemy" && a.respawnTimer <= 0 && dist(a.x, a.y, m.x, m.y) < m.radius + 340) { r.hit += dt; break; } }
 	if (r.hit >= RR.push || r.t >= RR.max + r.hit) { r.on = false; r.wait = RR.rest + RR.restAi * ai; }
 }

@@ -80,11 +80,18 @@ function createAgent(opts) {
 		auraT: 0, enemyBuildT: 0, stuckT: 0, lastPos: undefined, buildCd: 0, engAccT: 0, ramCd: 0,
 		// 1.5.41-1.9.x
 		spawnGrace: 0, hurtT: -99, foeId: undefined, foeT: 0, markedUntil: 0, slowUntil: 0, abTick: 0, fly: undefined, _fly: false, _air: false, _z: 0,
-		plan: undefined, supportGoal: undefined, supportGoalWhy: "", _lvToast: -9999
+		plan: undefined, supportGoal: undefined, supportGoalWhy: "", _lvToast: -9999, _planT: -9, _th: 1, _ix: 0, _iy: 0, _if: false
 	};
 }
 
+/// Sube a la GPU, de una vez y al empezar, las texturas de la partida: si no, cada una daba un tirón al salir su primera obra o criatura
+function texturas_partida() {
+	var L = [];
+	for (var i = 0; i < 5000 && sprite_exists(i); i++) if (string_copy(sprite_get_name(i), 1, 7) != "spr_po_") array_push(L, i);
+	sprite_prefetch_multi(L);
+}
 function startMatch() {
+	texturas_partida();
 	rollMinionLooks();
 	if (ST.habitatMode) habitat_toggle(false);
 	hab_flush();
@@ -121,8 +128,8 @@ function startMatch() {
 	var player = createAgent({ id: "player", name: PF.name, team: "ally", isPlayer: true, race: ST.custom.race, role: ST.custom.role,
 		custom: struct_copy(ST.custom), x: global.ALLY_BASE.x + 120, y: global.ALLY_BASE.y - 120 });
 	array_push(ST.agents, player);
-	for (var idx = 0; idx < array_length(ST.squadBots); idx++) {
-		var b = ST.squadBots[idx];
+	for (var idx = 0, _q1 = ST.squadBots; idx < array_length(_q1); idx++) {
+		var b = _q1[idx];
 		array_push(ST.agents, createAgent({ id: "ally_bot_" + string(idx), name: b.name, team: "ally", race: b.race, role: b[$ "role"] ?? "scout",
 			custom: { race: b.race, skin: "classic", trail: "bubbles", colorId: "race" }, x: global.ALLY_BASE.x + 90 + idx * 45, y: global.ALLY_BASE.y - 60 - idx * 45 }));
 	}
@@ -169,7 +176,7 @@ function spawnMob(typeKey, xx, yy) {
 		// 1.5.20-1.9.x: asedio, antiencierro, agresión, guerra entre mobs, ápice
 		siegeClock: undefined, retreatT: 0, retreating: false, ignoreId: undefined, ignoreT: 0, scatterT: 0, chaseId: undefined,
 		threat: undefined, aggroT: 0, provoked: false, warCd: 0, warT: 0, warWith: undefined, duelCd: 0, roamer: false,
-		apex: false, genericElite: false, markedUntil: 0, slowUntil: 0, _aggro: 0, contaminated: false
+		apex: false, genericElite: false, markedUntil: 0, slowUntil: 0, _aggro: 0, contaminated: false, _ac: 0, _lej: false, _quieto: false
 	};
 	var ks = global.MOB_EXTRA_KEYS;
 	for (var i = 0; i < array_length(ks); i++) { var v = df[$ ks[i]]; if (v != undefined) mob[$ ks[i]] = v; }
@@ -302,7 +309,7 @@ function runTickAgent(a, dt) {
 		if (ST.run.radarT <= 0) {
 			ST.run.radarT = max(3.5, 10 - 1.2 * rl);
 			var R = 360 + 50 * rl, n = 0;
-			for (var i = 0; i < array_length(ST.agents); i++) { var o = ST.agents[i];
+			for (var i = 0, _q2 = ST.agents; i < array_length(_q2); i++) { var o = _q2[i];
 				if (o.team != a.team && o.respawnTimer <= 0 && dist(a.x, a.y, o.x, o.y) <= R) { o.markTimer = max(o.markTimer, 2.5 + 0.5 * rl); n++; } }
 			spawnShockwave(a.x, a.y, R, "#4fc1ee");
 			if (n > 0) addFloatingText(a.x, a.y - 34, "RADAR: " + string(n) + " MARCADO" + (n > 1 ? "S" : ""), "#4fc1ee");
@@ -606,8 +613,8 @@ function damageBattlePet(pet, amount) {
 }
 function updateBattlePetsAndEggs(dt) {
 	var player = runPlayer(), am = ST.allyMother;
-	for (var i = array_length(ST.battleEggs) - 1; i >= 0; i--) {
-		var egg = ST.battleEggs[i];
+	for (var _q3 = ST.battleEggs, i = array_length(_q3) - 1; i >= 0; i--) {
+		var egg = _q3[i];
 		egg.pulse += dt * 5;
 		if (player != undefined && player.respawnTimer <= 0 && dist(player.x, player.y, egg.x, egg.y) <= player.radius + 20) {
 			array_push(PF.inventory.eggs, { id: egg.id, species: egg.species, name: egg.name, isWild: true, color: egg.color, accent: sget(egg, "accent", "#ffffff") });
@@ -615,12 +622,12 @@ function updateBattlePetsAndEggs(dt) {
 			addFloatingText(egg.x, egg.y - 16, "🥚 " + string_upper(egg.name), "#f3c349");
 			pushToast("¡Recogiste " + egg.name + "! Ya está guardado: incúbalo desde el lobby.");
 			sfx_play("win");
-			array_delete(ST.battleEggs, i, 1);
+			array_delete(_q3, i, 1);
 		}
 	}
-	for (var pi2 = array_length(ST.battlePets) - 1; pi2 >= 0; pi2--) {
-		var pet = ST.battlePets[pi2];
-		if (pet.hp <= 0) { array_delete(ST.battlePets, pi2, 1); continue; }
+	for (var _q4 = ST.battlePets, pi2 = array_length(_q4) - 1; pi2 >= 0; pi2--) {
+		var pet = _q4[pi2];
+		if (pet.hp <= 0) { array_delete(_q4, pi2, 1); continue; }
 		updateCellAnim(pet.anim, dt);
 		if (pet.fireTimer > 0) pet.fireTimer -= dt;
 		if (pet.healTimer > 0) pet.healTimer -= dt;
@@ -630,13 +637,13 @@ function updateBattlePetsAndEggs(dt) {
 			if (pet.cargo >= pet.maxCargo * 0.75) { gx = am.x; gy = am.y; }
 			else {
 				var bestOrb = undefined; bestD = 950;
-				for (var o = 0; o < array_length(ST.biomassOrbs); o++) { var orb = ST.biomassOrbs[o], d = dist(pet.x, pet.y, orb.x, orb.y); if (d < bestD) { bestD = d; bestOrb = orb; } }
+				for (var o = 0, _q5 = ST.biomassOrbs; o < array_length(_q5); o++) { var orb = _q5[o], d = dist(pet.x, pet.y, orb.x, orb.y); if (d < bestD) { bestD = d; bestOrb = orb; } }
 				if (bestOrb != undefined) { gx = bestOrb.x; gy = bestOrb.y; }
 				else if (player != undefined && player.respawnTimer <= 0) { gx = player.x; gy = player.y; }
 			}
-			for (var oi = array_length(ST.biomassOrbs) - 1; oi >= 0; oi--) {
-				var orb2 = ST.biomassOrbs[oi];
-				if (pet.cargo < pet.maxCargo && dist(pet.x, pet.y, orb2.x, orb2.y) <= pet.size + orb2.radius + 14) { pet.cargo = min(pet.maxCargo, pet.cargo + orb2.value); array_delete(ST.biomassOrbs, oi, 1); }
+			for (var _q6 = ST.biomassOrbs, oi = array_length(_q6) - 1; oi >= 0; oi--) {
+				var orb2 = _q6[oi];
+				if (pet.cargo < pet.maxCargo && dist(pet.x, pet.y, orb2.x, orb2.y) <= pet.size + orb2.radius + 14) { pet.cargo = min(pet.maxCargo, pet.cargo + orb2.value); array_delete(_q6, oi, 1); }
 			}
 			if (pet.cargo > 0 && dist(pet.x, pet.y, am.x, am.y) <= am.radius + pet.size + 30) {
 				var dep = floor(pet.cargo);
@@ -659,9 +666,9 @@ function updateBattlePetsAndEggs(dt) {
 			var anchor = (pet.role == "defender" && dist(pet.x, pet.y, am.x, am.y) < 600) ? am : ((player != undefined && player.respawnTimer <= 0) ? player : am);
 			gx = anchor.x + cos(ST.timeElapsed + pi2) * 110; gy = anchor.y + sin(ST.timeElapsed + pi2) * 110;
 			bestD = pet.role == "hunter" ? 560 : 420;
-			for (var k = 0; k < array_length(ST.agents); k++) { var a = ST.agents[k];
+			for (var k = 0, _q7 = ST.agents; k < array_length(_q7); k++) { var a = _q7[k];
 				if (a.team == "enemy" && a.respawnTimer <= 0) { var d2 = dist(pet.x, pet.y, a.x, a.y); if (d2 < bestD) { bestD = d2; targetFoe = a; } } }
-			if (targetFoe == undefined) for (var mi = 0; mi < array_length(ST.mobs); mi++) { var m = ST.mobs[mi];
+			if (targetFoe == undefined) for (var mi = 0, _q8 = ST.mobs; mi < array_length(_q8); mi++) { var m = _q8[mi];
 				if (m.hp > 0 && (pet.role == "hunter" || m.behavior != "neutral")) { var d3 = dist(pet.x, pet.y, m.x, m.y); if (d3 < bestD) { bestD = d3; targetFoe = m; } } }
 			if (targetFoe != undefined) {
 				gx = targetFoe.x; gy = targetFoe.y;

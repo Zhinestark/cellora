@@ -181,8 +181,10 @@ function cv_additive(on) { global.cv.add = on; }
 /// font: familia ("ps2p","silk","silkb","lilita"), tamaño en px
 function cv_font(key, px) {
 	var s = global.cv;
-	s.font_key = key; s.font_px = max(1, round(px));
-	s.font = cv_get_font(key, s.font_px);
+	px = max(1, round(px));
+	if (s.font_px == px && s.font_key == key && s.font != -1) return;
+	s.font_key = key; s.font_px = px;
+	s.font = cv_get_font(key, px);
 }
 function cv_get_font(key, px) {
 	var fid = key + "_" + string(px);
@@ -276,6 +278,15 @@ function cv_rotate(t) {
 	var a = m[0], b = m[1], c = m[2], d = m[3];
 	m[@ 0] = a * cs + c * sn; m[@ 1] = b * cs + d * sn;
 	m[@ 2] = -a * sn + c * cs; m[@ 3] = -b * sn + d * cs;
+	cv_apply_matrix();
+}
+/// translate(tx, ty) · rotate(t) · scale(sx, sy) · translate(-px, -py) de una vez
+function cv_pose(tx, ty, px, py, t, sx, sy) {
+	var m = global.cv.m, a = m[0], b = m[1], c = m[2], d = m[3], cs = cos(t), sn = sin(t);
+	var a1 = cs * sx, b1 = sn * sx, c1 = -sn * sy, d1 = cs * sy, e1 = tx - a1 * px - c1 * py, f1 = ty - b1 * px - d1 * py;
+	m[@ 0] = a * a1 + c * b1; m[@ 1] = b * a1 + d * b1;
+	m[@ 2] = a * c1 + c * d1; m[@ 3] = b * c1 + d * d1;
+	m[@ 4] += a * e1 + c * f1; m[@ 5] += b * e1 + d * f1;
 	cv_apply_matrix();
 }
 function cv_set_transform(a, b, c, d, e, f) {
@@ -431,7 +442,15 @@ function cv_fill() {
 		// quitar el punto final duplicado
 		if (n >= 2 && p[0] == p[(n - 1) * 2] && p[1] == p[(n - 1) * 2 + 1]) n--;
 		if (n < 3) continue;
-		if (s.fill_g != undefined) cv_fill_grad_poly(p, n, s.fill_g, ga);
+		if (s.fill_g != undefined) {
+			var gg = s.fill_g, ng = array_length(gg.stops);
+			if (ng == 0) continue;
+			if (ng > 4) { cv_fill_grad_poly(p, n, gg, ga); continue; }
+			var esc = 1 / max(1, gg.kind == 1 ? gg.r1 : point_distance(gg.x0, gg.y0, gg.x1, gg.y1));   // la GPU evalúa el degradado en cada píxel
+			cv_grad_shader(gg, ga, gg.kind == 1 ? 2 : 1, gg.x0, gg.y0, esc, 1);
+			cv_fill_poly(p, n, c_white, 1);
+			shader_reset();
+		}
 		else cv_fill_poly(p, n, s.fill_c, s.fill_a * ga);
 	}
 	cv_blend_end();
@@ -451,6 +470,24 @@ function cv_poly_is_convex(p, n) {
 	return true;
 }
 
+/// ¿El centroide ve todos los vértices dando una sola vuelta? (deja el centro en global.cv_star)
+global.cv_star = [0, 0];
+function cv_poly_star(p, n) {
+	var cx = 0, cy = 0, i;
+	for (i = 0; i < n; i++) { cx += p[i * 2]; cy += p[i * 2 + 1]; }
+	cx /= n; cy /= n;
+	var qx = p[n * 2 - 2] - cx, qy = p[n * 2 - 1] - cy, sg = 0, cruces = 0;
+	for (i = 0; i < n; i++) {
+		var ex = p[i * 2] - cx, ey = p[i * 2 + 1] - cy, cr = qx * ey - qy * ex;
+		if (abs(cr) < 0.000001) { if (qx * ex + qy * ey < 0) return false; }
+		else if (sg == 0) sg = sign(cr);
+		else if (sign(cr) != sg) return false;
+		if ((qy < 0) != (ey < 0)) cruces++;
+		qx = ex; qy = ey;
+	}
+	global.cv_star[0] = cx; global.cv_star[1] = cy;
+	return sg != 0 && cruces == 2;
+}
 function cv_fill_poly(p, n, col, a) {
 	if (a <= 0) return;
 	if (cv_poly_is_convex(p, n)) {
@@ -462,6 +499,16 @@ function cv_fill_poly(p, n, col, a) {
 			draw_vertex_color(p[i * 2 + 2], p[i * 2 + 3], col, a);
 			cnt += 3;
 			if (cnt >= CV_MAXV) { draw_primitive_end(); draw_primitive_begin(pr_trianglelist); cnt = 0; }
+		}
+		draw_primitive_end();
+	} else if (cv_poly_star(p, n)) {   // todos sus puntos se ven desde el centro: abanico, sin recortar orejas
+		var sx = global.cv_star[0], sy = global.cv_star[1], qx = p[n * 2 - 2], qy = p[n * 2 - 1], cs = 0;
+		draw_primitive_begin(pr_trianglelist);
+		for (var k = 0; k < n; k++) {
+			var ex = p[k * 2], ey = p[k * 2 + 1];
+			draw_vertex_color(sx, sy, col, a); draw_vertex_color(qx, qy, col, a); draw_vertex_color(ex, ey, col, a);
+			qx = ex; qy = ey; cs += 3;
+			if (cs >= CV_MAXV) { draw_primitive_end(); draw_primitive_begin(pr_trianglelist); cs = 0; }
 		}
 		draw_primitive_end();
 	} else {
@@ -594,7 +641,24 @@ function cv_stroke() {
 }
 
 global.cv_disc = undefined;
-function cv_radial_stop(name, st) { shader_set_uniform_f(shader_get_uniform(sh_radial, name), color_get_red(st[1]) / 255, color_get_green(st[1]) / 255, color_get_blue(st[1]) / 255, st[2]); }
+/// Activa sh_radial con las paradas de un degradado (máximo 4)
+function cv_grad_shader(G, ga, modo, ox, oy, esc, rel) {
+	if (global.cv_gu == undefined) { var N = ["u_c0", "u_c1", "u_c2", "u_c3", "u_t", "u_k", "u_g", "u_o"]; global.cv_gu = array_create(8); for (var q = 0; q < 8; q++) global.cv_gu[q] = shader_get_uniform(sh_radial, N[q]); }
+	var U = global.cv_gu, S = G.stops, n = array_length(S), T = [1, 1, 1, 1];
+	shader_set(sh_radial);
+	for (var i = 0; i < 4; i++) { var st = S[min(i, n - 1)]; T[i] = i < n ? st[0] : 2 + i; shader_set_uniform_f(U[i], color_get_red(st[1]) / 255, color_get_green(st[1]) / 255, color_get_blue(st[1]) / 255, st[2]); }
+	shader_set_uniform_f(U[4], T[0], T[1], T[2], T[3]);
+	var A = 0;
+	if (modo == 0) shader_set_uniform_f(U[6], 0, 0, 0, 0);
+	else {
+		var dx = (G.x1 - G.x0) * esc, dy = (G.y1 - G.y0) * esc, r0 = modo == 2 ? G.r0 * esc : 0, dr = modo == 2 ? (G.r1 - G.r0) * esc : 0;
+		A = dx * dx + dy * dy - dr * dr;
+		shader_set_uniform_f(U[6], dx, dy, r0, dr);
+	}
+	shader_set_uniform_f(U[5], modo, ga, rel, A);
+	shader_set_uniform_f(U[7], ox, oy, esc);
+}
+global.cv_gu = undefined;
 function cv_radial_disc(P, G, ns, ga) {
 	if (global.cv_disc == undefined) {
 		vertex_format_begin(); vertex_format_add_position_3d(); var fm = vertex_format_end(), vb = vertex_create_buffer();
@@ -604,11 +668,9 @@ function cv_radial_disc(P, G, ns, ga) {
 		vertex_end(vb); vertex_freeze(vb);
 		global.cv_disc = vb;
 	}
-	var M = global.cv.m, r = P[2], S = G.stops, md = S[ns == 3 ? 1 : 0];
+	var M = global.cv.m, r = P[2];
 	matrix_set(matrix_world, [M[0] * r, M[1] * r, 0, 0, M[2] * r, M[3] * r, 0, 0, 0, 0, 1, 0, M[4] + M[0] * P[0] + M[2] * P[1], M[5] + M[1] * P[0] + M[3] * P[1], 0, 1]);
-	shader_set(sh_radial);
-	cv_radial_stop("u_c0", S[0]); cv_radial_stop("u_c1", md); cv_radial_stop("u_c2", S[ns - 1]);
-	shader_set_uniform_f(shader_get_uniform(sh_radial, "u_t"), md[0], r / G.r1, ga);
+	cv_grad_shader(G, ga, 0, 0, 0, 1, r / G.r1);
 	vertex_submit(global.cv_disc, pr_trianglelist, -1);
 	shader_reset();
 	cv_apply_matrix();
@@ -623,7 +685,10 @@ function cv_ring(xx, yy, r, w, dash, a0, col, a) {
 	}
 	var sc = cv_scale_factor(), qk = r * sc > 12 ? 1 : 0.125, nd = array_length(dash);   // los grandes se redondean a medio píxel o menos
 	r = max(qk / 2, round(r * 2 / qk) * qk / 2);
-	var n = clamp(ceil(TAU * r * sc / 4), 12, 120), key = string(r) + "|" + string(w) + "|" + string(n) + "|" + (nd > 0 ? string(dash[0]) + "," + string(dash[nd - 1]) + "," + string(a0) : "");
+	var n = clamp(ceil(TAU * r * sc / 4), 12, 120);
+	// clave numérica (radio en octavos, segmentos, trazos y grosor); solo los trazos con giro usan texto
+	var key = ((r * 8 * 128 + n) * 4096 + (nd > 0 ? dash[0] * 64 + dash[nd - 1] : 0)) * 256 + w;
+	if (nd > 0 && a0 != 0) key = string(key) + "," + string(a0);
 	var vb = global.cv_rings[? key];
 	if (vb == undefined) {
 		if (ds_map_size(global.cv_rings) > 500) { var ks = ds_map_values_to_array(global.cv_rings); for (var q = 0; q < array_length(ks); q++) vertex_delete_buffer(ks[q]); ds_map_clear(global.cv_rings); }
@@ -674,12 +739,24 @@ function cv_stroke_poly(p, n, col, a, s, closed) {
 	draw_primitive_end();
 	if (roundj && hw * sc > 0.9) {
 		var segs = clamp(ceil(hw * sc * 1.5), 6, 16);
-		var from = (s.cap == "round" && !closed) ? 0 : 1;
+		var from = (closed || s.cap == "round") ? 0 : 1;
 		var to = (s.cap == "round" && !closed) ? n : n - 1;
 		draw_primitive_begin(pr_trianglelist);
 		cnt = 0;
 		for (var j = from; j < to; j++) {
 			var jx = p[j * 2], jy = p[j * 2 + 1];
+			// giro suave (curvas en tramos cortos): basta un triángulo en el lado de fuera, el círculo entero no se notaría
+			var ja = j > 0 ? j - 1 : (closed ? n - 2 : -1), jb = j < n - 1 ? j + 1 : (closed ? 1 : -1);
+			if (ja >= 0 && jb >= 0) {
+				var ux = jx - p[ja * 2], uy = jy - p[ja * 2 + 1], wx = p[jb * 2] - jx, wy = p[jb * 2 + 1] - jy, lu = point_distance(0, 0, ux, uy), lw = point_distance(0, 0, wx, wy);
+				if (lu > 0.00001 && lw > 0.00001 && ux * wx + uy * wy > 0.86 * lu * lw) {
+					var lado = (ux * wy - uy * wx) > 0 ? -hw : hw;
+					draw_vertex_color(jx, jy, col, a); draw_vertex_color(jx - uy / lu * lado, jy + ux / lu * lado, col, a); draw_vertex_color(jx - wy / lw * lado, jy + wx / lw * lado, col, a);
+					cnt += 3;
+					if (cnt >= CV_MAXV) { draw_primitive_end(); draw_primitive_begin(pr_trianglelist); cnt = 0; }
+					continue;
+				}
+			}
 			for (var q = 0; q < segs; q++) {
 				var a0 = q / segs * TAU, a1 = (q + 1) / segs * TAU;
 				draw_vertex_color(jx, jy, col, a);

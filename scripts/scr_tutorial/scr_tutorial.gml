@@ -12,8 +12,8 @@ function tut_nearest(L) {
 	for (var i = 0; i < array_length(L); i++) { var d = dist(L[i].x, L[i].y, p.x, p.y); if (d < bd) { bd = d; b = L[i]; } }
 	return b;
 }
-function tut_vivos(ids) { var o = []; for (var i = 0; i < array_length(ST.mobs); i++) if (ST.mobs[i].hp > 0 && arr_includes(ids, ST.mobs[i].id)) array_push(o, ST.mobs[i]); return o; }
-function tut_obras(type) { var n = 0; for (var i = 0; i < array_length(ST.organs); i++) if (ST.organs[i].team == "ally" && ST.organs[i].type == type) n++; return n; }
+function tut_vivos(ids) { var o = []; for (var i = 0, _q1 = ST.mobs; i < array_length(_q1); i++) if (_q1[i].hp > 0 && arr_includes(ids, _q1[i].id)) array_push(o, _q1[i]); return o; }
+function tut_obras(type) { var n = 0; for (var i = 0, _q2 = ST.organs; i < array_length(_q2); i++) if (_q2[i].team == "ally" && _q2[i].type == type) n++; return n; }
 function tut_mias(L, p) { var n = 0; for (var i = 0; i < array_length(L); i++) if (L[i].ownerId == p.id) n++; return n; }
 
 function tut_pasos() {
@@ -33,7 +33,7 @@ function tut_pasos() {
 		{ t: "¡DISPARA!", hint: K ? "Haz clic sobre la criatura" : "Toca el botón de disparo", keys: ["CLIC"],
 			target: function(T, p) { return tut_nearest(tut_vivos(T.mobs)); },
 			start: function(T, p) {
-				var O = []; for (var i = 0; i < array_length(ST.mobs); i++) if (dist(ST.mobs[i].x, ST.mobs[i].y, p.x, p.y) > 1400) array_push(O, ST.mobs[i]);
+				var O = []; for (var i = 0, _q3 = ST.mobs; i < array_length(_q3); i++) if (dist(_q3[i].x, _q3[i].y, p.x, p.y) > 1400) array_push(O, _q3[i]);
 				ST.mobs = O; spawnMob("bacteria", p.x + 380, p.y - 260); spawnMob("bacteria", p.x + 460, p.y - 120);
 				var n = array_length(ST.mobs); T.mobs = [ST.mobs[n - 1].id, ST.mobs[n - 2].id]; },
 			prog: function(T, p) { return array_length(tut_vivos(T.mobs)) < 2 ? 1 : 0; } },
@@ -66,10 +66,10 @@ function tut_pasos() {
 			start: function(T, p) { var m = spawnMatchInvader(ST.allyMother, "larva", 2, false, { place: { x: p.x + 460, y: p.y - 200 } }); T.inv = [m.id]; },
 			prog: function(T, p) { return array_length(tut_vivos(T.inv)) == 0 ? 1 : 0; } },
 		{ t: "¡TU MADRE SE VUELVE HOSTIL!", hint: K ? "Dispara a tu antigua Madre y a sus células" : "Toca el botón de disparo cerca de ellas", keys: ["CLIC"],
-			target: function(T, p) { var L = []; for (var i = 0; i < array_length(ST.agents); i++) if (ST.agents[i].team == "enemy" && ST.agents[i].respawnTimer <= 0) array_push(L, ST.agents[i]); return tut_nearest(L) ?? ST.enemyMother; },
+			target: function(T, p) { var L = []; for (var i = 0, _q4 = ST.agents; i < array_length(_q4); i++) if (_q4[i].team == "enemy" && _q4[i].respawnTimer <= 0) array_push(L, _q4[i]); return tut_nearest(L) ?? ST.enemyMother; },
 			start: tut_madre_hostil,
 			prog: function(T, p) {
-				var O = [], left = 0; for (var i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i], g = arr_includes(T.foes, a.id); if (g && a.respawnTimer > 0) continue; if (g) left++; array_push(O, a); }   // no reaparecen
+				var O = [], left = 0; for (var i = 0, _q5 = ST.agents; i < array_length(_q5); i++) { var a = _q5[i], g = arr_includes(T.foes, a.id); if (g && a.respawnTimer > 0) continue; if (g) left++; array_push(O, a); }   // no reaparecen
 				ST.agents = O;
 				var em = ST.enemyMother; if (em.hp <= 0 && left == 0) return 1;
 				return min(0.99, (min(1, 1 - em.hp / 600) + (2 - left) / 2) / 2); } }

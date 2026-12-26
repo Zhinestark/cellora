@@ -91,7 +91,7 @@ function mapRespawnTick() {
 	var th = mapTheme(), R = th.plan.respawn;
 	for (var q = 0; q < array_length(R); q++) {
 		var e = R[q], isBoss = (e[$ "where"] ?? "") == "boss", n = 0;
-		for (var i = 0; i < array_length(ST.mobs); i++) if (ST.mobs[i].type == e.type) n++;
+		for (var i = 0, _q1 = ST.mobs; i < array_length(_q1); i++) if (_q1[i].type == e.type) n++;
 		if (n >= (isBoss ? e.cap - (apexActive() ? 1 : 0) : round(e.cap * global.MAP_SCALE))) continue;
 		if (isBoss) { var spots = bossSpotsFree(), p = spots[irandom(array_length(spots) - 1)]; spawnThemeMob(e.type, p[0], p[1], th.id); }
 		else { var anchors = mobAnchors(), a = anchors[irandom(array_length(anchors) - 1)]; spawnThemeMob(e.type, a[0] + (random(1) - 0.5) * 1200, a[1] + (random(1) - 0.5) * 1200, th.id); }
@@ -126,7 +126,7 @@ function mobRing(m) {
 }
 function mobSkitter(m) {
 	var best = undefined, bd = m.skittish;
-	for (var i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i];
+	for (var i = 0, _q2 = ST.agents; i < array_length(_q2); i++) { var a = _q2[i];
 		if (a.respawnTimer > 0) continue;
 		var d = dist(m.x, m.y, a.x, a.y);
 		if (d < bd) { bd = d; best = a; } }
@@ -158,7 +158,7 @@ function mobChargeAI(m, t, dt) {
 	}
 }
 function area_hit(xx, yy, radius, damage, push) {
-	for (var i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i];
+	for (var i = 0, _q3 = ST.agents; i < array_length(_q3); i++) { var a = _q3[i];
 		if (a.respawnTimer > 0) continue;
 		var dx = a.x - xx, dy = a.y - yy, d = point_distance(0, 0, dx, dy);
 		if (d >= radius) continue;
@@ -177,7 +177,7 @@ function mobSpecialAI(m, target, dt) {
 	var sp = m.special;
 	if (sp == "abyss_flash" && target == undefined) {
 		var nearest = undefined, best = 175;
-		for (var i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i];
+		for (var i = 0, _q4 = ST.agents; i < array_length(_q4); i++) { var a = _q4[i];
 			if (a.respawnTimer > 0) continue;
 			var d0 = dist(m.x, m.y, a.x, a.y);
 			if (d0 < best) { best = d0; nearest = a; } }
@@ -186,7 +186,7 @@ function mobSpecialAI(m, target, dt) {
 	if (sp == "abyss_vortex") {
 		if (m.specialState == 2) {
 			m.specialT -= dt;
-			for (var j = 0; j < array_length(ST.agents); j++) { var b = ST.agents[j];
+			for (var j = 0, _q5 = ST.agents; j < array_length(_q5); j++) { var b = _q5[j];
 				if (b.respawnTimer > 0) continue;
 				var dx = m.x - b.x, dy = m.y - b.y, dd = point_distance(0, 0, dx, dy);
 				if (dd > 285 || dd < 1) continue;
@@ -218,7 +218,7 @@ function mobSpecialAI(m, target, dt) {
 			}
 			if (sp == "abyss_prism") {
 				var victims = [];
-				for (var k = 0; k < array_length(ST.agents); k++) { var v = ST.agents[k]; if (v.respawnTimer <= 0 && dist(v.x, v.y, xx, yy) < 250) array_push(victims, { a: v, d: dist(v.x, v.y, xx, yy) }); }
+				for (var k = 0, _q6 = ST.agents; k < array_length(_q6); k++) { var v = _q6[k]; if (v.respawnTimer <= 0 && dist(v.x, v.y, xx, yy) < 250) array_push(victims, { a: v, d: dist(v.x, v.y, xx, yy) }); }
 				array_sort(victims, function(u, w) { return u.d - w.d; });
 				spawnShockwave(xx, yy, 300, "#65dff5");
 				spawnParticles(xx, yy, "#b5f7ff", 18, 220);
@@ -289,7 +289,7 @@ function erupt(h) {
 	spawnShockwave(h.x, h.y, h.r * 1.5, "#f9924d");
 	spawnParticles(h.x, h.y, "#f9b778", 24, 280);
 	spawnParticles(h.x, h.y, "#fbe88d", 10, 190);
-	for (var i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i];
+	for (var i = 0, _q7 = ST.agents; i < array_length(_q7); i++) { var a = _q7[i];
 		if (a.respawnTimer > 0) continue;
 		var d = dist(a.x, a.y, h.x, h.y);
 		if (d < h.r) {
@@ -309,7 +309,7 @@ function updateMapHazards(dt) {
 			h.tick -= dt;
 			if (h.tick > 0) continue;
 			h.tick = 0.5;
-			for (var i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i];
+			for (var i = 0, _q8 = ST.agents; i < array_length(_q8); i++) { var a = _q8[i];
 				if (a.respawnTimer > 0 || dist(a.x, a.y, h.x, h.y) > h.r * 0.92) continue;
 				var ss = ST.screenShake;
 				damageAgent(a, 3, undefined);

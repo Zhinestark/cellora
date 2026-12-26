@@ -176,9 +176,9 @@ function recordStageVictory(difficulty, stage) {
 function trackDefenseKill(attacker, target) {
 	if (attacker == undefined || !sget(attacker, "isPlayer", false) || target == undefined || sget(target, "behavior", "") == "neutral") return;
 	var R = 420, mom = ST.allyMother, near = false;
-	for (var i = 0; i < array_length(ST.agents) && !near; i++) { var al = ST.agents[i];
+	for (var i = 0, _q1 = ST.agents; i < array_length(_q1) && !near; i++) { var al = _q1[i];
 		if (al != attacker && al.team == attacker.team && al.respawnTimer <= 0 && dist(al.x, al.y, target.x, target.y) < R) near = true; }
-	for (var j = 0; j < array_length(ST.minions) && !near; j++) { var mn = ST.minions[j];
+	for (var j = 0, _q2 = ST.minions; j < array_length(_q2) && !near; j++) { var mn = _q2[j];
 		if (mn.team == attacker.team && mn.hp > 0 && dist(mn.x, mn.y, target.x, target.y) < R) near = true; }
 	if (!near && mom != undefined && dist(mom.x, mom.y, target.x, target.y) < mom.radius + R) near = true;
 	if (near) trackProgressEvent("defend", 1);
@@ -193,7 +193,7 @@ function updateProgressTracking(dt) {
 	P.t += dt;
 	if (P.t < 0.5) return;
 	var stp = P.t; P.t = 0;
-	for (var i = 0; i < array_length(ST.mobs); i++) { var m = ST.mobs[i];
+	for (var i = 0, _q3 = ST.mobs; i < array_length(_q3); i++) { var m = _q3[i];
 		if (m.hp <= 0 || m.entering || !isPointVisibleToAlly(m.x, m.y)) continue;
 		var key = string_copy(string(m.species ?? m.kind ?? m.type ?? ""), 1, 40);
 		if (key != "") addProgressSet("creatures", key);
@@ -204,12 +204,12 @@ function updateProgressTracking(dt) {
 		if (!arr_includes(P.seenSectors, sc.name) && isPointVisibleToAlly(sc.x, sc.y)) { array_push(P.seenSectors, sc.name); trackProgressEvent("sector", 1); } }
 	if (p.role == "engineer") {
 		var defenses = 0;
-		for (var o = 0; o < array_length(ST.organs); o++) { var og = ST.organs[o]; if (og.team == "ally" && og.hp > 0 && (og.type == "turret" || og.type == "heavy" || og.type == "wall")) defenses++; }
+		for (var o = 0, _q4 = ST.organs; o < array_length(_q4); o++) { var og = _q4[o]; if (og.team == "ally" && og.hp > 0 && (og.type == "turret" || og.type == "heavy" || og.type == "wall")) defenses++; }
 		if (defenses >= 3) P.holdAcc += stp;
 		if (P.holdAcc >= 10) { P.holdAcc -= 10; trackProgressEvent("holdDefense", 10); }
 	} else if (p.role == "hunter") {
 		var inZone = false;
-		for (var k = 0; k < array_length(ST.tacticalMarkers); k++) { var mk = ST.tacticalMarkers[k];
+		for (var k = 0, _q5 = ST.tacticalMarkers; k < array_length(_q5); k++) { var mk = _q5[k];
 			if (mk.kind == "defend" && mk.team == "ally" && mk.life > 0 && dist(p.x, p.y, mk.x, mk.y) <= 300) inZone = true; }
 		if (inZone) P.guardAcc += stp;
 		if (P.guardAcc >= 10) { P.guardAcc -= 10; trackProgressEvent("guardZone", 10); }

@@ -54,6 +54,7 @@ function portada_paso() {
 	if (tt >= PO_LIT) {
 		P.on = false; P.fin = now;
 		foreach_canvas_free([P.cv, P.esc, P.aro]);
+		if (global.IS_TOUCH) draw_texture_flush();   // las tiras de la portada ya no hacen falta en la memoria del móvil
 	}
 }
 function foreach_canvas_free(L) { for (var i = 0; i < array_length(L); i++) if (L[i] != undefined && surface_exists(L[i].surf)) { surface_free(L[i].surf); L[i].surf = -1; } }

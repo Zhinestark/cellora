@@ -54,7 +54,7 @@ function apex_die(m, t) { array_push(global.apex_dead, { type: m.type, x: m.x, y
 /// El ápice planta cara a los invasores: descargas de tres entre ambos (cuerpos sólidos).
 function apexDuel(m, targetAgent, dt) {
 	var foe = undefined, best = m.aggroRange;
-	for (var i = 0; i < array_length(ST.mobs); i++) { var o = ST.mobs[i];
+	for (var i = 0, _q1 = ST.mobs; i < array_length(_q1); i++) { var o = _q1[i];
 		if (o.type != "invader" || o.hp <= 0 || o.entering) continue;
 		var d = dist(m.x, m.y, o.x, o.y) - o.radius;
 		if (d < best) { best = d; foe = o; } }

@@ -384,7 +384,7 @@ function habitat_action(parts) {
 		case "tame": hab_tame(); break;
 		case "deploy":
 			p = hab_sel_pet(); if (p == undefined || p.untamed) break;
-			var n = 0; for (var i = 0; i < array_length(ST.habitatFauna); i++) if (ST.habitatFauna[i].deployed) n++;
+			var n = 0; for (var i = 0, _q1 = ST.habitatFauna; i < array_length(_q1); i++) if (_q1[i].deployed) n++;
 			if (!p.deployed && n >= 4) { pushToast("Máximo 4 criaturas en batalla."); sfx_play("lose"); break; }
 			p.deployed = !p.deployed; syncHabitatFaunaToProfile(); sfx_play("pickup"); break;
 		case "boom": p = hab_sel_pet(); if (p != undefined) hab_explode_pet(p); break;

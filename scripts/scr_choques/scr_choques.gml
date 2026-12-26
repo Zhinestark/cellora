@@ -64,7 +64,7 @@ function solids_blocked(xx, yy, r, tallOnly) {
 /// Los muros protegen a la Madre: quien va hacia ella choca primero con el muro y debe romperlo
 function solid_walls(who, dt) {
 	var W = [];
-	for (var i = 0; i < array_length(ST.organs); i++) { var o = ST.organs[i]; if (o.type == "wall" && o.hp > 0) array_push(W, o); }
+	for (var i = 0, _q1 = ST.organs; i < array_length(_q1); i++) { var o = _q1[i]; if (o.type == "wall" && o.hp > 0) array_push(W, o); }
 	var nw = array_length(W);
 	for (var q = 0; q < array_length(who); q++) {
 		var a = who[q][0], r = who[q][1], pv = a[$ "_wp"], px = a.x, py = a.y;
@@ -90,7 +90,7 @@ function solid_walls(who, dt) {
 function resolveMatchSolids(dt) {
 	var who = [], i, a;
 	for (i = 0; i < array_length(ST.agents); i++) { a = ST.agents[i]; if (!(a.respawnTimer > 0) && a.fly == undefined) array_push(who, [a, a.radius, !a.isPlayer]); }
-	for (i = 0; i < array_length(ST.mobs); i++) { a = ST.mobs[i]; if (a.hp > 0 && !(a[$ "entering"] ?? false)) array_push(who, [a, a.radius, true]); }
+	for (i = 0; i < array_length(ST.mobs); i++) { a = ST.mobs[i]; if (!a._quieto && a.hp > 0 && !(a[$ "entering"] ?? false)) array_push(who, [a, a.radius, true]); }
 	for (i = 0; i < array_length(ST.minions); i++) { a = ST.minions[i]; if (a.hp > 0) array_push(who, [a, a.radius, true]); }
 	for (i = 0; i < array_length(ST.battlePets); i++) { a = ST.battlePets[i]; if (a.hp > 0) array_push(who, [a, a.size, true]); }
 	if (is_array(ST.contaminados)) for (i = 0; i < array_length(ST.contaminados); i++) { a = ST.contaminados[i]; if (!a.dead) array_push(who, [a, a.radius, true]); }

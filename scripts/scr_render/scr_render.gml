@@ -89,6 +89,7 @@ function drawMotherCell(m, time) {
 	cv_fill_style(ally ? "#8cd9f8" : "#faa7af"); cv_fill_text(tt, round(m.x), round(m.y - animRadius - 24));
 }
 
+global.trail_sprs = {};
 function drawTrailShape(tid, xx, yy, size, color) {
 	var key = global.TRAIL_SHAPES[$ tid] != undefined ? tid : "bubbles";
 	if (!variable_global_exists("trail_cells")) global.trail_cells = {};
@@ -100,31 +101,39 @@ function drawTrailShape(tid, xx, yy, size, color) {
 			for (var i = 0; i < string_length(row); i++) { var ch = string_char_at(row, i + 1); if (ch != ".") array_push(cells, [i, j, ch]); } }
 		global.trail_cells[$ key] = cells;
 	}
-	var u = max(1, round(size / 5));
-	for (var n = 0; n < array_length(cells); n++) {
-		var q = cells[n], f = q[2] == "W" ? "#fff" : (q[2] == "K" ? "#0e0822" : color);
-		fill_r(round(xx + (q[0] - 2.5) * u), round(yy + (q[1] - 2.5) * u), u, u, f);
+	// cada forma y color se pinta una vez y se guarda como sprite
+	var u = max(1, round(size / 5)), sk = key + "|" + color, spr = global.trail_sprs[$ sk];
+	if (spr == undefined) {
+		var C = cv_canvas(16, 16);
+		cv_target_push(C, true);
+		for (var n = 0; n < array_length(cells); n++) { var q = cells[n]; fill_r(q[0], q[1], 1, 1, q[2] == "W" ? "#fff" : (q[2] == "K" ? "#0e0822" : color)); }
+		cv_target_pop();
+		spr = sprite_create_from_surface(C.surf, 0, 0, 16, 16, false, false, 0, 0);
+		surface_free(C.surf);
+		global.trail_sprs[$ sk] = spr;
 	}
+	draw_sprite_ext(spr, 0, round(xx - 2.5 * u), round(yy - 2.5 * u), u, u, 0, c_white, global.cv.alpha);
 }
 
 function drawWorldFloor() {
 	var z = ST.camera.zoom, hw = view_w() / 2 / z + 40, hh = view_h() / 2 / z + 40;
 	var vx0 = ST.camera.x - hw, vx1 = ST.camera.x + hw, vy0 = ST.camera.y - hh, vy1 = ST.camera.y + hh, W = global.WORLD_SIZE;
 	drawMapDecor();
-	for (var s = 0; s < array_length(ST.sporeClouds); s++) { var sc = ST.sporeClouds[s];
+	for (var s = 0, _q1 = ST.sporeClouds; s < array_length(_q1); s++) { var sc = _q1[s];
 		if (sc.x + sc.radius < vx0 || sc.x - sc.radius > vx1 || sc.y + sc.radius < vy0 || sc.y - sc.radius > vy1) continue;
 		cv_fill_style("rgba(77,219,143, 0.16)"); cv_begin(); cv_arc(sc.x, sc.y, sc.radius, 0, TAU); cv_fill();
 		cv_stroke_style("#4ddb8f"); cv_line_width(2); cv_line_dash([8, 8]); cv_stroke(); cv_line_dash([]); }
-	for (var t = 0; t < array_length(ST.trailParticles); t++) { var tp = ST.trailParticles[t];
+	for (var t = 0, _q2 = ST.trailParticles; t < array_length(_q2); t++) { var tp = _q2[t];
+		if (tp.x < vx0 || tp.x > vx1 || tp.y < vy0 || tp.y > vy1) continue;
 		cv_alpha(tp.life / tp.maxLife); drawTrailShape(tp.id, tp.x, tp.y, tp.size, tp.color); }
 	cv_alpha(1);
-	for (var d = 0; d < array_length(ST.dashGhosts); d++) { var dg = ST.dashGhosts[d];
+	for (var d = 0, _q3 = ST.dashGhosts; d < array_length(_q3); d++) { var dg = _q3[d];
 		cv_alpha(dg.life / dg.maxLife * 0.35); drawPolishedPixelCell(dg.x, dg.y, dg.radius, dg.custom, dg.angle, ST.timeElapsed); }
 	cv_alpha(1);
 }
 
 function drawRoleTools() {
-	for (var i = 0; i < array_length(ST.beacons); i++) { var bc = ST.beacons[i];
+	for (var i = 0, _q4 = ST.beacons; i < array_length(_q4); i++) { var bc = _q4[i];
 		if (bc.team != "ally" && !isPointVisibleToAlly(bc.x, bc.y)) continue;   // balizas rivales solo si la niebla las deja ver
 		if (!inViewPad(bc.x, bc.y, bc.radius + 140)) continue;
 		var pulseR = 16 + sin(bc.pulse) * 6, fading = bc.life < 12 && (floor(bc.life * 3) mod 2) == 0;
@@ -135,7 +144,7 @@ function drawRoleTools() {
 		if (bc.hp < bc.maxHp) { var bpx = bc[$ "px"] ?? bc.x, bpy = bc[$ "py"] ?? bc.y;
 			fill_r(round(bpx - 14), round(bpy - 132), 28, 5, "#080e10"); fill_r(round(bpx - 13), round(bpy - 131), round(26 * clamp(bc.hp / bc.maxHp, 0, 1)), 3, "#4fc1ee"); }
 	}
-	for (var j = 0; j < array_length(ST.collectors); j++) { var c = ST.collectors[j];
+	for (var j = 0, _q5 = ST.collectors; j < array_length(_q5); j++) { var c = _q5[j];
 		if ((c.team != "ally" && !isPointVisibleToAlly(c.x, c.y)) || !inViewPad(c.x, c.y, c.radius + 700)) continue;
 		var cx = round(c.x), cy = round(c.y), fill = clamp(c.stock / (c.cap != 0 ? c.cap : global.ROLE_TUNING.harvester.nodeCap), 0, 1);
 		if (c.link != undefined) { cv_stroke_style("rgba(77,219,143, 0.22)"); cv_line_width(2); cv_line_dash([4, 10]); cv_begin(); cv_move(c.x, c.y); cv_line(c.link.x, c.link.y); cv_stroke(); cv_line_dash([]); }
@@ -147,7 +156,7 @@ function drawRoleTools() {
 }
 
 function drawOrbsAndMothers() {
-	for (var i = 0; i < array_length(ST.biomassOrbs); i++) { var orb = ST.biomassOrbs[i];
+	for (var i = 0, _q6 = ST.biomassOrbs; i < array_length(_q6); i++) { var orb = _q6[i];
 		if (!isPointVisibleToAlly(orb.x, orb.y)) continue;
 		if (!inViewPad(orb.x, orb.y, 60)) continue;
 		var s = orb.radius * 2, oyy = orb.y - liftAt(orb.x, orb.y);
@@ -388,7 +397,7 @@ function draw_minion(mn) {
 	var T = ST.timeElapsed, h = hopOf(mn), foot = mn.y + mn.radius;
 	cv_save(); cv_translate(0, -liftAt(mn.x, mn.y));
 	hopShadow(mn.x, mn.y + mn.radius * 1.3, mn.radius, h.z);
-	cv_save(); cv_translate(mn.x, foot - h.z); cv_scale(h.sx, h.sy); cv_translate(-mn.x, -foot);
+	cv_save(); cv_pose(mn.x, foot - h.z, mn.x, foot, 0, h.sx, h.sy);
 	swimPose(mn, T, _minion_body_fn, { mn: mn, t: T });
 	cv_restore();
 	if (mn.squadOwnerId == "player") {
@@ -407,12 +416,12 @@ function mob_explored(m) {
 }
 function drawMobsAndMinions() {
 	// Mobs: se ven en el círculo de visión y en las zonas donde ya se limpió la niebla.
-	for (var i = 0; i < array_length(ST.mobs); i++) { var m = ST.mobs[i];
+	for (var i = 0, _q7 = ST.mobs; i < array_length(_q7); i++) { var m = _q7[i];
 		if (!inViewPad(m.x, m.y, m.aggroRange + m.radius + 140) || !mob_explored(m)) continue;
 		draw_mob(m);
 	}
 	apex_draw_corpses(ST.timeElapsed);
-	for (var k = 0; k < array_length(ST.minions); k++) { var mn = ST.minions[k];
+	for (var k = 0, _q8 = ST.minions; k < array_length(_q8); k++) { var mn = _q8[k];
 		if (mn.team == "enemy" && !isPointVisibleToAlly(mn.x, mn.y)) continue;
 		if (!inViewPad(mn.x, mn.y, mn.radius + 80)) continue;
 		draw_minion(mn);
@@ -423,7 +432,7 @@ function drawMobsAndMinions() {
 }
 global.MARKER_STYLE = { support: ["+", "#4fc1ee"], collect: ["B", "#4ddb8f"], danger: ["!", "#ff576d"], rally: ["R", "#f3c349"], defend: ["D", "#b092f7"] };
 function drawTacticalMarkersWorld() {
-	for (var i = 0; i < array_length(ST.tacticalMarkers); i++) { var mk = ST.tacticalMarkers[i];
+	for (var i = 0, _q9 = ST.tacticalMarkers; i < array_length(_q9); i++) { var mk = _q9[i];
 		if (mk.life <= 0 || !isPointVisibleToAlly(mk.x, mk.y) || !inViewPad(mk.x, mk.y, 90)) continue;
 		var st = global.MARKER_STYLE[$ mk.kind] ?? global.MARKER_STYLE.support, pulse = 1 + sin(ST.timeElapsed * 4) * 0.06;
 		cv_save(); cv_alpha(min(0.85, mk.life / 4 + 0.2));
@@ -462,14 +471,14 @@ function draw_battle_pet(pet) {
 	cv_restore();
 }
 function drawBattleCreatures() {
-	for (var i = 0; i < array_length(ST.battleEggs); i++) { var egg = ST.battleEggs[i];
+	for (var i = 0, _q10 = ST.battleEggs; i < array_length(_q10); i++) { var egg = _q10[i];
 		if (!isPointVisibleToAlly(egg.x, egg.y)) continue;
 		var bob = sin(egg.pulse) * 3 - liftAt(egg.x, egg.y);
 		ring_stroke(egg.x, egg.y + bob, 16 + sin(egg.pulse) * 2, "#f3c349", 2);
 		var spr = pixIconSprite("egg", sget(egg, "color", "#4ddb8f"), sget(egg, "accent", "#bbf7db"), 2);
 		if (spr != undefined && spr != -1) cv_draw_sprite(spr, 0, round(egg.x - 16), round(egg.y - 16 + bob), 32, 32);
 	}
-	for (var k = 0; k < array_length(ST.battlePets); k++) draw_battle_pet(ST.battlePets[k]);
+	for (var k = 0, _q11 = ST.battlePets; k < array_length(_q11); k++) draw_battle_pet(_q11[k]);
 }
 function barrier_fn(tt, d) { drawBarrierArt(d.flash, d.bd); }
 function drawBarrierArt(flash, dmg) {
@@ -523,7 +532,7 @@ function draw_organ(org) {
 }
 function drawStructures() {
 	var L = [];
-	for (var i = 0; i < array_length(ST.organs); i++) { var org = ST.organs[i];
+	for (var i = 0, _q12 = ST.organs; i < array_length(_q12); i++) { var org = _q12[i];
 		if (org.team == "enemy" && !isPointVisibleToAlly(org.x, org.y)) continue;
 		if (org.type != "colony" && !inViewPad(org.x, org.y, 180)) continue;
 		array_push(L, org); }
@@ -534,9 +543,15 @@ function _agent_body_fn(d) {
 	var a = d.a, T = d.t;
 	// Flotación: la sombra queda abajo, separada del cuerpo, y el cuerpo sube y baja
 	var phase = sin(T * 2.4 + a.x * 0.004), bobY = a.y - 4 + phase * 5;
-	if (d.z == 0 && !scenery_behind(a)) { cv_fill_style("rgba(0,8,12,.5)"); cv_begin(); cv_ellipse(a.x, a.y + a.radius * 1.65, a.radius * (0.85 - phase * 0.1), a.radius * 0.28, 0, 0, TAU); cv_fill(); }
-	if (a.team == "enemy") drawUnitLook(global.VIRUS_LOOK_IDS[unitNumber(a.id) mod array_length(global.VIRUS_LOOK_IDS)], a.x, bobY, a.radius, T, a.anim);
-	else drawPolishedPixelCell(a.x, bobY, a.radius, a.custom, a.angle, T, { anim: a.anim, isEnemy: false });
+	if (d.z == 0 && !d.oc) { cv_fill_style("rgba(0,8,12,.5)"); cv_begin(); cv_ellipse(a.x, a.y + a.radius * 1.65, a.radius * (0.85 - phase * 0.1), a.radius * 0.28, 0, 0, TAU); cv_fill(); }
+	if (a.team == "enemy") {
+		if (a[$ "_look"] == undefined) a._look = global.VIRUS_LOOK_IDS[unitNumber(a.id) mod array_length(global.VIRUS_LOOK_IDS)];
+		drawUnitLook(a._look, a.x, bobY, a.radius, T, a.anim);
+	} else {
+		if (a[$ "_ops"] == undefined || a._ops.c != a.custom) a._ops = { c: a.custom, anim: a.anim, isEnemy: false, fijo: true };
+		a._ops.anim = a.anim;
+		drawPolishedPixelCell(a.x, bobY, a.radius, a.custom, a.angle, T, a._ops);
+	}
 }
 function draw_agent_label(b) {
 	var rl = global.ROLES[$ b.role] ?? global.ROLES.hunter;
@@ -552,11 +567,11 @@ function draw_agent_label(b) {
 function draw_agent(b) {
 	var T = ST.timeElapsed, hop = hopOf(b);
 	if (kitOf(b.race) == "leukocyte" && b.skillActive > 0) ring_stroke(b.x, b.y, b.radius + 14, "#8cd9f8", 3);
-	cv_save(); cv_translate(0, -liftAt(b.x, b.y));
-	if (hop.z > 0 && !scenery_behind(b)) hopShadow(b.x, b.y + b.radius * 1.65, b.radius, hop.z);
-	cv_translate(0, -hop.z);
-	cv_translate(b.x, b.y + b.radius); cv_scale(hop.sx, hop.sy); cv_translate(-b.x, -b.y - b.radius);
-	swimPose(b, T, _agent_body_fn, { a: b, t: T, z: hop.z });
+	cv_save();
+	var lft = liftAt(b.x, b.y), oc = scenery_behind(b);
+	if (hop.z > 0 && !oc) hopShadow(b.x, b.y + b.radius * 1.65 - lft, b.radius, hop.z);
+	cv_pose(b.x, b.y + b.radius - lft - hop.z, b.x, b.y + b.radius, 0, hop.sx, hop.sy);
+	swimPose(b, T, _agent_body_fn, { a: b, t: T, z: hop.z, oc: oc });
 	cv_restore();
 	draw_agent_label(b);
 }
@@ -573,7 +588,7 @@ function drawAgents() {
 	}
 }
 function drawProjectilesAndEffects() {
-	for (var i = 0; i < array_length(ST.bullets); i++) { var b = ST.bullets[i];
+	for (var i = 0, _q13 = ST.bullets; i < array_length(_q13); i++) { var b = _q13[i];
 		if (!inViewPad(b.x, b.y, 80)) continue;
 		if (b.team != "ally" && !(b.team == "neutral_mob" ? isPointExplored(b.x, b.y) : isPointVisibleToAlly(b.x, b.y))) continue;
 		var s = b.radius * 2, byy = b.y - liftAt(b.x, b.y), x0 = round(b.x - s / 2), y0 = round(byy - s / 2), k0 = max(2, round(s / 4));
@@ -581,10 +596,10 @@ function drawProjectilesAndEffects() {
 		// esquinas recortadas y brillo: se lee como proyectil y no como un cuadro suelto
 		fill_r(x0, y0, k0, k0, "#080e10"); fill_r(x0 + s - k0, y0, k0, k0, "#080e10"); fill_r(x0, y0 + s - k0, k0, k0, "#080e10"); fill_r(x0 + s - k0, y0 + s - k0, k0, k0, "#080e10");
 		fill_r(x0 + k0, y0 + k0, k0, k0, "#ffffff"); }
-	for (var k = 0; k < array_length(ST.shockwaves); k++) { var sw = ST.shockwaves[k];
+	for (var k = 0, _q14 = ST.shockwaves; k < array_length(_q14); k++) { var sw = _q14[k];
 		if (sw.x > 0 && !isPointVisibleToAlly(sw.x, sw.y)) continue;   // 1.5.20: lo que ocurre bajo la niebla no se delata
 		cv_save(); cv_alpha(sw.life / sw.maxLife); ring_stroke(sw.x, sw.y - liftAt(sw.x, sw.y), sw.r, sw.color, 3); cv_restore(); }
-	for (var p = 0; p < array_length(ST.particles); p++) { var pt = ST.particles[p];
+	for (var p = 0, _q15 = ST.particles; p < array_length(_q15); p++) { var pt = _q15[p];
 		if (!inViewPad(pt.x, pt.y, 60)) continue;
 		cv_alpha(clamp(pt.life / pt.maxLife, 0, 1)); fill_r(round(pt.x), round(pt.y - liftAt(pt.x, pt.y)), pt.size, pt.size, pt.color); }
 	cv_alpha(1);
@@ -649,7 +664,7 @@ function drawFogAndFloatingTexts() {
 		gpu_set_texfilter(false);
 	}
 	var fpx = global.IS_TOUCH ? 9 : 10;
-	for (var i = 0; i < array_length(ST.floatingTexts); i++) { var ft = ST.floatingTexts[i];
+	for (var i = 0, _q16 = ST.floatingTexts; i < array_length(_q16); i++) { var ft = _q16[i];
 		if (!inViewPad(ft.x, ft.y, 300)) continue;
 		cv_font("ps2p", fpx);
 		var fy = labelY(ft.x, ft.y - liftAt(ft.x, ft.y), cv_measure_text(ft.text), 13, -1);
@@ -804,44 +819,44 @@ function renderPixelRadar(ox, oy, s) {
 	fill_r(0, 0, s, s, mapTheme().radar);
 	var S = global.MAP_SECTORS;
 	for (var i = 0; i < array_length(S); i++) ring_stroke(S[i].x * sc, S[i].y * sc, S[i].r * sc, S[i].stroke, 2);
-	for (var h = 0; h < array_length(ST.hazards); h++) { var hz = ST.hazards[h];
+	for (var h = 0, _q17 = ST.hazards; h < array_length(_q17); h++) { var hz = _q17[h];
 		cv_fill_style(hz.kind == "pool" ? "rgba(156,230,53,.55)" : (hz.st == 1 ? "rgba(239,68,79,.95)" : "rgba(249,146,77,.8)"));
 		cv_circle(hz.x * sc, hz.y * sc, max(2, hz.r * sc * 0.6)); }
 	var am = ST.allyMother, em = ST.enemyMother;
 	fill_r(round(am.x * sc - 6), round(am.y * sc - 6), 12, 12, "#4fc1ee");
 	if (isPointVisibleToAlly(em.x, em.y)) fill_r(round(em.x * sc - 6), round(em.y * sc - 6), 12, 12, "#ff576d");
-	for (var b = 0; b < array_length(ST.beacons); b++) { var bc = ST.beacons[b];
+	for (var b = 0, _q18 = ST.beacons; b < array_length(_q18); b++) { var bc = _q18[b];
 		if (sget(bc, "team", "ally") != "ally" && !isPointVisibleToAlly(bc.x, bc.y)) continue;
 		ring_stroke(bc.x * sc, bc.y * sc, bc.radius * sc, bc.alert > 0 ? "#ff576d" : "rgba(79,193,238, 0.45)", 1);
 		fill_r(round(bc.x * sc - 2), round(bc.y * sc - 2), 4, 4, bc.alert > 0 ? "#ff576d" : "#4fc1ee"); }
 	// alertas: la Madre asediada y los compañeros con poca vida parpadean
 	var tt = ST.timeElapsed, pulse = 0.5 + 0.5 * sin(tt * 8), besieged = am.hitFlash > 0;
-	for (var z = 0; z < array_length(ST.mobs) && !besieged; z++) { var iv = ST.mobs[z];
+	for (var z = 0, _q19 = ST.mobs; z < array_length(_q19) && !besieged; z++) { var iv = _q19[z];
 		if (iv.type == "invader" && iv.hp > 0 && !sget(iv, "entering", false) && !sget(iv, "retreating", false) && dist(iv.x, iv.y, am.x, am.y) < am.radius + iv.radius + 260) besieged = true; }
 	if (besieged) {
 		ring_stroke(am.x * sc, am.y * sc, 9 + pulse * 5, cv_rgba(255, 87, 109, 0.45 + 0.5 * pulse), 2);
 		if (tt - (ST[$ "motherAlertAt"] ?? -99) > 25) { ST.motherAlertAt = tt; pushToast("¡Tu Madre está siendo atacada!"); }
 	}
 	var me = runPlayer();
-	if (me != undefined) for (var y1 = 0; y1 < array_length(ST.minions); y1++) { var mz = ST.minions[y1];
+	if (me != undefined) for (var y1 = 0, _q20 = ST.minions; y1 < array_length(_q20); y1++) { var mz = _q20[y1];
 		if (sget(mz, "squadOwnerId", undefined) != me.id || mz.hp <= 0 || mz.hp > (sget(mz, "maxHp", 55) ?? 55) * 0.3) continue;
 		fill_r(round(mz.x * sc - 3), round(mz.y * sc - 3), 6, 6, cv_rgba(243, 195, 73, 0.4 + 0.6 * pulse)); }
-	for (var c = 0; c < array_length(ST.collectors); c++) if (sget(ST.collectors[c], "team", "ally") == "ally" || isPointVisibleToAlly(ST.collectors[c].x, ST.collectors[c].y)) fill_r(round(ST.collectors[c].x * sc - 2), round(ST.collectors[c].y * sc - 2), 4, 4, "#4ddb8f");
-	for (var o = 0; o < array_length(ST.organs); o++) { var org = ST.organs[o];
+	for (var c = 0, _q21 = ST.collectors; c < array_length(_q21); c++) if (sget(_q21[c], "team", "ally") == "ally" || isPointVisibleToAlly(_q21[c].x, _q21[c].y)) fill_r(round(_q21[c].x * sc - 2), round(_q21[c].y * sc - 2), 4, 4, "#4ddb8f");
+	for (var o = 0, _q22 = ST.organs; o < array_length(_q22); o++) { var org = _q22[o];
 		if (org.type != "colony" && org.type != "heavy" && org.type != "warehouse" && org.type != "nest" && org.type != "turret") continue;
 		var vis = org.team == "ally" ? isPointVisibleToAlly(org.x, org.y) : isPointSeenByScout(org.x, org.y);
 		if (!vis) continue;
 		var sz = org.type == "colony" ? 6 : 4;
 		fill_r(round(org.x * sc - sz / 2), round(org.y * sc - sz / 2), sz, sz, org.team == "enemy" ? "#ff576d" : (org.type == "colony" ? "#f3c349" : "#f9924d")); }
-	for (var n = 0; n < array_length(ST.minions); n++) { var mn = ST.minions[n];
+	for (var n = 0, _q23 = ST.minions; n < array_length(_q23); n++) { var mn = _q23[n];
 		var v2 = mn.team == "ally" ? isPointVisibleToAlly(mn.x, mn.y) : isPointSeenByScout(mn.x, mn.y);
 		if (v2) fill_r(round(mn.x * sc - 1), round(mn.y * sc - 1), 3, 3, mn.team == "ally" ? "#8cd9f8" : "#ff7b91"); }
-	for (var m = 0; m < array_length(ST.mobs); m++) { var mb = ST.mobs[m];
+	for (var m = 0, _q24 = ST.mobs; m < array_length(_q24); m++) { var mb = _q24[m];
 		if (!isPointVisibleToAlly(mb.x, mb.y)) continue;
 		if (mb.behavior == "boss" && !sget(mb, "genericElite", false)) fill_r(round(mb.x * sc - 3), round(mb.y * sc - 3), 6, 6, "#f3c349");
 		else if (mb.behavior == "aggressive") fill_r(round(mb.x * sc - 2), round(mb.y * sc - 2), 4, 4, "#f9924d");
 		else fill_r(round(mb.x * sc - 1), round(mb.y * sc - 1), 3, 3, "#3bceba"); }
-	for (var a = 0; a < array_length(ST.agents); a++) { var ag = ST.agents[a];
+	for (var a = 0, _q25 = ST.agents; a < array_length(_q25); a++) { var ag = _q25[a];
 		if (ag.respawnTimer > 0 || (ag.team == "enemy" && !isPointSeenByScout(ag.x, ag.y))) continue;
 		fill_r(round(ag.x * sc - 3), round(ag.y * sc - 3), 7, 7, ag.isPlayer ? "#ffffff" : (ag.team == "ally" ? "#8cd9f8" : "#ff576d")); }
 	if (surface_exists(global.fogSurfOut)) {
@@ -850,7 +865,7 @@ function renderPixelRadar(ox, oy, s) {
 		draw_surface_stretched(global.fogSurfOut, 0, 0, s, s);
 		gpu_set_texfilter(false);
 	}
-	for (var k = 0; k < array_length(ST.tacticalMarkers); k++) { var mk = ST.tacticalMarkers[k];
+	for (var k = 0, _q26 = ST.tacticalMarkers; k < array_length(_q26); k++) { var mk = _q26[k];
 		if (!isPointVisibleToAlly(mk.x, mk.y)) continue;
 		var st = global.MARKER_STYLE[$ mk.kind] ?? global.MARKER_STYLE.support, px = mk.x * sc, py = mk.y * sc;
 		cv_alpha(min(1, mk.life / 5 + 0.25));
@@ -861,7 +876,7 @@ function renderPixelRadar(ox, oy, s) {
 	var pl = runPlayer();
 	if (pl != undefined && pl.respawnTimer <= 0) {
 		var near = undefined, nd = infinity;
-		for (var q = 0; q < array_length(ST.biomassOrbs); q++) { var orb = ST.biomassOrbs[q];
+		for (var q = 0, _q27 = ST.biomassOrbs; q < array_length(_q27); q++) { var orb = _q27[q];
 			if (!(orb.value > 0) || !isPointVisibleToAlly(orb.x, orb.y)) continue;
 			var d = dist(pl.x, pl.y, orb.x, orb.y);
 			if (d < nd && d <= max(0, pl.visionRadius)) { near = orb; nd = d; } }

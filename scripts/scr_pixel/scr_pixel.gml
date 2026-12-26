@@ -3,78 +3,110 @@
 /// sh_pixel (cuantizado, luz superior, sombra inferior y contorno) y se guarda como sprite.
 
 #macro PIXEL_SCRATCH 128
+#macro ATLAS_PAGE 1024
 
 function pixel_init() {
-	global.PIXEL_CACHE = ds_map_create();
-	global.PIXEL_LAST = ds_map_create();
+	global.PIXEL_REC = ds_map_create();     // "clave|radio" → { e: 192 huecos (8 fotogramas x 24 giros), last }
+	global.PIXEL_ALL = [];                  // todas las estampas, para soltar las más antiguas
 	global.PIXEL_BUDGET = 0;
 	global.PIXEL_TICK = 0;
-	global.PIXEL_COUNT = 0;
+	global.ATLAS = [];                      // láminas: { surf, c (lado de celda), n (celdas por fila), free: [índices] }
+	global.ATLAS_V = 1;                     // cambia si la GPU pierde las láminas (p. ej. al volver de segundo plano en el móvil)
 	global.pix_a = cv_canvas(PIXEL_SCRATCH, PIXEL_SCRATCH);
-	global.pix_b = cv_canvas(PIXEL_SCRATCH, PIXEL_SCRATCH);
 	global.pix_u_texel = shader_get_uniform(sh_pixel, "u_texel");
 }
 
-/// stampPixel(key, r, angle, time, fn, data): fn(tt, data) dibuja la criatura centrada en (0,0) con radio r
-function stampPixel(key, r, angle, time, fn, data, fine = false) {
+// ---------- Láminas de estampas: viven en la GPU, sin pasar por la memoria principal ----------
+/// Se llama una vez por fotograma: si alguna lámina se ha perdido, se vuelve a empezar
+function atlas_revisar() {
+	var A = global.ATLAS, ok = true;
+	for (var i = 0; i < array_length(A); i++) if (!surface_exists(A[i].surf)) { ok = false; break; }
+	if (ok) return;
+	for (var j = 0; j < array_length(A); j++) if (surface_exists(A[j].surf)) surface_free(A[j].surf);
+	global.ATLAS = []; global.ATLAS_V++;
+	ds_map_clear(global.PIXEL_REC); global.PIXEL_ALL = [];
+	if (global.pc_faces != undefined) ds_map_clear(global.pc_faces);
+}
+/// Reserva un hueco para una estampa de N x N
+function atlas_hueco(N) {
+	var c = ceil((N + 1) / 16) * 16, A = global.ATLAS, pg = undefined;
+	for (var i = 0; i < array_length(A); i++) if (A[i].c == c && array_length(A[i].free) > 0) { pg = A[i]; break; }
+	if (pg == undefined) {
+		var sf = surface_create(ATLAS_PAGE, ATLAS_PAGE), n = ATLAS_PAGE div c, F = array_create(n * n);
+		for (var q = 0; q < n * n; q++) F[q] = n * n - 1 - q;
+		surface_set_target(sf); draw_clear_alpha(c_black, 0); surface_reset_target();
+		pg = { surf: sf, c: c, n: n, free: F };
+		array_push(A, pg);
+	}
+	var k = array_pop(pg.free);
+	return { pg: pg, k: k, sx: (k mod pg.n) * c, sy: (k div pg.n) * c, n: N, u: 0, v: global.ATLAS_V, rec: undefined, idx: 0 };
+}
+/// Copia la esquina N x N de un lienzo en el hueco (con sh_pixel si pix)
+function atlas_copiar(e, cvs, pix) {
+	surface_set_target(e.pg.surf);
+	gpu_set_blendmode_ext(bm_one, bm_zero);
+	var mw = matrix_get(matrix_world);
+	matrix_set(matrix_world, matrix_build_identity());
+	if (pix) { shader_set(sh_pixel); shader_set_uniform_f(global.pix_u_texel, 1 / PIXEL_SCRATCH, 1 / PIXEL_SCRATCH); }
+	draw_surface_part(cvs.surf, 0, 0, e.n, e.n, e.sx, e.sy);
+	if (pix) shader_reset();
+	matrix_set(matrix_world, mw);
+	surface_reset_target();
+	cv_target_blend();
+}
+function atlas_pintar(e, xx, yy, k) {
+	draw_surface_part_ext(e.pg.surf, e.sx, e.sy, e.n, e.n, xx, yy, k, k, c_white, global.cv.alpha);
+}
+
+/// stampPixel(key, r, angle, time, fn, data): fn(tt, data) dibuja la criatura centrada en (ox,oy) con radio r
+function stampPixel(key, r, angle, time, fn, data, fine = false, ox = 0, oy = 0) {
 	var px = fine ? 1 : max(2, round(r / 16));   // fine: píxel de 1 unidad para piezas pequeñas
-	var N = min(PIXEL_SCRATCH, ceil(r * 5.8 / px) + 2);
 	var frame = floor(time * 8) mod 8;
 	if (frame < 0) frame += 8;
-	var stp = ((round((angle ?? 0) / TAU * 24) mod 24) + 24) mod 24;
-	var lastKey = key + "|" + string(r), fid = lastKey + "|" + string(frame * 24 + stp);
-	var e = global.PIXEL_CACHE[? fid];
-	if (e != undefined) e.u = ++global.PIXEL_TICK;
-	if (e == undefined && global.PIXEL_BUDGET >= ((global.IS_TOUCH || global.state.habitatMode) ? 2 : 3)) {
-		var le = global.PIXEL_LAST[? lastKey];
-		if (le != undefined && sprite_exists(le.spr)) e = le;
-	}
-	if (e == undefined && global.state.mode == "playing" && global.PIXEL_BUDGET >= (global.IS_TOUCH ? 4 : 6)) return;
+	var stp = ((round((angle ?? 0) / TAU * 24) mod 24) + 24) mod 24, idx = frame * 24 + stp;
+	var recKey = key + "|" + string(r), rec = global.PIXEL_REC[? recKey], e = undefined;
+	if (rec == undefined) {
+		if (ds_map_size(global.PIXEL_REC) > 800) { var V = ds_map_keys_to_array(global.PIXEL_REC); for (var q = 0; q < array_length(V); q++) if (global.PIXEL_REC[? V[q]].num == 0) ds_map_delete(global.PIXEL_REC, V[q]); }
+		rec = { e: array_create(192, undefined), last: undefined, num: 0 };
+		global.PIXEL_REC[? recKey] = rec;
+	} else e = rec.e[idx];
 	if (e == undefined) {
-		global.PIXEL_BUDGET++;
-		var A = global.pix_a, B = global.pix_b;
-		cv_target_push(A, true);
-		cv_translate(N / 2, N / 2);
-		cv_scale(1 / px, 1 / px);
-		cv_rotate(stp / 24 * TAU);
-		fn(frame * 0.131, data);
-		cv_target_pop();
-		cv_canvas_ok(B);
-		surface_set_target(B.surf);
-		draw_clear_alpha(c_black, 0);
-		gpu_set_blendmode_ext(bm_one, bm_zero);
-		shader_set(sh_pixel);
-		shader_set_uniform_f(global.pix_u_texel, 1 / PIXEL_SCRATCH, 1 / PIXEL_SCRATCH);
-		var mw = matrix_get(matrix_world);
-		matrix_set(matrix_world, matrix_build_identity());
-		draw_surface(A.surf, 0, 0);
-		matrix_set(matrix_world, mw);
-		shader_reset();
-		surface_reset_target();
-		cv_target_blend();
-		var spr = sprite_create_from_surface(B.surf, 0, 0, N, N, false, false, 0, 0);
-		if (global.PIXEL_COUNT >= (global.IS_TOUCH ? 600 : 3000)) pixel_evict(global.IS_TOUCH ? 150 : 400);
-		e = { spr: spr, u: ++global.PIXEL_TICK, n: N };
-		global.PIXEL_CACHE[? fid] = e;
-		global.PIXEL_COUNT++;
-		if (ds_map_size(global.PIXEL_LAST) > 800) ds_map_clear(global.PIXEL_LAST);
-		global.PIXEL_LAST[? lastKey] = e;
+		var hechas = global.PIXEL_BUDGET;
+		if (hechas >= ((global.IS_TOUCH || global.state.habitatMode) ? 2 : 3)) e = rec.last;   // por hoy basta: vale la última que haya
+		if (e == undefined && global.state.mode == "playing" && hechas >= (global.IS_TOUCH ? 4 : 6)) return;
+		if (e == undefined) {
+			global.PIXEL_BUDGET++;
+			var N = min(PIXEL_SCRATCH, ceil(r * 5.8 / px) + 2), A = global.pix_a;
+			cv_target_push(A, true);
+			cv_translate(N / 2, N / 2);
+			cv_scale(1 / px, 1 / px);
+			cv_rotate(stp / 24 * TAU);
+			fn(frame * 0.131, data);
+			cv_target_pop();
+			if (array_length(global.PIXEL_ALL) >= (global.IS_TOUCH ? 600 : 3000)) pixel_evict(global.IS_TOUCH ? 150 : 400);
+			e = atlas_hueco(N);
+			atlas_copiar(e, A, true);
+			e.rec = rec; e.idx = idx;
+			rec.e[idx] = e; rec.last = e; rec.num++;
+			array_push(global.PIXEL_ALL, e);
+		}
 	}
+	e.u = ++global.PIXEL_TICK;
 	var NN = e.n;
-	cv_draw_sprite(e.spr, 0, -NN * px / 2, -NN * px / 2, NN * px, NN * px);
+	atlas_pintar(e, ox - NN * px / 2, oy - NN * px / 2, px);
 }
 
 function pixel_evict(drop) {
-	var keys = ds_map_keys_to_array(global.PIXEL_CACHE);
-	var m = global.PIXEL_CACHE;
-	array_sort(keys, function(a, b) { return global.PIXEL_CACHE[? a].u - global.PIXEL_CACHE[? b].u; });
-	ds_map_clear(global.PIXEL_LAST);
-	for (var i = 0; i < drop && i < array_length(keys); i++) {
-		var e = m[? keys[i]];
-		if (sprite_exists(e.spr)) sprite_delete(e.spr);
-		ds_map_delete(m, keys[i]);
-		global.PIXEL_COUNT--;
+	var L = global.PIXEL_ALL;
+	array_sort(L, function(a, b) { return a.u - b.u; });
+	drop = min(drop, array_length(L));
+	for (var i = 0; i < drop; i++) {
+		var e = L[i], R = e.rec;
+		R.e[e.idx] = undefined; R.num--;
+		if (R.last == e) R.last = undefined;
+		array_push(e.pg.free, e.k);
 	}
+	array_delete(L, 0, drop);
 }
 
 // ---------- ayudas de arte vectorial (artShape, artPoly, artOval, artStroke) ----------

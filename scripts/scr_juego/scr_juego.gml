@@ -10,10 +10,11 @@ function juego_iniciar() {
 	audio_iniciar();
 	fog_init();
 	global.hudTick = 0;
-	global.selftest = -1; global.estres = undefined; global.botones = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
+	global.selftest = -1; global.muestrario = undefined; global.estres = undefined; global.botones = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;
-		if (parameter_string(i) == "-ritmo") { global.selftest = 0; global.ritmo = { f: 0, fr: 0, t0: 0, t1: 0 }; }
+		if (parameter_string(i) == "-muestrario") { global.selftest = 0; global.muestrario = 0; }
+		if (parameter_string(i) == "-ritmo") { global.selftest = 0; global.ritmo = { ant: {}, ms: [], f: 0, fr: 0, t0: 0, t1: 0 }; }
 		if (parameter_string(i) == "-habitat") { global.selftest = 0; global.prueba_hab = true; }
 		if (parameter_string(i) == "-tutorial") { global.selftest = 0; global.prueba_tut = true; }
 		if (parameter_string(i) == "-recorrido") { global.selftest = 0; global.prueba_rec = true; }
@@ -60,7 +61,9 @@ function juego_mundo_paso(dt) {
 	perf("s:updateNexus");
 }
 function juego_paso() {
+	global.t_ini = get_timer();
 	global.PIXEL_BUDGET = 0;
+	atlas_revisar();
 	var dt = clamp(delta_time / 1000000, 0, 0.05);
 	global.ui_prev = global.ui_btns;
 	portada_paso();
@@ -87,7 +90,7 @@ function juego_paso() {
 	else if (global.prueba_rec) rec_prueba_paso();
 	else if (global.prueba_po) po_prueba_paso();
 	else if (global.prueba_idi) idi_prueba_paso();
-	else if (global.selftest >= 0) selftest_paso();
+	else if (global.selftest >= 0 && global.muestrario == undefined) selftest_paso();
 }
 /// Prueba automática (-selftest): recorre el laboratorio, abre un cofre y juega unos segundos guardando capturas.
 function selftest_paso() {
@@ -116,7 +119,7 @@ function selftest_paso() {
 		var pq = runPlayer(), T = ["paramecium", "rotifer", "tardigrade"];
 		for (var q = 0; q < 3; q++) { var fd = getFaunaDef(T[q]); if (fd != undefined) array_push(ST.battlePets, { profileId: "st" + string(q), type: fd.id, name: fd.name, role: "def", domesticVariant: true, level: 4 + q, maxLevel: 10, color: fd.color, accent: fd.accent, size: 16, mLvl: q, mXp: 12 * q, baseHp: 120, baseAtk: 20,
 			x: pq.x + 60 * q, y: pq.y + 80, vx: 0, vy: 0, angle: 0, hp: 120 - 45 * q, maxHp: 120, atk: 20, speed: 120, cargo: 0, maxCargo: 60, fireTimer: 0.5, healTimer: 2.5, anim: createCellAnimState() }); }
-		for (var w = 0; w < array_length(ST.minions); w++) if (ST.minions[w].team == "ally") { recruitMinion(ST.minions[w], pq, "harvester"); break; }
+		for (var w = 0, _q1 = ST.minions; w < array_length(_q1); w++) if (_q1[w].team == "ally") { recruitMinion(_q1[w], pq, "harvester"); break; }
 		global.sq_open = true;
 	}
 	if (f == 1190) { screen_save("selftest_hud_escuadron.png"); global.sq_open = false; global.hud_cfg_open = true; pq = runPlayer(); pq.role = "scout"; global.build_open = false; global.skl.hidden = true; }
@@ -125,6 +128,7 @@ function selftest_paso() {
 function juego_dibujar() {
 	global.ui_btns = [];
 	cv_reset_transform();
+	if (global.muestrario != undefined) { muestrario_dibujar(); cv_reset_transform(); return; }
 	if (global.portada.on) { portada_draw(view_w(), view_h()); cv_reset_transform(); return; }
 	if (ST.mode == "playing" || ST.mode == "gameover") {
 		var tR = get_timer();
@@ -137,4 +141,5 @@ function juego_dibujar() {
 	} else lobby_draw();
 	cv_reset_transform();
 	portada_velo(view_w(), view_h());
+	if (global.ritmo != undefined && global.perf_m != undefined) ritmo_cuadro();
 }

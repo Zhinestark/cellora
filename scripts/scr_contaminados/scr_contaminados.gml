@@ -13,7 +13,7 @@ global.CONT_IDS = ["wild_bacteria", "wild_protozoa", "wild_macrophage", "euglena
 function contamFoes(team) {
 	if (team != "ally" || !is_array(sget(ST, "contaminados", undefined))) return [];
 	var out = [];
-	for (var i = 0; i < array_length(ST.contaminados); i++) if (!ST.contaminados[i].dead) array_push(out, ST.contaminados[i]);
+	for (var i = 0, _q1 = ST.contaminados; i < array_length(_q1); i++) if (!_q1[i].dead) array_push(out, _q1[i]);
 	return out;
 }
 /// Referencia: la versión LIBRE tal como aparece en partida (tamaño, arte, color y poder).
@@ -44,7 +44,7 @@ function initContaminados() {
 	ST.contaminados = [];
 	global.cont_species = {};
 	var owners = [];
-	for (var i = 0; i < array_length(ST.agents); i++) if (ST.agents[i].team == "enemy") array_push(owners, ST.agents[i]);
+	for (var i = 0, _q2 = ST.agents; i < array_length(_q2); i++) if (_q2[i].team == "enemy") array_push(owners, _q2[i]);
 	if (array_length(owners) == 0) owners = [ST.enemyMother];
 	var per = sget(C.count, ST.difficulty, 0);
 	if (per == 0) return;
@@ -66,7 +66,7 @@ function initContaminados() {
 	// Pesadilla y Extinción: una de las mascotas del cazador es un jefe
 	if (array_length(ST.contaminados) > 0 && arr_includes(C.bossFrom, ST.difficulty)) {
 		var lead = ST.contaminados[0];
-		for (var q = 0; q < array_length(ST.contaminados); q++) if (ST.contaminados[q].role == "hunter") { lead = ST.contaminados[q]; break; }
+		for (var q = 0, _q3 = ST.contaminados; q < array_length(_q3); q++) if (_q3[q].role == "hunter") { lead = _q3[q]; break; }
 		var bid = C.bosses[irandom(array_length(C.bosses) - 1)], bs = cont_species(bid);
 		if (bs != undefined) {
 			global.cont_species[$ bid] = bs;
@@ -78,8 +78,8 @@ function initContaminados() {
 function cont_play(p, a, lock = 0) { if (p.anim != a) { p.anim = a; p.t = 0; } p.lock = lock; }
 function cont_target_list() {
 	var out = [];
-	for (var i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i]; if (a.team == "ally" && !(a.respawnTimer > 0)) array_push(out, a); }
-	for (var j = 0; j < array_length(ST.battlePets); j++) { var b = ST.battlePets[j]; if (b.hp > 0) array_push(out, { x: b.x, y: b.y, hp: b.hp, radius: b.size, pet: b }); }
+	for (var i = 0, _q4 = ST.agents; i < array_length(_q4); i++) { var a = _q4[i]; if (a.team == "ally" && !(a.respawnTimer > 0)) array_push(out, a); }
+	for (var j = 0, _q5 = ST.battlePets; j < array_length(_q5); j++) { var b = _q5[j]; if (b.hp > 0) array_push(out, { x: b.x, y: b.y, hp: b.hp, radius: b.size, pet: b }); }
 	array_push(out, ST.allyMother);
 	return out;
 }
@@ -107,7 +107,7 @@ function updateContaminados(dt) {
 			p.skillCd = C.healEvery;
 			if (alive && o.hp > 0 && o.hp < o.maxHp && dist(o.x, o.y, p.x, p.y) < 260) cont_heal(o, round(o.maxHp * C.heal));
 			if (em.hp > 0 && em.hp < em.maxHp && dist(em.x, em.y, p.x, p.y) < 260) cont_heal(em, 20);
-			for (var s = 0; s < array_length(ST.organs); s++) { var so = ST.organs[s];
+			for (var s = 0, _q6 = ST.organs; s < array_length(_q6); s++) { var so = _q6[s];
 				if (so.team == "enemy" && so.hp > 0 && so.hp < so.maxHp && dist(so.x, so.y, p.x, p.y) < 260) { cont_heal(so, 15); break; } }
 		}
 		if (p.role == "scout" && p.skillCd <= 0) {
@@ -278,7 +278,7 @@ function cont_art(tt, D) {
 }
 function drawContaminados() {
 	if (sget(ST, "contamKey", undefined) != ST.enemyMother || !is_array(ST.contaminados)) return;
-	for (var i = 0; i < array_length(ST.contaminados); i++) { var c = ST.contaminados[i];
+	for (var i = 0, _q7 = ST.contaminados; i < array_length(_q7); i++) { var c = _q7[i];
 		if (!c.gone && isPointVisibleToAlly(c.x, c.y) && inViewPad(c.x, c.y, c.radius * 4)) draw_contaminado(c); }
 }
 function draw_contaminado(c) {

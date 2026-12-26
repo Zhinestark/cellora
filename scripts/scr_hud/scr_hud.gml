@@ -277,22 +277,26 @@ function hud_caja(X, Y, W, H, bord, bg, filo) {
 function hud_zoom_on(k) { cv_save(); cv_scale(k, k); global.ui_k = k; }
 function hud_zoom_off() { cv_restore(); cv_apply_matrix(); global.ui_k = 1; }
 
-/// La interfaz se pinta en un lienzo a la mitad de fotogramas (30 por segundo) y se estampa en todos
+/// La interfaz se pinta en dos lienzos (arriba y abajo) por turnos, para que todos los fotogramas cuesten lo mismo: 30 veces por segundo, 20 en táctil
+global.hud_fase = 0;
 global.hud_cv = undefined;
 function hud_draw() {
-	var w = view_w(), h = view_h(), C = global.hud_cv, own = global.ui_btns;
-	if (C != undefined && (C.w != w || C.h != h)) { if (surface_exists(C.surf)) surface_free(C.surf); C = undefined; }
-	if (C == undefined) { C = cv_canvas(w, h); C.b = []; C.on = false; global.hud_cv = C; }
-	C.on = !C.on;
-	if (C.on || !surface_exists(C.surf)) {
-		global.ui_btns = [];
-		cv_target_push(C, true);
-		hud_pintar();
-		cv_target_pop();
-		C.b = global.ui_btns;
+	var w = view_w(), h = view_h(), D = global.hud_cv, own = global.ui_btns, i;
+	if (D != undefined && (D[0].w != w || D[0].h != h)) { for (i = 0; i < 2; i++) if (surface_exists(D[i].surf)) surface_free(D[i].surf); D = undefined; }
+	if (D == undefined) { D = [cv_canvas(w, h), cv_canvas(w, h)]; D[0].b = []; D[1].b = []; global.hud_cv = D; }
+	perf("");
+	for (i = 0; i < 2; i++) { var C = D[i];
+		if (global.hud_fase == i || !surface_exists(C.surf)) {
+			global.ui_btns = [];
+			cv_target_push(C, true);
+			if (i == 0) hud_pintar(); else hud_pintar_abajo();
+			cv_target_pop();
+			C.b = global.ui_btns;
+		}
 	}
-	global.ui_btns = array_concat(own, C.b);
-	cv_draw_canvas(C, 0, 0);
+	global.ui_btns = array_concat(own, D[0].b, D[1].b);
+	perf("hud:resto"); cv_draw_canvas(D[0], 0, 0); cv_draw_canvas(D[1], 0, 0); perf("hud:estampa");
+	global.hud_fase = (global.hud_fase + 1) mod (global.IS_TOUCH ? 3 : 2);
 }
 function hud_objetivo(p) {
 	var am = ST.allyMother;
@@ -321,7 +325,7 @@ function hud_pintar() {
 		hud_bar_madre(tx + 266, ty + 13, 184, em.hp / em.maxHp, "#ff6b7a");
 		hud_zoom_off();
 	}
-	org_panel_draw();
+	perf("hud:madres"); org_panel_draw();
 	if (p == undefined) return;
 	if (H.pill && !global.tut.active) {   // texto de objetivo
 		var O = hud_objetivo(p);
@@ -339,11 +343,17 @@ function hud_pintar() {
 	px_button(bx, 4, 53, 38, "", "#46217e", "#f9f7fd", "hud:cfg", true, 6.7);
 	cr_glyph("⚙", bx + 8, 18, 8, "#f9f7fd"); ui_text("HUD", bx + 22, 22, "#f9f7fd", 6.7, "left", "ps2p", "middle");
 	if (global.IS_TOUCH) { bx -= 4 + 70; px_button(bx, 4, 70, 38, ST.autoAim ? "AUTO ON" : "AUTO OFF", ST.autoAim ? "#7dffc4" : "#46217e", ST.autoAim ? "#062113" : "#f9f7fd", "hud:aim", true, 6); }
-	if (H.radar && tut_ok("radar")) hud_radar(vw, vh, H);
+	perf("hud:botones"); if (H.radar && tut_ok("radar")) hud_radar(vw, vh, H); perf("hud:radar");
 	if (H.squad && tut_ok("squad")) hud_squad_panel(p, vh, k);
 	if (H.strip) hud_strip(p, vw, k);
-	hud_bottom_dock(p, vw, vh);
-	skl_draw(p, vw, vh);
+	perf("hud:escuadron");
+}
+/// Segunda mitad: vida y habilidades, mejoras, avisos y ajustes
+function hud_pintar_abajo() {
+	var vw = view_w(), vh = view_h(), p = runPlayer();
+	if (ST.allyMother == undefined || p == undefined) return;
+	hud_bottom_dock(p, vw, vh); perf("hud:barra");
+	skl_draw(p, vw, vh); perf("hud:mejoras");
 	if (ST.squadPending != undefined) hud_recruit_choice(vw, vh);
 	hud_toasts(vw);
 	if (!global.tut.active) hud_map_banner(vw);
@@ -575,8 +585,8 @@ function hud_retrato(pt, X, Y, S, r) {
 }
 function hud_squad_panel(p, vh, k) {
 	var allies = [], mine = squadMinionsFor(p), pets = [];
-	for (var i = 0; i < array_length(ST.agents); i++) if (ST.agents[i].team == "ally") array_push(allies, ST.agents[i]);
-	for (var j = 0; j < array_length(ST.battlePets); j++) if (ST.battlePets[j].hp > 0) array_push(pets, ST.battlePets[j]);
+	for (var i = 0, _q1 = ST.agents; i < array_length(_q1); i++) if (_q1[i].team == "ally") array_push(allies, _q1[i]);
+	for (var j = 0, _q2 = ST.battlePets; j < array_length(_q2); j++) if (_q2[j].hp > 0) array_push(pets, _q2[j]);
 	var np = array_length(pets), X = 6, Y = 6;
 	var titulo = np > 0 ? "MASCOTAS (" + string(np) + ")" : "ESCUADRÓN (" + string(array_length(allies)) + ")";
 	hud_zoom_on(k);
@@ -684,7 +694,7 @@ function zona_draw(vw, vh) {
 }
 function hud_tick(dt) {
 	zona_tick(dt);
-	for (var i = array_length(ST.toasts) - 1; i >= 0; i--) { ST.toasts[i].life -= dt; if (ST.toasts[i].life <= 0) array_delete(ST.toasts, i, 1); }
+	for (var _q3 = ST.toasts, i = array_length(_q3) - 1; i >= 0; i--) { _q3[i].life -= dt; if (_q3[i].life <= 0) array_delete(_q3, i, 1); }
 	var B = sget(ST, "mapBanner", undefined);
 	if (B != undefined) { B.t -= dt; B.tag -= dt; }
 }

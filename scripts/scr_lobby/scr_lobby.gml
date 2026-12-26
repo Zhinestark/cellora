@@ -590,8 +590,8 @@ function lab_tab_squad(X, Y, W, H) {
 	cv_font("lilita", 10); var nw = cv_measure_text(rname);
 	cr_plain("[" + RO.tag + "]", X + W - 22 - nw, yy + 17, RO.color, 10, "right", "middle", "lilita");
 	yy += 44;
-	for (var i = 0; i < array_length(ST.squadBots); i++) {
-		var b = ST.squadBots[i], bro = global.ROLES[$ b.role] ?? global.ROLES.scout;
+	for (var i = 0, _q1 = ST.squadBots; i < array_length(_q1); i++) {
+		var b = _q1[i], bro = global.ROLES[$ b.role] ?? global.ROLES.scout;
 		cr_card(X, yy, W, 46);
 		cr_plain(b.name + " (ALIADO IA)", X + 12, yy + 23, "#f9f7fd", 10, "left", "middle", "lilita");
 		var rn = global.RACES[$ b.race].name;

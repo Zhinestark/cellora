@@ -119,7 +119,7 @@ function habitat_toggle(on) {
 		global.lab.modal = undefined; global.lab.diffOpen = false;
 		ST.habitatMode = true; ST.habitatTool = "interact"; ST.habDrag = false;
 		hab_grow(); hab_changed();
-		for (var i = 0; i < array_length(ST.habitatFauna); i++) hab_auto_level(ST.habitatFauna[i]);
+		for (var i = 0, _q1 = ST.habitatFauna; i < array_length(_q1); i++) hab_auto_level(_q1[i]);
 		sfx_play("skill");
 	} else {
 		hab_ctx_close();
@@ -212,7 +212,7 @@ function hab_confirming(pet) { var C = ST.confirmFeed; return C != undefined && 
 
 // ---------- domesticación ----------
 function hab_enclosure_at(xx, yy) { var E = PF.habitat.enclosures; for (var i = 0; i < array_length(E); i++) if (dist(xx, yy, E[i].x, E[i].y) <= E[i].radius) return E[i]; return undefined; }
-function hab_wild_pet() { for (var i = 0; i < array_length(ST.habitatFauna); i++) if (ST.habitatFauna[i].untamed) return ST.habitatFauna[i]; return undefined; }
+function hab_wild_pet() { for (var i = 0, _q2 = ST.habitatFauna; i < array_length(_q2); i++) if (_q2[i].untamed) return _q2[i]; return undefined; }
 function hab_tame_chance(pet) {
 	var base = 10 + (1 - clamp(pet.hp / max(1, pet.maxHp), 0, 1)) * 85;
 	if (hab_enclosure_at(pet.x, pet.y) == undefined) base -= 15;

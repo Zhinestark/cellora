@@ -11,7 +11,7 @@ global.org_sel = undefined;
 function org_reset() { global.org_stage = { ally: 1, enemy: 1 }; global.org_cache = { ally: undefined, enemy: undefined }; global.org_sel = undefined; }
 function org_lv(o, p) { var ps = sget(o, "parts", undefined); return ps != undefined ? sget(ps, p, 0) : 0; }
 function org_tower(o) { return o.type == "turret" || o.type == "heavy"; }
-function org_alive(team) { var out = []; for (var i = 0; i < array_length(ST.organs); i++) { var o = ST.organs[i]; if (o.team == team && o.hp > 0 && o.type != "wall") array_push(out, o); } return out; }
+function org_alive(team) { var out = []; for (var i = 0, _q1 = ST.organs; i < array_length(_q1); i++) { var o = _q1[i]; if (o.team == team && o.hp > 0 && o.type != "wall") array_push(out, o); } return out; }
 function org_radius(o) { var T = global.ORG_T; return T.cover + T.coverFil * org_lv(o, "fil") + T.coverStage * (global.org_stage[$ o.team] - 1); }
 function org_mother(team) { return team == "enemy" ? ST.enemyMother : ST.allyMother; }
 function org_zone(team) { return global.ORG_T.zone + 20 * (global.org_stage[$ team] - 1); }
@@ -90,7 +90,7 @@ function org_tick(dt) {
 			var fromStore = store != undefined && store.storedBiomass >= T.colonyCost;
 			if (c._prod < T.colonyEvery || !(fromStore || (team == "enemy" && org_mother(team).biomass >= T.colonyCost))) continue;
 			var free = 0;
-			for (var mm = 0; mm < array_length(ST.minions); mm++) if (ST.minions[mm].team == team && ST.minions[mm].squadOwnerId == undefined) free++;
+			for (var mm = 0, _q2 = ST.minions; mm < array_length(_q2); mm++) if (_q2[mm].team == team && _q2[mm].squadOwnerId == undefined) free++;
 			if (free >= 16) continue;
 			c._prod = 0;
 			if (fromStore) store.storedBiomass -= T.colonyCost; else org_mother(team).biomass -= T.colonyCost;
@@ -98,7 +98,7 @@ function org_tick(dt) {
 		}
 		if (store == undefined) continue;
 		// Recolector: sus nodos cercanos a la red aportan lo que ya tienen guardado
-		for (var ni = 0; ni < array_length(ST.collectors); ni++) { var nd = ST.collectors[ni];
+		for (var ni = 0, _q3 = ST.collectors; ni < array_length(_q3); ni++) { var nd = _q3[ni];
 			if (nd.team != team || !(nd.stock > 0)) continue;
 			var near = false;
 			for (var z = 0; z < array_length(net) && !near; z++) if (dist(net[z].x, net[z].y, nd.x, nd.y) <= T.link) near = true;
@@ -113,12 +113,12 @@ function org_power(o) { return 1 + 0.15 * org_lv(o, "core"); }
 function org_reach(o) { return 190 + 35 * org_lv(o, "fil"); }
 /// Explorador: una baliza aliada dentro del perímetro da a las torres más alcance
 function org_range(o) {
-	for (var i = 0; i < array_length(ST.beacons); i++) { var b = ST.beacons[i]; if (sget(b, "team", "ally") == o.team && org_covered(o.team, b.x, b.y)) return 1.15; }
+	for (var i = 0, _q4 = ST.beacons; i < array_length(_q4); i++) { var b = _q4[i]; if (sget(b, "team", "ally") == o.team && org_covered(o.team, b.x, b.y)) return 1.15; }
 	return 1;
 }
 function org_draw() {
 	cv_save();
-	for (var i = 0; i < array_length(ST.organs); i++) { var o = ST.organs[i];
+	for (var i = 0, _q5 = ST.organs; i < array_length(_q5); i++) { var o = _q5[i];
 		if (o.hp <= 0 || (o.team == "enemy" && !isPointVisibleToAlly(o.x, o.y))) continue;
 		var rgb = o.team == "enemy" ? "255,87,109" : "77,219,190", r = org_radius(o);
 		if (org_tower(o) && inViewPad(o.x, o.y, r)) {
@@ -177,7 +177,7 @@ function org_panel_draw() {
 // ---------- reglas de sitio: obras, centinela y sus ojos ----------
 function overlapsStructure(type, xx, yy) {
 	var r = global.STRUCT_RADIUS[$ type] ?? 18;
-	for (var i = 0; i < array_length(ST.organs); i++) { var o = ST.organs[i];
+	for (var i = 0, _q6 = ST.organs; i < array_length(_q6); i++) { var o = _q6[i];
 		if (o.hp > 0 && dist(o.x, o.y, xx, yy) < r + (global.STRUCT_RADIUS[$ o.type] ?? 18) + 16) return true; }
 	return false;
 }
@@ -187,18 +187,18 @@ function beaconEyes(xx, yy, radius) {
 	return out;
 }
 function onBeaconEye(xx, yy, r) {
-	for (var i = 0; i < array_length(ST.beacons); i++) { var b = ST.beacons[i], E = beaconEyes(b.x, b.y, b.radius);
+	for (var i = 0, _q7 = ST.beacons; i < array_length(_q7); i++) { var b = _q7[i], E = beaconEyes(b.x, b.y, b.radius);
 		for (var j = 0; j < array_length(E); j++) if (dist(xx, yy, E[j].x, E[j].y) < r + 10) return true; }
 	return false;
 }
 /// Construcciones, órganos, Madres y otros centinelas
 function spotTaken(xx, yy, r) {
-	for (var i = 0; i < array_length(ST.organs); i++) { var o = ST.organs[i];
+	for (var i = 0, _q8 = ST.organs; i < array_length(_q8); i++) { var o = _q8[i];
 		if (o.hp > 0 && dist(xx, yy, o.x, o.y) < max(global.STRUCT_RADIUS[$ o.type] ?? 18, o.type == "wall" ? 0 : 44) + r) return true; }
-	for (var j = 0; j < array_length(ST.collectors); j++) if (dist(xx, yy, ST.collectors[j].x, ST.collectors[j].y) < 40 + r) return true;
+	for (var j = 0, _q9 = ST.collectors; j < array_length(_q9); j++) if (dist(xx, yy, _q9[j].x, _q9[j].y) < 40 + r) return true;
 	var moms = [ST.allyMother, ST.enemyMother];
 	for (var k = 0; k < 2; k++) { var m = moms[k]; if (m != undefined && !sget(m, "burst", false) && dist(xx, yy, m.x, m.y) < m.radius + r) return true; }
-	for (var q = 0; q < array_length(ST.beacons); q++) if (dist(xx, yy, ST.beacons[q].x, ST.beacons[q].y) < 46 + r) return true;
+	for (var q = 0, _q10 = ST.beacons; q < array_length(_q10); q++) if (dist(xx, yy, _q10[q].x, _q10[q].y) < 46 + r) return true;
 	return false;
 }
 function beaconSpot(xx, yy, radius) {
@@ -231,7 +231,7 @@ function patrolBeacon(bc, dt) {
 	}
 	var stp = min(d, 40 * dt);
 	var nx = bc.px + dx / d * stp, ny = bc.py + dy / d * stp, crowd = false;
-	for (var i = 0; i < array_length(ST.beacons); i++) { var o = ST.beacons[i];
+	for (var i = 0, _q11 = ST.beacons; i < array_length(_q11); i++) { var o = _q11[i];
 		if (o == bc) continue;
 		var ox = o[$ "px"] ?? o.x, oy = o[$ "py"] ?? o.y;
 		if (dist(nx, ny, ox, oy) < 150 && dist(nx, ny, ox, oy) < dist(bc.px, bc.py, ox, oy)) { crowd = true; break; } }

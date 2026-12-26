@@ -32,6 +32,7 @@ function _pc_sprite(rows, ox, oy, cols) {
 	}
 }
 #macro PC_FACE 48
+global._pc = { cx: 0, cy: 0, px: 1 };
 global.pc_faces = undefined;
 global.pc_canvas = undefined;
 /// Pinta fn(args) en la rejilla de la célula a través de un sprite guardado por clave
@@ -39,7 +40,7 @@ function _pc_stamp(key, px, cx, cy, fn, args) {
 	if (global.pc_faces == undefined) { global.pc_faces = ds_map_create(); global.pc_canvas = cv_canvas(PC_FACE, PC_FACE); }
 	var spr = global.pc_faces[? key];
 	if (spr == undefined) {
-		if (ds_map_size(global.pc_faces) > 700) { var old = ds_map_values_to_array(global.pc_faces); for (var i = 0; i < array_length(old); i++) sprite_delete(old[i]); ds_map_clear(global.pc_faces); }
+		if (ds_map_size(global.pc_faces) > 700) { var old = ds_map_values_to_array(global.pc_faces); for (var i = 0; i < array_length(old); i++) { old[i].v = 0; array_push(old[i].pg.free, old[i].k); } ds_map_clear(global.pc_faces); }
 		var P = global._pc;
 		cv_target_push(global.pc_canvas, true);
 		global._pc = { cx: PC_FACE / 2, cy: PC_FACE / 2, px: 1 };
@@ -47,11 +48,24 @@ function _pc_stamp(key, px, cx, cy, fn, args) {
 		cv_alpha(1);
 		cv_target_pop();
 		global._pc = P;
-		spr = sprite_create_from_surface(global.pc_canvas.surf, 0, 0, PC_FACE, PC_FACE, false, false, 0, 0);
+		spr = atlas_hueco(PC_FACE); atlas_copiar(spr, global.pc_canvas, false);
 		global.pc_faces[? key] = spr;
 	}
 	cv_alpha(1);
-	cv_draw_sprite(spr, 0, cx - PC_FACE / 2 * px, cy - PC_FACE / 2 * px, PC_FACE * px, PC_FACE * px);
+	atlas_pintar(spr, cx - PC_FACE / 2 * px, cy - PC_FACE / 2 * px, px);
+	return spr;
+}
+/// Rasgos del aspecto ya resueltos. Quien dibuja la misma célula en cada fotograma guarda opts y no se recalculan (opts.fijo).
+function _pc_rasgos(custom, opts) {
+	var pal = opts[$ "paletteOverride"] ?? getEffectivePaletteFull(custom), morph = sget(custom, "morph", {}), race = sget(custom, "race", "amoeba"), skin = sget(custom, "skin", "");
+	var pattern = sget(custom, "pattern", (skin == "golden" || skin == "galaxy" || skin == "eightball") ? skin : "solid"), en = sget(opts, "isEnemy", false);
+	var kb = "cell|" + race + "|" + pal.main + "|" + pal.shade + "|" + pattern + "|";
+	return { pal: pal, race: race, pattern: pattern, isEnemy: en,
+		eye: sget(custom, "eyeStyle", (skin == "cyborg" || skin == "pirate" || skin == "cyclops") ? skin : "classic"),
+		mouth: sget(custom, "mouthStyle", "smile"), hat: sget(custom, "hatStyle", skin == "crown" ? "crown" : "none"),
+		halo: sget(morph, "halo", true) != false, spines: sget(morph, "spines", false) && race != "virus", flag: sget(morph, "flagella", false) && race != "parasite",
+		armor: sget(morph, "armor", false) && race != "leukocyte", orbs: sget(morph, "auraOrbs", false) && race != "fungus",
+		k0: kb + "0|" + (en ? "1" : "0"), k1: kb + "1|" + (en ? "1" : "0"), faces: array_create(18, undefined), hatE: undefined, d: undefined };
 }
 function _pc_hat(A) {
 	var hatStyle = A[0];
@@ -139,31 +153,26 @@ function _pc_face(A) {
 /// opts: { anim, isEnemy, paletteOverride }
 function drawPolishedPixelCell(xx, yy, radius, custom, aimAngle = 0, time = 0, opts = {}) {
 	cv_save();
-	var pal = opts[$ "paletteOverride"] ?? getEffectivePaletteFull(custom);
-	var anim = opts[$ "anim"];
-	var isEnemy = sget(opts, "isEnemy", false);
+	var F = opts[$ "rasgos"];
+	if (F == undefined) { F = _pc_rasgos(custom, opts); if (opts[$ "fijo"] != undefined) opts.rasgos = F; }
+	var pal = F.pal, anim = opts[$ "anim"], isEnemy = F.isEnemy;
 	var px = max(2, round(radius * 2 / 20));
 	var bobY = (anim != undefined) ? round(sin(anim.bobPhase) * (px * 0.4)) : 0;
 	var cx = round(xx), cy = round(yy) + bobY;
-	global._pc = { cx: cx, cy: cy, px: px };
-	var morph = sget(custom, "morph", {});
-	var race = sget(custom, "race", "amoeba");
-	var skin = sget(custom, "skin", "");
-	var pattern = sget(custom, "pattern", (skin == "golden" || skin == "galaxy" || skin == "eightball") ? skin : "solid");
-	var eyeStyle = sget(custom, "eyeStyle", (skin == "cyborg" || skin == "pirate" || skin == "cyclops") ? skin : "classic");
-	var mouthStyle = sget(custom, "mouthStyle", "smile");
-	var hatStyle = sget(custom, "hatStyle", skin == "crown" ? "crown" : "none");
+	var PC = global._pc;
+	PC.cx = cx; PC.cy = cy; PC.px = px;
+	var race = F.race, pattern = F.pattern, eyeStyle = F.eye, mouthStyle = F.mouth, hatStyle = F.hat;
 	var K = "#080e10";
 
 	// 1. Halo
-	if (sget(morph, "halo", true) != false) {
+	if (F.halo) {
 		cv_alpha(0.18);
 		cv_fill_style(isEnemy ? "#ff576d" : pal.halo);
 		cv_circle(cx, cy, px * 12);
 		cv_alpha(1);
 	}
 	// 2. Espículas y flagelo
-	if (sget(morph, "spines", false) && race != "virus") {
+	if (F.spines) {
 		for (var i = 0; i < 8; i++) {
 			var a = i * pi / 4, c = cos(a), n = sin(a);
 			cv_begin();
@@ -174,7 +183,7 @@ function drawPolishedPixelCell(xx, yy, radius, custom, aimAngle = 0, time = 0, o
 			cv_fill_style("#fdeec4"); cv_stroke_style(K); cv_line_width(px); cv_stroke(); cv_fill();
 		}
 	}
-	if (sget(morph, "flagella", false) && race != "parasite") {
+	if (F.flag) {
 		var ta = aimAngle + pi;
 		cv_begin();
 		for (var i2 = 0; i2 <= 12; i2++) {
@@ -189,23 +198,26 @@ function drawPolishedPixelCell(xx, yy, radius, custom, aimAngle = 0, time = 0, o
 	var isHit = (anim != undefined) && anim.hitFlash > 0;
 	var R = round(px * 9.6);
 	cv_alpha(1);
-	cv_translate(cx, cy);
-	var key = "cell|" + race + "|" + pal.main + "|" + pal.shade + "|" + pattern + "|" + (isHit ? "1" : "0") + "|" + (isEnemy ? "1" : "0");
-	stampPixel(key, R, aimAngle, time, cell_body_draw, { race: race, pal: pal, isHit: isHit, isEnemy: isEnemy, pattern: pattern, R: R });
-	cv_translate(-cx, -cy);
+	if (F.d == undefined) F.d = { race: race, pal: pal, isHit: isHit, isEnemy: isEnemy, pattern: pattern, R: R };
+	F.d.isHit = isHit; F.d.R = R;
+	stampPixel(isHit ? F.k1 : F.k0, R, aimAngle, time, cell_body_draw, F.d, false, cx, cy);
 
 	// 4-6. Ojos, boca, placas y sombrero: se pintan una vez por combinación y se guardan como sprite
 	var lookX = round(cos(aimAngle) * 1.1), lookY = round(sin(aimAngle) * 1.1);
 	var blinking = (anim != undefined) && anim.isBlinking;
-	var armor = sget(morph, "armor", false) && race != "leukocyte";
-	_pc_stamp(eyeStyle + "|" + mouthStyle + "|" + string(lookX) + string(lookY) + (blinking ? "b" : "") + (armor ? "a" : "") + "|" + pal.shade, px, cx, cy, _pc_face, [eyeStyle, mouthStyle, armor, pal, lookX, lookY, blinking]);
-	if (sget(morph, "auraOrbs", false) && race != "fungus") {
+	var fi = (lookX + 1) * 3 + lookY + 1 + (blinking ? 9 : 0), fe = F.faces[fi];
+	if (fe != undefined && fe.v == global.ATLAS_V) atlas_pintar(fe, cx - PC_FACE / 2 * px, cy - PC_FACE / 2 * px, px);
+	else F.faces[fi] = _pc_stamp(eyeStyle + "|" + mouthStyle + "|" + string(lookX) + string(lookY) + (blinking ? "b" : "") + (F.armor ? "a" : "") + "|" + pal.shade, px, cx, cy, _pc_face, [eyeStyle, mouthStyle, F.armor, pal, lookX, lookY, blinking]);
+	if (F.orbs) {
 		for (var o = 0; o < 3; o++) {
 			var aa = time * 2.2 + o * pi * 2 / 3 + 0.5;
 			_pc_sprite([".G.", "GWG", ".G."], round(cos(aa) * 14) - 1, round(sin(aa) * 14) - 1, { G: "#4ade9a", W: "#f0fdf7" });
 		}
 	}
-	if (hatStyle != "none") _pc_stamp("h|" + hatStyle, px, cx, cy, _pc_hat, [hatStyle]);
+	if (hatStyle != "none") {
+		if (F.hatE != undefined && F.hatE.v == global.ATLAS_V) atlas_pintar(F.hatE, cx - PC_FACE / 2 * px, cy - PC_FACE / 2 * px, px);
+		else F.hatE = _pc_stamp("h|" + hatStyle, px, cx, cy, _pc_hat, [hatStyle]);
+	}
 	cv_alpha(1);
 	cv_restore();
 }

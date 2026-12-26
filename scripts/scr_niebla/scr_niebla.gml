@@ -43,7 +43,7 @@ function isPointSeenByScout(wx, wy) {
 	for (var i = 0; i < array_length(ag); i++) { var a = ag[i];
 		if (a.team != "ally" || a.role != "scout" || a.respawnTimer > 0) continue;
 		if (dist(a.x, a.y, wx, wy) <= a.visionRadius) return true; }
-	for (var j = 0; j < array_length(ST.beacons); j++) { var bc = ST.beacons[j];
+	for (var j = 0, _q1 = ST.beacons; j < array_length(_q1); j++) { var bc = _q1[j];
 		if (bc.team == "ally" && dist(bc.x, bc.y, wx, wy) <= bc.radius) return true; }
 	return false;
 }
@@ -61,12 +61,12 @@ function updateFogOfWar(dt) {
 			if (a.isPlayer) runFogXp(ST._fogNew - f0);
 		}
 	}
-	for (var o = 0; o < array_length(ST.organs); o++) { var org = ST.organs[o];
+	for (var o = 0, _q2 = ST.organs; o < array_length(_q2); o++) { var org = _q2[o];
 		var ov = global.STRUCT_VISION[$ org.type] ?? 260;
 		if (org.team == "ally" && ov > 0) revealFogCircle(org.x, org.y, ov); }
-	for (var m = 0; m < array_length(ST.minions); m++) if (ST.minions[m].team == "ally") revealFogCircle(ST.minions[m].x, ST.minions[m].y, 175);
-	for (var b = array_length(ST.beacons) - 1; b >= 0; b--) {
-		var bc = ST.beacons[b];
+	for (var m = 0, _q3 = ST.minions; m < array_length(_q3); m++) if (_q3[m].team == "ally") revealFogCircle(_q3[m].x, _q3[m].y, 175);
+	for (var _q4 = ST.beacons, b = array_length(_q4) - 1; b >= 0; b--) {
+		var bc = _q4[b];
 		bc.life -= dt; bc.pulse += dt * 4.5;
 		if (bc.hitFlash > 0) bc.hitFlash = max(0, bc.hitFlash - dt);
 		if (bc.alert > 0) bc.alert = max(0, bc.alert - dt);
@@ -83,7 +83,7 @@ function updateFogOfWar(dt) {
 				dieLikeMob(bpx, bpy, bc.team == "enemy" ? "#ff576d" : "#4fc1ee", 18, global.ROLE_TUNING.scout.dropMass);
 				if (bc.team == "ally" || isPointVisibleToAlly(bc.x, bc.y)) addFloatingText(bc.x, bc.y - 24, "¡BALIZA DESTRUIDA!", "#ff576d");
 			} else spawnParticles(bpx, bpy, "#a0589f", 8, 100);   // se agotó: no suelta masa
-			array_delete(ST.beacons, b, 1); continue;
+			array_delete(_q4, b, 1); continue;
 		}
 		if (bc.team == "ally") {
 			var f1 = ST._fogNew;

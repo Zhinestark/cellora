@@ -47,11 +47,11 @@ function evolveInvader(m, tier) {
 function invaderForage(m, dt, hasTarget) {
 	if (m.evoBase == undefined) return undefined;
 	var B = global.BAL;
-	for (var i = array_length(ST.biomassOrbs) - 1; i >= 0; i--) {
-		var o = ST.biomassOrbs[i];
+	for (var _q1 = ST.biomassOrbs, i = array_length(_q1) - 1; i >= 0; i--) {
+		var o = _q1[i];
 		if (dist(m.x, m.y, o.x, o.y) <= m.radius + B.eatReach) {
 			m.evoMass += o.value;
-			array_delete(ST.biomassOrbs, i, 1);
+			array_delete(_q1, i, 1);
 			spawnParticles(o.x, o.y, "#d97df5", 3, 60);
 		}
 	}
@@ -59,9 +59,9 @@ function invaderForage(m, dt, hasTarget) {
 	if (m.evo < 3 && m.evoCd <= 0 && m.evoMass >= m.evoNeed[m.evo]) { evolveInvader(m, m.evo + 1); m.evoCd = B.evoCooldown; }
 	if (hasTarget) return undefined;
 	var best = undefined, bd = B.forageOrb;
-	for (var j = 0; j < array_length(ST.biomassOrbs); j++) { var ob = ST.biomassOrbs[j], d = dist(m.x, m.y, ob.x, ob.y); if (d < bd) { bd = d; best = ob; } }
+	for (var j = 0, _q2 = ST.biomassOrbs; j < array_length(_q2); j++) { var ob = _q2[j], d = dist(m.x, m.y, ob.x, ob.y); if (d < bd) { bd = d; best = ob; } }
 	var prey = undefined, pd = B.foragePrey;
-	for (var k = 0; k < array_length(ST.mobs); k++) { var om = ST.mobs[k];
+	for (var k = 0, _q3 = ST.mobs; k < array_length(_q3); k++) { var om = _q3[k];
 		if (om == m || om.hp <= 0 || om.type == "invader") continue;
 		var d2 = dist(m.x, m.y, om.x, om.y) - om.radius;
 		if (d2 < pd) { pd = d2; prey = om; } }
@@ -141,7 +141,7 @@ function spawnInvaderWave(lvl) {
 	var moms = [ST.allyMother, ST.enemyMother];
 	for (var mi = 0; mi < 2; mi++) {
 		var mother = moms[mi], nDirect = 0, nRoam = 0, hasBoss = false;
-		for (var k = 0; k < array_length(ST.mobs); k++) { var m = ST.mobs[k];
+		for (var k = 0, _q4 = ST.mobs; k < array_length(_q4); k++) { var m = _q4[k];
 			if (m.type == "invader" && m.mother == mother && (m.centerRaid == undefined || m.roamer)) { if (m.boss) hasBoss = true; else if (m.roamer) nRoam++; else nDirect++; } }
 		// 1.8.0: la presión directa sobre la Madre crece con la dificultad; los merodeadores son EXTRA
 		var dc = currentDifficulty(), roamShare = sget(dc, "invRoam", 0), roamT = sget(dc, "roamTime", 0);
@@ -164,7 +164,7 @@ function spawnInvaderWave(lvl) {
 	var centerN = 0, ic = dcfg[$ "invCenter"] ?? 0;
 	if (ic > 0) {
 		var aliveC = 0;
-		for (var q = 0; q < array_length(ST.mobs); q++) if (ST.mobs[q].type == "invader" && ST.mobs[q].centerRaid != undefined && ST.mobs[q].hp > 0) aliveC++;
+		for (var q = 0, _q5 = ST.mobs; q < array_length(_q5); q++) if (_q5[q].type == "invader" && _q5[q].centerRaid != undefined && _q5[q].hp > 0) aliveC++;
 		centerN = max(0, ic - aliveC);
 		var c = { x: global.WORLD_SIZE / 2, y: global.WORLD_SIZE / 2, t: 80 };
 		for (var n = 0; n < centerN; n++) {
@@ -202,7 +202,7 @@ function spawnGuardInvaders(initial) {
 	var lvl = cfg[$ "guardLvl"] ?? 3;
 	var pool = lvl <= 3 ? ["tick", "worm", "spiky"] : ["tick", "worm", "spiky", "giant"];
 	var alive = [];
-	for (var i = 0; i < array_length(ST.mobs); i++) if (ST.mobs[i].type == "invader" && ST.mobs[i].guard && ST.mobs[i].hp > 0) array_push(alive, ST.mobs[i]);
+	for (var i = 0, _q6 = ST.mobs; i < array_length(_q6); i++) if (_q6[i].type == "invader" && _q6[i].guard && _q6[i].hp > 0) array_push(alive, _q6[i]);
 	var need = cap - array_length(alive);
 	var lim = initial ? need : min(1, need);
 	for (var k = 0; k < lim; k++) {
@@ -266,7 +266,7 @@ function invaderStandoffPoint(m, mom) {
 /// 1.5.33: los invasores que acampan en el punto de aparición se dispersan y lo ignoran un rato.
 function scatterInvadersFromSpawn(agent) {
 	var A = global.INV_AI;
-	for (var i = 0; i < array_length(ST.mobs); i++) { var m = ST.mobs[i];
+	for (var i = 0, _q7 = ST.mobs; i < array_length(_q7); i++) { var m = _q7[i];
 		if (m.type != "invader" || m.hp <= 0 || m.entering) continue;
 		if (dist(m.x, m.y, agent.x, agent.y) > A.scatterRadius) continue;
 		m.ignoreId = agent.id; m.ignoreT = A.ignore; m.chaseId = undefined;
@@ -279,7 +279,7 @@ function invaderMayTarget(m, a) {
 }
 function nearestWildPrey(m, maxDist, cx = undefined, cy = undefined, cr = 0) {
 	var best = undefined, bestD = maxDist;
-	for (var i = 0; i < array_length(ST.mobs); i++) { var o = ST.mobs[i];
+	for (var i = 0, _q8 = ST.mobs; i < array_length(_q8); i++) { var o = _q8[i];
 		if (o == m || o.hp <= 0 || o.type == "invader") continue;
 		if (cx != undefined && dist(o.x, o.y, cx, cy) > cr) continue;
 		var d = dist(m.x, m.y, o.x, o.y);
@@ -289,7 +289,7 @@ function nearestWildPrey(m, maxDist, cx = undefined, cy = undefined, cr = 0) {
 }
 function nearestFoeMinion(team, xx, yy, range) {
 	var best = undefined, bd = range;
-	for (var i = 0; i < array_length(ST.minions); i++) { var mn = ST.minions[i];
+	for (var i = 0, _q9 = ST.minions; i < array_length(_q9); i++) { var mn = _q9[i];
 		if (mn.team != team && mn.hp > 0) { var d = dist(xx, yy, mn.x, mn.y); if (d < bd) { bd = d; best = mn; } } }
 	return best;
 }
@@ -310,8 +310,8 @@ function updateInvaderObjective(m, targetAgent, dt) {
 	if (m.guard || m.centerRaid != undefined) m.retreating = false;
 	if (mom != undefined && !m.retreating && dist(m.x, m.y, mom.x, mom.y) < mom.radius + m.radius + 60) damageMotherByInvader(mom, m.contact * 0.5 * dt);
 	// Arrasan estructuras y súbditos de cualquier bando
-	for (var q = 0; q < array_length(ST.organs); q++) { var oo = ST.organs[q]; if (dist(m.x, m.y, oo.x, oo.y) < m.radius + 40) oo.hp -= m.contact * 0.6 * dt; }
-	for (var q2 = 0; q2 < array_length(ST.minions); q2++) { var om = ST.minions[q2]; if (dist(m.x, m.y, om.x, om.y) < m.radius + 40) om.hp -= m.contact * 0.6 * dt; }
+	for (var q = 0, _q10 = ST.organs; q < array_length(_q10); q++) { var oo = _q10[q]; if (dist(m.x, m.y, oo.x, oo.y) < m.radius + 40) oo.hp -= m.contact * 0.6 * dt; }
+	for (var q2 = 0, _q11 = ST.minions; q2 < array_length(_q11); q2++) { var om = _q11[q2]; if (dist(m.x, m.y, om.x, om.y) < m.radius + 40) om.hp -= m.contact * 0.6 * dt; }
 	m.forage = invaderForage(m, dt, targetAgent != undefined);
 	if (m.guard && m.forage != undefined && dist(m.forage.x, m.forage.y, m.post.x, m.post.y) > 560) m.forage = undefined;
 }
@@ -348,17 +348,17 @@ function invaderWar(m, targetAgent, dt) {
 		if (!(m.warT > 0)) return;
 		m.warT -= dt;
 		var foe0 = undefined;
-		for (var k = 0; k < array_length(ST.mobs); k++) if (ST.mobs[k].id == m.warWith && ST.mobs[k].hp > 0) { foe0 = ST.mobs[k]; break; }
+		for (var k = 0, _q12 = ST.mobs; k < array_length(_q12); k++) if (_q12[k].id == m.warWith && _q12[k].hp > 0) { foe0 = _q12[k]; break; }
 		if (foe0 != undefined && targetAgent == undefined && m.behavior != "neutral" && dist(m.x, m.y, foe0.x, foe0.y) < 420) { m.angle = arctan2(foe0.y - m.y, foe0.x - m.x); war_shoot(m, foe0, foe0.id); }
 		return;
 	}
 	var foe = undefined, best = 430;
-	for (var i = 0; i < array_length(ST.mobs); i++) { var o = ST.mobs[i];
+	for (var i = 0, _q13 = ST.mobs; i < array_length(_q13); i++) { var o = _q13[i];
 		if (o == m || o.type == "invader" || o.hp <= 0 || o.entering || o.contaminated) continue;
 		var d = dist(m.x, m.y, o.x, o.y) - o.radius;
 		if (d < best) { best = d; foe = o; } }
 	var mn = undefined;
-	for (var j = 0; j < array_length(ST.minions); j++) { var om = ST.minions[j];
+	for (var j = 0, _q14 = ST.minions; j < array_length(_q14); j++) { var om = _q14[j];
 		var d2 = om.hp > 0 ? dist(m.x, m.y, om.x, om.y) : 1000000000;
 		if (d2 < best) { best = d2; mn = om; foe = undefined; } }
 	var t = mn ?? foe;

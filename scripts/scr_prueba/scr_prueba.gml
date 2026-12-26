@@ -57,6 +57,26 @@ function perf(n) {
 	if (n != "") global.perf_m[$ n] = (global.perf_m[$ n] ?? 0) + t - global.perf_t;
 	global.perf_t = get_timer();
 }
+/// Mediana, 95 % y peor de los milisegundos de trabajo, y diferencia media entre un fotograma y el siguiente
+function ritmo_reparto(A) {
+	var n = array_length(A), d = 0; for (var i = 1; i < n; i++) d += abs(A[i] - A[i - 1]);
+	var S = array_concat([], A); array_sort(S, true);
+	return " trabajo: mediana=" + string(S[n div 2]) + " p95=" + string(S[floor(n * .95)]) + " max=" + string(S[n - 1]) + " salto=" + string(d / n);
+}
+/// Anota lo que ha costado el fotograma; los que pasan de 18 ms se escriben con lo que más pesó en ellos
+function ritmo_cuadro() {
+	var R = global.ritmo, M = global.perf_m, cpu = (get_timer() - global.t_ini) / 1000, ks = struct_get_names(M), i, L = [];
+	draw_flush();
+	array_push(R.ms, cpu);
+	if (cpu > 18) {
+		for (i = 0; i < array_length(ks); i++) if (string_char_at(ks[i], 1) != "=") array_push(L, [ks[i], (M[$ ks[i]] - (R.ant[$ ks[i]] ?? 0)) / 1000]);
+		array_sort(L, function(p, q) { return sign(q[1] - p[1]); });
+		var tx = "ESTRES pico f=" + string(R.f) + " cpu=" + string(cpu) + " estampas=" + string(global.PIXEL_BUDGET) + ":";
+		for (i = 0; i < min(5, array_length(L)); i++) tx += " " + L[i][0] + "=" + string(L[i][1]);
+		show_debug_message(tx);
+	}
+	for (i = 0; i < array_length(ks); i++) R.ant[$ ks[i]] = M[$ ks[i]];
+}
 /// -ritmo: partida a velocidad normal durante 25 s por mapa, con la cámara siguiendo a un jugador que pasea
 function ritmo_paso() {
 	var R = global.ritmo, f = R.f++;
@@ -77,7 +97,7 @@ function ritmo_paso() {
 		var ks = struct_get_names(global.perf_m), txt = "";
 		array_sort(ks, function(x1, x2) { return sign(global.perf_m[$ x2] - global.perf_m[$ x1]); });
 		for (var i = 0; i < array_length(ks); i++) txt += "\n   " + ks[i] + " " + string(global.perf_m[$ ks[i]] / R.fr / 1000);
-		show_debug_message("ESTRES ritmo mapa=" + ST.mapTheme + " ms_real=" + string(R.fps / R.fr) + " lentos=" + string(R[$ "lentos"] ?? 0) + "/" + string(R.fr) + " fps=" + string(R.fr * 1000 / (current_time - R.t1)) + txt + "\nESTRES ---");
+		show_debug_message("ESTRES ritmo mapa=" + ST.mapTheme + " ms_real=" + string(R.fps / R.fr) + ritmo_reparto(R.ms) + " lentos=" + string(R[$ "lentos"] ?? 0) + "/" + string(R.fr) + " fps=" + string(R.fr * 1000 / (current_time - R.t1)) + txt + "\nESTRES ---");
 		screen_save("estres_ritmo.png");
 		game_end();
 	}
@@ -100,6 +120,7 @@ function bench_draw() {
 	t = get_timer(); repeat (N) { cv_circle(p.x, p.y, 40); } out += " circle=" + string((get_timer() - t) / N);
 	t = get_timer(); repeat (N) { global.PIXEL_BUDGET = 0; drawPolishedPixelCell(p.x, p.y, p.radius, p.custom, p.angle, ST.timeElapsed, { anim: p.anim, isEnemy: false }); } out += " cell=" + string((get_timer() - t) / N);
 	t = get_timer(); repeat (N) { drawUnitLook(global.VIRUS_LOOK_IDS[0], p.x, p.y, 20, ST.timeElapsed, p.anim); } out += " unit=" + string((get_timer() - t) / N);
+	t = get_timer(); repeat (24) { p.angle += TAU / 24; global.PIXEL_BUDGET = 0; stampPixel("prueba", round(random_range(17, 25)), p.angle, 0, cell_body_draw, p._ops.rasgos.d); } out += " estampa=" + string((get_timer() - t) / 24);
 	t = get_timer(); repeat (N) { hopOf(p); } out += " hop0=" + string((get_timer() - t) / N);
 	t = get_timer(); repeat (N) { p._hj.t -= 0.01; hopOf(p); } out += " hop=" + string((get_timer() - t) / N);
 	t = get_timer(); repeat (N) { scenery_behind(p); } out += " behind=" + string((get_timer() - t) / N);
@@ -259,4 +280,26 @@ function botones_paso() {
 	B.n++;
 	if (md != B.modo) { B.modo = md; B.foto = B.n + 25; }
 	if (B.n == sget(B, "foto", -1) && sget(B, "nfotos", 0) < 40) { B.nfotos = sget(B, "nfotos", 0) + 1; screen_save("botones_" + string(B.nfotos) + "_" + string_replace_all(md, ":", "_") + ".png"); }
+}
+
+/// -muestrario: lámina fija con todas las criaturas, razas, obras y Madres, para comparar el aspecto entre versiones
+function muestrario_dibujar() {
+	var f = global.muestrario++, t = 1.3, cx = 40, cy = 40, paso = 78, W = view_w() - 40, i;
+	fill_r(0, 0, view_w(), view_h(), "#24404a");
+	var C = global.HABITAT_FAUNA_CATALOG;
+	for (i = 0; i < array_length(C); i++) {
+		var d = C[i];
+		drawHabitatFauna({ type: d.id, x: cx, y: cy, size: 20, angle: 0.5, color: d[$ "color"] ?? "#7dffc4", accent: d[$ "accent"] ?? "#ffd23d" }, t);
+		cx += paso; if (cx > W) { cx = 40; cy += 74; }
+	}
+	var R = struct_get_names(global.UNIT_LOOK_PAL); array_sort(R, true);
+	for (i = 0; i < array_length(R); i++) {
+		drawPolishedPixelCell(cx, cy, 24, { race: R[i], skin: "classic", colorId: "race", eyeStyle: "classic", mouthStyle: "smile", brows: false }, 0.6, t, {});
+		cx += paso; if (cx > W) { cx = 40; cy += 74; }
+	}
+	var K = ["larva", "worm", "tick", "spiky", "berserk"];
+	for (i = 0; i < 5; i++) { drawHabitatParasite({ x: cx, y: cy, size: 18, color: "#ff576d", kind: K[i], angle: 0.5, anim: undefined, hp: 60, maxHp: 100 }, t); cx += paso; if (cx > W) { cx = 40; cy += 74; } }
+	var E = ["turret", "heal", "nest", "heavy", "wall", "warehouse"];
+	for (i = 0; i < 6; i++) { drawEngStruct(E[i], cx, cy, false, 0, t); cx += paso; if (cx > W) { cx = 40; cy += 74; } }
+	if (f == 160) { screen_save("selftest_muestrario.png"); game_end(); }
 }

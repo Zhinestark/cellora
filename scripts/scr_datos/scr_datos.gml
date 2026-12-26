@@ -35,7 +35,7 @@ function archivo_guardar_texto(fname, txt) {
 }
 
 // ---------- utilidades del original ----------
-function dist(x1, y1, x2, y2) { return point_distance(x1, y1, x2, y2); }
+#macro dist point_distance
 function rnd() { return random(1); }
 function atan2r(dy, dx) { return arctan2(dy, dx); }
 /// a[$ k] ?? df para structs que pueden no tener el campo
