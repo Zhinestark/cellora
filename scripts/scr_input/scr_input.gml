@@ -36,7 +36,7 @@ function input_paso() {
 	else if (keyboard_check_pressed(ord("F"))) passMassToAlly(p2);
 	else if (keyboard_check_pressed(vk_escape)) { ST.placingOrganType = undefined; ST.placingRoleTool = undefined; }
 	else {
-		var T = ["turret", "heal", "", "colony", "heavy", "wall", "warehouse"];
+		var T = ["turret", "heal", "", "colony", "", "", "warehouse"];
 		for (var i = 0; i < 7; i++) if (T[i] != "" && keyboard_check_pressed(ord(string(i + 1)))) { selectOrganToPlace(T[i]); break; }
 	}
 }

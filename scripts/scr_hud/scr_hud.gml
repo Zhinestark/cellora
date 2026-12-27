@@ -451,27 +451,23 @@ function slot_cd(sid, left) {
 function slot_def(key, ico, name, sub, act, en = true, cd = 0, sel = false, st = "") {
 	return { key: key, ico: ico, name: name, sub: sub, act: act, en: en, cd: cd, sel: sel, st: st, col: "#b092f7", col2: "#e6d9ff", badge: "", oro: false, rol: "", block: false };
 }
-/// Icono de cada obra: un fotograma de su propio arte (la torre reforzada y la barrera usan su icono pixel)
+/// Icono de cada obra: un fotograma de su propio arte
 function obra_ico(type) {
 	switch (type) {
 		case "turret": return function(X, Y, S) { cv_draw_sprite_part(spr_ing_t3a, 0, 72, 72, 72, X, Y, S, S); };
 		case "heal": return function(X, Y, S) { cv_draw_sprite_part(spr_ing_h3, 0, 0, 96, 96, X, Y, S, S); };
 		case "colony": return function(X, Y, S) { cv_draw_sprite_part(spr_ing_cra, 0, 48, 64, 48, X, Y + S / 8, S, S * 0.75); };
-		case "warehouse": return function(X, Y, S) { cv_draw_sprite_part(spr_ing_wla, 0, 512, 64, 64, X, Y, S, S); };
-		case "heavy": return function(X, Y, S) { cv_save(); cv_translate(X + S / 2, Y + S / 2); cv_scale(0.5, 0.5); drawEngStruct("heavy", 0, 0, false, 0.6, 0); cv_restore(); cv_apply_matrix(); };
 	}
-	return "wall";
+	return function(X, Y, S) { cv_draw_sprite_part(spr_ing_wla, 0, 512, 64, 64, X, Y, S, S); };
 }
 /// Ayuda de una obra al pasar el ratón: las cifras salen de las constantes de la partida
 function obra_info(type, p) {
 	var E = global.ROLE_TUNING.engineer, SB = global.SPECIAL_BUILDS, sh = runLv(p, "en_shop"), k = runLv(p, "en_sharp"), cap = floor(sh / 2);
 	var vida = string(round(360 * (1 + E.hullPerLv * runLv(p, "en_hull"))));
 	switch (type) {
-		case "turret": return { c: "#4fc1ee", t: "TORRE", f: "Dispara sola al enemigo más cercano.", r: [["Daño", string(round(22 * (1 + E.sharpDmgPerLv * k))) + " cada 0,85 s"], ["Alcance", string(round(340 * (1 + 0.04 * k)))], ["Vida", vida], ["Límite", string(E.turretTeamMax + cap)]] };
+		case "turret": return { c: "#4fc1ee", t: "TORRE", f: "Dispara sola al enemigo más cercano. Al máximo (Madre en etapa 4), acércate para liberar su ojo o levantar la Cúpula.", r: [["Daño", string(round(22 * (1 + E.sharpDmgPerLv * k))) + " cada 0,85 s"], ["Alcance", string(round(340 * (1 + 0.04 * k)))], ["Vida", vida], ["Límite", string(E.turretTeamMax + cap)]] };
 		case "heal": return { c: "#4ddb8f", t: "CURA", f: "Restaura vida a tus aliados cercanos.", r: [["Cura", "16 vida/s"], ["Radio", "190"], ["Solapadas", "cada extra suma x" + fmt1(E.healStack)], ["Vida", vida], ["Límite", string(E.healTeamMax + cap)]] };
-		case "colony": return { c: "#f3c349", t: "COLONIA", f: "Amplía tu territorio y sirve de punto de depósito.", r: [["Territorio", "radio " + string(E.territoryColony)], ["Depósito", string(round(100 * colonyDepositEff("ally"))) + "% de eficiencia"], ["Vida", string(SB.colony.hp)], ["Límite", string(E.colonyTeamMax) + " (a " + string(E.colonyMinFromMother) + "+ de la Madre)"]] };
-		case "heavy": return { c: "#f9924d", t: "TORRE+", f: "Torre reforzada de largo alcance y daño alto.", r: [["Daño", string(round(SB.heavy.dmg * (1 + E.sharpDmgPerLv * k))) + " cada " + fmt1(SB.heavy.interval) + " s"], ["Alcance", string(round(SB.heavy.range * (1 + 0.04 * k)))], ["Vida", string(SB.heavy.hp)], ["Límite", string(E.heavyTeamMax + cap)]] };
-		case "wall": return { c: "#94adb8", t: "BARRERA", f: "Muro temporal que absorbe disparos enemigos.", r: [["Vida", string(SB.wall.hp)], ["Dura", string(SB.wall.life) + " s"], ["Límite", string(E.wallTeamMax + sh)]] };
+		case "colony": return { c: "#f3c349", t: "COLONIA", f: "Amplía tu territorio y sirve de punto de depósito. Acércate para ampliarla: cría tropas sin parar.", r: [["Territorio", "radio " + string(E.territoryColony)], ["Depósito", string(round(100 * colonyDepositEff("ally"))) + "% de eficiencia"], ["Vida", string(SB.colony.hp)], ["Límite", string(E.colonyTeamMax) + " (a " + string(E.colonyMinFromMother) + "+ de la Madre)"]] };
 	}
 	return { c: "#4ddb8f", t: "ALMACÉN", f: "Estructura física que guarda la biomasa exclusiva del Ingeniero. Sus Recolectores entregan aquí.", r: [["Capacidad", string(SB.warehouse.capacity)], ["Vida", string(SB.warehouse.hp)], ["Reserva", string(floor(getEngineerStoredBiomass(p)))]] };
 }
@@ -542,10 +538,10 @@ function hud_bottom_dock(p, vw, vh) {
 	// obras del Ingeniero: se despliegan encima
 	if (!isEng || !global.build_open || !tut_ok("build")) return;
 	var canBuild = ST.allyMother.stage >= 2, SB = global.SPECIAL_BUILDS;
-	var B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["heavy", "5", "TORRE+", SB.heavy.cost], ["wall", "6", "BARRERA", SB.wall.cost], ["warehouse", "7", "Almacén", SB.warehouse.cost]];
-	var mult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop")), gw = 20 + 6 * sw + 20, gx = global.IS_TOUCH ? vw - gw - 118 : round(vw / 2 - gw / 2), gy = sy - 8 - (sh + 16), tip = -1;
+	var B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["warehouse", "7", "Almacén", SB.warehouse.cost]];
+	var mult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop")), gw = 20 + 4 * sw + 12, gx = global.IS_TOUCH ? vw - gw - 118 : round(vw / 2 - gw / 2), gy = sy - 8 - (sh + 16), tip = -1;
 	fill_r(gx, gy, gw, sh + 16, "#0a0611"); fill_r(gx + 2, gy + 2, gw - 4, sh + 12, "#08101c");
-	for (var b = 0; b < 6; b++) { var e = B[b], o = slot_def(e[1], obra_ico(e[0]), e[2], string(round(e[3] * mult)), "build:" + e[0], canBuild, 0, ST.placingOrganType == e[0]); o.oro = true;
+	for (var b = 0; b < 4; b++) { var e = B[b], o = slot_def(e[1], obra_ico(e[0]), e[2], string(round(e[3] * mult)), "build:" + e[0], canBuild, 0, ST.placingOrganType == e[0]); o.oro = true;
 		if (hud_slot(gx + 10 + b * (sw + 4), gy + 8, sw, sh, o)) tip = b; }
 	if (tip >= 0) obra_tip(B[tip][0], p, gx + 10 + tip * (sw + 4) + sw / 2, gy, vw);
 }

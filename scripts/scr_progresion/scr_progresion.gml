@@ -204,7 +204,8 @@ function updateProgressTracking(dt) {
 		if (!arr_includes(P.seenSectors, sc.name) && isPointVisibleToAlly(sc.x, sc.y)) { array_push(P.seenSectors, sc.name); trackProgressEvent("sector", 1); } }
 	if (p.role == "engineer") {
 		var defenses = 0;
-		for (var o = 0, _q4 = ST.organs; o < array_length(_q4); o++) { var og = _q4[o]; if (og.team == "ally" && og.hp > 0 && (og.type == "turret" || og.type == "heavy" || og.type == "wall")) defenses++; }
+		for (var o = 0, _q4 = ST.organs; o < array_length(_q4); o++) { var og = _q4[o]; if (og.team == "ally" && og.hp > 0 && og.type == "turret") defenses++; }
+		if (cup_activa("ally") != undefined) defenses++;
 		if (defenses >= 3) P.holdAcc += stp;
 		if (P.holdAcc >= 10) { P.holdAcc -= 10; trackProgressEvent("holdDefense", 10); }
 	} else if (p.role == "hunter") {

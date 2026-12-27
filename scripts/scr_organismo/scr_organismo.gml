@@ -7,14 +7,16 @@ global.ORG_STAGES = ["INICIAL", "DESARROLLO", "EXPANSIÓN", "MADUREZ"];
 global.org_stage = { ally: 1, enemy: 1 };
 global.org_cache = { ally: undefined, enemy: undefined };
 global.org_sel = undefined;
+global.org_rep = -1;      // zona de la Cúpula que el Ingeniero puede reparar desde donde está
 
-function org_reset() { global.org_stage = { ally: 1, enemy: 1 }; global.org_cache = { ally: undefined, enemy: undefined }; global.org_sel = undefined; }
+function org_reset() { cup_reset(); suelo_reset(); global.org_rep = -1; global.org_stage = { ally: 1, enemy: 1 }; global.org_cache = { ally: undefined, enemy: undefined }; global.org_sel = undefined; }
 function org_lv(o, p) { var ps = sget(o, "parts", undefined); return ps != undefined ? sget(ps, p, 0) : 0; }
-function org_tower(o) { return o.type == "turret" || o.type == "heavy"; }
-function org_alive(team) { var out = []; for (var i = 0, _q1 = ST.organs; i < array_length(_q1); i++) { var o = _q1[i]; if (o.team == team && o.hp > 0 && o.type != "wall") array_push(out, o); } return out; }
-function org_radius(o) { var T = global.ORG_T; return T.cover + T.coverFil * org_lv(o, "fil") + T.coverStage * (global.org_stage[$ o.team] - 1); }
+function org_tower(o) { return o.type == "turret"; }
+function org_alive(team) { var out = []; for (var i = 0, _q1 = ST.organs; i < array_length(_q1); i++) { var o = _q1[i]; if (o.team == team && o.hp > 0) array_push(out, o); } return out; }
+function org_radius(o) { var T = global.ORG_T; return (T.cover + T.coverFil * org_lv(o, "fil") + T.coverStage * (global.org_stage[$ o.team] - 1)) * ((o[$ "_en"] ?? false) ? global.CUP_T.abre : 1); }
 function org_mother(team) { return team == "enemy" ? ST.enemyMother : ST.allyMother; }
-function org_zone(team) { return global.ORG_T.zone + 20 * (global.org_stage[$ team] - 1); }
+/// Con la Cúpula en pie las torres se abren y el área crece con ellas
+function org_zone(team) { return (global.ORG_T.zone + 20 * (global.org_stage[$ team] - 1)) * (cup_activa(team) != undefined ? global.CUP_T.abre : 1); }
 function org_home(team, xx, yy) { var m = org_mother(team); return dist(m.x, m.y, xx, yy) <= org_zone(team); }
 function org_perimeter(o) { return org_tower(o) && org_home(o.team, o.x, o.y); }
 function org_covered(team, xx, yy) {
@@ -25,7 +27,7 @@ function org_covered(team, xx, yy) {
 }
 /// El organismo crece alrededor de la Madre; el Almacén es la semilla y no necesita torre.
 function org_place_error(type, xx, yy) {
-	if (sget(global.tut, "active", false) || org_tower({ type: type }) || type == "wall") return undefined;
+	if (sget(global.tut, "active", false) || org_tower({ type: type })) return undefined;
 	if (!org_home("ally", xx, yy)) return "Tu organismo crece alrededor de la Madre: construye más cerca de ella.";
 	return (type == "warehouse" || org_covered("ally", xx, yy)) ? undefined : "Fuera del área protegida: rodéala primero con una torre.";
 }
@@ -63,6 +65,7 @@ function org_cached(team) {
 }
 function org_tick(dt) {
 	var teams = ["ally", "enemy"], T = global.ORG_T;
+	cup_tick();
 	for (var ti = 0; ti < 2; ti++) {
 		var team = teams[ti], c0 = org_cached(team), net = [], organs = [], mine = c0.alls;
 		for (var i = 0; i < array_length(c0.net); i++) if (c0.net[i].hp > 0) { array_push(net, c0.net[i]); if (!org_tower(c0.net[i])) array_push(organs, c0.net[i]); }
@@ -75,6 +78,7 @@ function org_tick(dt) {
 		for (var k = 0; k < array_length(mine); k++) { var o = mine[k];
 			// protección del perímetro + membrana: devuelve parte del daño recibido desde el último paso
 			var guard = sget(o, "_cov", false) ? T.guard + T.guardLv * org_lv(o, "mem") : 0;
+			if ((o[$ "_en"] ?? false) && cup_activa(team) != undefined) guard += global.CUP_T.guardia;
 			if (o[$ "_hp"] != undefined && o.hp < o._hp) o.hp += (o._hp - o.hp) * guard;
 		}
 		var store = undefined, heals = [], cols = [];
@@ -132,12 +136,14 @@ function org_draw() {
 function org_store() { var al = org_alive("ally"); for (var i = 0; i < array_length(al); i++) if (al[i].type == "warehouse") return al[i]; return undefined; }
 function org_panel_update() {
 	var a = (ST.mode == "playing" && ST.runPick == undefined) ? runPlayer() : undefined;
-	global.org_sel = undefined;
+	global.org_sel = undefined; global.org_rep = -1;
 	if (a == undefined || a.role != "engineer" || a.respawnTimer > 0) return;
 	var al = org_alive("ally"), bd = 90;
 	for (var i = 0; i < array_length(al); i++) { var d = dist(al[i].x, al[i].y, a.x, a.y); if (d < bd) { bd = d; global.org_sel = al[i]; } }
+	global.org_rep = cup_rep_zona(global.cup.ally, a.x, a.y, global.CUP_T.alcanceRep);
 }
 function org_upgrade(p) {
+	if (p != "core" && p != "mem" && p != "fil") { obra_accion(p); return; }
 	var o = global.org_sel, w = org_store();
 	if (o == undefined || o.hp <= 0) return;
 	var n = org_lv(o, p), cost = global.ORG_T.cost * (n + 1);
@@ -149,36 +155,43 @@ function org_upgrade(p) {
 	if (o.type == "warehouse" && p == "core") o.capacity += 150;
 	spawnShockwave(o.x, o.y, 60, "#4ddbbe"); sfx_play("built");
 }
-/// Dibuja el panel (HUD, coordenadas de pantalla): fase · conectada/aislada + 3 botones de mejora.
+/// Dibuja el panel (HUD, coordenadas de pantalla): fase · conectada/aislada + 3 mejoras y, debajo, lo que se puede hacer con esa obra.
+function org_panel_boton(bx, by, bw, bh, l1, l2, act, fuerte) {
+	cv_fill_style(fuerte ? "#1d4a63" : "#123a40"); cv_fill_rect(bx, by, bw, bh);
+	cv_stroke_style(fuerte ? "#8cd9f8" : "#6bd3c7"); cv_line_width(1); cv_stroke_rect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+	cv_fill_style("#e7ffef"); cv_text_align("center"); cv_text_baseline("middle");
+	cv_fill_text(l1, bx + bw / 2, by + 13);
+	cv_fill_text(l2, bx + bw / 2, by + 28);
+	ui_btn(bx, by, bw, bh, "orgup:" + act);
+}
 function org_panel_draw() {
-	var o = global.org_sel;
-	if (o == undefined) return;
-	var T = global.ORG_T, bw = 118, bh = 40, gap = 6;
-	var label = global.ORG_STAGES[global.org_stage.ally - 1] + " · " + (sget(o, "_linked", false) ? "conectada" : "aislada");
+	var o = global.org_sel, A = (o != undefined || global.org_rep >= 0) ? obra_acciones() : [], na = array_length(A);
+	if (o == undefined && na == 0) return;
+	var T = global.ORG_T, bw = 118, bh = 40, gap = 6, y0 = round(view_h() * 0.18);
 	cv_font("silkb", 11);
-	var lw = cv_measure_text(label) + 12, W = lw + 3 * (bw + gap) + 6, H = bh + 12;
-	var x0 = round(view_w() / 2 - W / 2), y0 = round(view_h() * 0.18);
-	cv_fill_style("rgba(9,24,28,.9)"); cv_fill_rect(x0, y0, W, H);
-	cv_stroke_style("#4ddbbe"); cv_line_width(2); cv_stroke_rect(x0 + 1, y0 + 1, W - 2, H - 2);
-	cv_fill_style("#e7ffef"); cv_text_align("left"); cv_text_baseline("middle");
-	cv_fill_text(label, x0 + 8, y0 + H / 2);
-	for (var i = 0; i < 3; i++) {
-		var p = global.ORG_PARTS[i], n = org_lv(o, p[0]);
-		var bx = x0 + lw + 6 + i * (bw + gap), by = y0 + 6;
-		cv_fill_style("#123a40"); cv_fill_rect(bx, by, bw, bh);
-		cv_stroke_style("#6bd3c7"); cv_line_width(1); cv_stroke_rect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-		cv_fill_style("#e7ffef"); cv_text_align("center");
-		cv_fill_text(p[1] + " " + string(n) + "/" + string(T.max), bx + bw / 2, by + 13);
-		cv_fill_text(n < T.max ? string(T.cost * (n + 1)) + " bio" : "máx.", bx + bw / 2, by + 28);
-		ui_btn(bx, by, bw, bh, "orgup:" + p[0]);
+	if (o != undefined) {
+		var label = global.ORG_STAGES[global.org_stage.ally - 1] + " · " + (sget(o, "_linked", false) ? "conectada" : "aislada");
+		var lw = cv_measure_text(label) + 12, W = lw + 3 * (bw + gap) + 6, H = bh + 12, x0 = round(view_w() / 2 - W / 2);
+		cv_fill_style("rgba(9,24,28,.9)"); cv_fill_rect(x0, y0, W, H);
+		cv_stroke_style("#4ddbbe"); cv_line_width(2); cv_stroke_rect(x0 + 1, y0 + 1, W - 2, H - 2);
+		cv_fill_style("#e7ffef"); cv_text_align("left"); cv_text_baseline("middle");
+		cv_fill_text(label, x0 + 8, y0 + H / 2);
+		for (var i = 0; i < 3; i++) { var p = global.ORG_PARTS[i], n = org_lv(o, p[0]);
+			org_panel_boton(x0 + lw + 6 + i * (bw + gap), y0 + 6, bw, bh, p[1] + " " + string(n) + "/" + string(T.max), n < T.max ? string(T.cost * (n + 1)) + " bio" : "máx.", p[0], false); }
+		y0 += H + 6;
 	}
+	if (na == 0) return;
+	var W2 = na * (bw + gap) + 6, x2 = round(view_w() / 2 - W2 / 2);
+	cv_fill_style("rgba(9,24,38,.92)"); cv_fill_rect(x2, y0, W2, bh + 12);
+	cv_stroke_style("#4fc1ee"); cv_line_width(2); cv_stroke_rect(x2 + 1, y0 + 1, W2 - 2, bh + 10);
+	for (var k = 0; k < na; k++) org_panel_boton(x2 + 6 + k * (bw + gap), y0 + 6, bw, bh, A[k][1], string(A[k][2]) + " bio", A[k][0], true);
 }
 
 // ---------- reglas de sitio: obras, centinela y sus ojos ----------
 function overlapsStructure(type, xx, yy) {
 	var r = global.STRUCT_RADIUS[$ type] ?? 18;
 	for (var i = 0, _q6 = ST.organs; i < array_length(_q6); i++) { var o = _q6[i];
-		if (o.hp > 0 && dist(o.x, o.y, xx, yy) < r + (global.STRUCT_RADIUS[$ o.type] ?? 18) + 16) return true; }
+		if (o.hp > 0 && dist(o.x, o.y, xx, yy) < r + obra_radio(o) + 16) return true; }
 	return false;
 }
 function beaconEyes(xx, yy, radius) {
@@ -194,7 +207,7 @@ function onBeaconEye(xx, yy, r) {
 /// Construcciones, órganos, Madres y otros centinelas
 function spotTaken(xx, yy, r) {
 	for (var i = 0, _q8 = ST.organs; i < array_length(_q8); i++) { var o = _q8[i];
-		if (o.hp > 0 && dist(xx, yy, o.x, o.y) < max(global.STRUCT_RADIUS[$ o.type] ?? 18, o.type == "wall" ? 0 : 44) + r) return true; }
+		if (o.hp > 0 && dist(xx, yy, o.x, o.y) < max(obra_radio(o), 44) + r) return true; }
 	for (var j = 0, _q9 = ST.collectors; j < array_length(_q9); j++) if (dist(xx, yy, _q9[j].x, _q9[j].y) < 40 + r) return true;
 	var moms = [ST.allyMother, ST.enemyMother];
 	for (var k = 0; k < 2; k++) { var m = moms[k]; if (m != undefined && !sget(m, "burst", false) && dist(xx, yy, m.x, m.y) < m.radius + r) return true; }
@@ -241,5 +254,6 @@ function patrolBeacon(bc, dt) {
 }
 function spawnAuxMinion(org) {
 	ST.minionSeq++;
-	array_push(ST.minions, minion_new(org.x, org.y, org.team));
+	var p = colonia_salida(org);
+	array_push(ST.minions, minion_new(p[0], p[1], org.team));
 }

@@ -41,6 +41,12 @@ function drawIngArt(org, ox, oy, flash) {
 		ingBlit(ing_spr((dep ? "wd" : "wl") + k), col * 64, round(org._fill * 16) * 64, 64, 64, ox - 64, oy - 80, flash);
 		return 70;
 	}
+	if (org.type == "colony" && (org[$ "expanded"] ?? false)) {
+		var dpx = t - (org[$ "_dep"] ?? -9), dx1 = dpx >= 0 && dpx < 0.6;
+		if (!suelo_hay(org.team, org.x, org.y)) { var tierra = ing_spr("s_" + ST.mapTheme); ingBlit(tierra < 0 ? spr_ing_s_abismo : tierra, 0, 0, 64, 48, ox - 64, oy - 48, false); }
+		ingBlit(ing_spr((dx1 ? "cad_" : "ca_") + k), (dx1 ? floor(dpx / 0.1) : floor(t / 0.15) mod 8) * 160, 0, 160, 96, ox - 160, oy - 96, flash);
+		return 88;
+	}
 	if (org.type == "colony") {
 		var soil = ing_spr("s_" + ST.mapTheme);
 		if (soil < 0) soil = spr_ing_s_abismo;
@@ -60,6 +66,14 @@ function drawIngArt(org, ox, oy, flash) {
 		var fila = mom != undefined ? (((round(arctan2(mom.y - org.y, mom.x - org.x) / (pi / 3)) mod 6) + 6) mod 6) : 0;
 		var cg = org._gfrom + floor((t - org._grow) * 12);
 		ingBlit(spr_ing_ts, (e - 1) * 72, fila * 72, 72, 72, ox - 72, oy - 96, false);
+		if ((org[$ "guardian"] ?? false) && e == 3) {   // el ojo suelto: sale una vez, vigila, camina al abrirse la Cúpula y se gira para atacar
+			var sale = floor((t - org._eye) * 8), ata = floor((t - (org[$ "_ata"] ?? -9)) * 14), hoja = "defensor", cu = floor(t * 8) mod 8;
+			if (sale < 16) { hoja = "salida"; cu = max(0, sale); }
+			else if (org[$ "_an"] != undefined) { hoja = "camina"; cu = floor(t * 10) mod 8; }
+			else if (ata >= 0 && ata < 10) { hoja = "ataca"; cu = ata; fila = org._afila; }
+			ingBlit(ing_spr("ojo_" + hoja + "_" + k), cu * 88, fila * 96, 88, 96, ox - 88, oy - 144, flash);
+			return 96;
+		}
 		if (cg < e * 12) {   // hoja de crecimiento partida en dos bloques de 19 columnas
 			var half = cg >= 19;
 			ingBlit(ing_spr("tg" + k), (half ? cg - 19 : cg) * 72, fila * 72 + (half ? 432 : 0), 72, 72, ox - 72, oy - 96, flash);
@@ -119,7 +133,7 @@ function drawNodeArt(c, fill) {
 	rolFrame(rol_spr(key), hitn ? g : floor(t * (fill >= 1 ? 9 : (work ? 10 : 7))) mod 8, c.x, c.y, 62, c.hitFlash > 0);
 }
 
-// ---------- arte vectorial de las obras (vista previa, Torre+ e iconos) ----------
+// ---------- arte vectorial de las obras (vista previa) ----------
 function engG(fl, xx, yy, r, c0, c1) { if (fl) return "#fff"; return cv_radial(xx - r * 0.35, yy - r * 0.4, r * 0.08, xx, yy, r * 1.2).add(0, c0).add(1, c1); }
 function engLeg(fl, col, w, x1, y1, qx, qy, x2, y2) { artStroke(global.ENG_LN, w + 2.2, x1, y1, qx, qy, x2, y2); artStroke(fl ? "#fff" : col, w, x1, y1, qx, qy, x2, y2); }
 function engLine(col, w, x1, y1, x2, y2) { cv_line_cap("round"); cv_stroke_style(col); cv_line_width(w); cv_begin(); cv_move(x1, y1); cv_line(x2, y2); cv_stroke(); }
@@ -150,31 +164,6 @@ function drawEngStructArt(type, fl, lvl, f) {
 			cv_save(); cv_scale(s, s);   // cruz blanca
 			artPolyShape("#ffffff", "rgba(10,80,50,.95)", [[-2.6, -7.4], [2.6, -7.4], [2.6, -2.6], [7.4, -2.6], [7.4, 2.6], [2.6, 2.6], [2.6, 7.4], [-2.6, 7.4], [-2.6, 2.6], [-7.4, 2.6], [-7.4, -2.6], [-2.6, -2.6]], 1, 1.4);
 			cv_restore();
-			break; }
-		case "nest": {
-			var bob = sin(p) * 0.8, E = [[-9, -4 - bob * 0.5, 6.4, 7.8, "#e2d6ff", "#8d6ad8"], [9, -3.5 + bob * 0.5, 6, 7.4, "#e2d6ff", "#8d6ad8"], [0, -10 + bob, 8, 9.6, "#f6f0ff", "#a584ee"]];
-			eng_ov(fl, "#3a2275", LN, 0, 6, 17, 5.5, 1.6);
-			for (i = 0; i < 3; i++) { var g = E[i];
-				artOval(engG(fl, g[0], g[1], g[2], g[4], g[5]), "rgba(40,20,90,.9)", g[0], g[1], g[2], g[3], 1.5);
-				if (!fl) artOval("rgba(255,255,255,.65)", NO, g[0] - g[2] * 0.42, g[1] - g[3] * 0.5, g[2] * 0.26, g[3] * 0.18, 0.1); }
-			if (!fl) { var ey = -10 + bob;
-				cv_fill_style("#1d1038"); cv_circle(-2.8, ey, 1.6); cv_circle(2.8, ey, 1.6); cv_circle(-9, -4.5, 1.2); cv_circle(9, -4, 1.2);
-				cv_fill_style("#fff"); cv_circle(-3.3, ey - 0.6, 0.65); cv_circle(2.3, ey - 0.6, 0.65);
-				cv_fill_style("rgba(122,86,208,.85)"); cv_circle(-1, -15.5 + bob, 1.2); cv_circle(4.5, -7.5 + bob, 1.2); }
-			cv_begin(); cv_ellipse(0, 5, 17.5, 10, 0, 0, pi); cv_close(); art_end(engG(fl, 0, 10, 16, "#c0a6ff", "#5a3bb0"), LN, 1.8);
-			eng_ov(fl, "#9a79ea", "rgba(40,20,90,.9)", 0, 5, 17.5, 3.8, 1.2);
-			if (!fl) { cv_fill_style("#ece2ff"); cv_circle(-9, 12, 1.3); cv_circle(0, 12, 1.3); cv_circle(9, 12, 1.3); }
-			break; }
-		case "heavy": {
-			artPolyShape(engG(fl, 0, 10, 20, "#b8502a", "#6a2112"), LN, [[-19, 16], [19, 16], [14, 4], [-14, 4]], 1, 1.8);
-			if (!fl) { cv_fill_style("#ffc58a"); cv_circle(-10, 11, 1.4); cv_circle(0, 11, 1.4); cv_circle(10, 11, 1.4); }
-			eng_rect(fl ? "#fff" : "#e7792f", -3.8, -22, 7.6, 18, 1.6);
-			if (!fl) fill_r(-2.2, -21, 1.6, 15, "#ffc58a");
-			eng_rect(fl ? "#fff" : "#4a1b0e", -5.4, -26, 10.8, 5, 1.4);
-			for (i = -1; i <= 1; i += 2) artPolyShape(engG(fl, i * 12, -2, 12, "#ffc287", "#d3601f"), LN, [[i * 20, 5], [i * 16, -9], [i * 7, -7], [i * 6, 7]], 1, 1.6);
-			artOval(engG(fl, 0, -1, 10, "#ffe2bd", "#e0702a"), LN, 0, -1, 9.5, 10, 1.7);
-			eng_ov(fl, "#3a1209", LN, 0, 0, 5.8, 5.8, 1.2);
-			eng_ov(fl, glow > 0.5 ? "#fff1c2" : "#ffb25e", NO, 0, 0, 3.6 + glow * 0.8, 3.6 + glow * 0.8, 0.1);
 			break; }
 		case "colony": {
 			var wave = sin(p) * 1.4, LNB = "rgba(70,38,4,.92)", C = [[-16, 5, 9, 8], [16, 5, 9, 8], [-8, 12, 9, 6.4], [9, 12, 9, 6.4]];
@@ -254,7 +243,7 @@ function drawDepthPass() {
 	for (i = 0; i < array_length(ST.collectors); i++) { var c = ST.collectors[i];
 		if ((c.team == "ally" || isPointVisibleToAlly(c.x, c.y)) && inViewPad(c.x, c.y, 174)) array_push(TH, { x: c.x, base: c.y + 14, hw: 48, up: 126, kind: "node", o: c }); }
 	for (i = 0; i < array_length(ST.organs); i++) { var o = ST.organs[i], h;
-		switch (o.type) { case "turret": h = [16, 46, 110]; break; case "heal": h = [16, 56, 140]; break; case "warehouse": h = [40, 54, 120]; break; case "heavy": h = [14, 24, 48]; break; case "wall": h = [15, 14, 30]; break; default: h = undefined; }
+		switch (o.type) { case "turret": h = [16, 46, 140]; break; case "heal": h = [16, 56, 140]; break; case "warehouse": h = [40, 54, 120]; break; default: h = undefined; }
 		if (h == undefined || (o.team == "enemy" && !isPointVisibleToAlly(o.x, o.y)) || !inViewPad(o.x, o.y, 200)) continue;
 		array_push(TH, { x: o.x, base: o.y + h[0], hw: h[1], up: h[2], kind: "organ", o: o }); }
 	var M = [ST.allyMother, ST.enemyMother];

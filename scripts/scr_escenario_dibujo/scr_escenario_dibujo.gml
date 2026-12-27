@@ -256,6 +256,7 @@ function drawMapDecor() {
 	cv_save(); cv_alpha(.75); drawMapHazards(v.x0, v.x1, v.y0, v.y1); cv_restore();
 	perf("f:peligros"); esc_react(m); perf("f:grietas");
 	drawMembrana();
+	suelo_dibujar(); perf("f:suelo de colonia");
 	m.vis = esc_near(m, v.x0, v.y0, v.x1, v.y1);
 	perf("f:membrana y cerca"); esc_draw_items(m, t); perf("f:piezas");
 }

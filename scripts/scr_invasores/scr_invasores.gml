@@ -310,7 +310,7 @@ function updateInvaderObjective(m, targetAgent, dt) {
 	if (m.guard || m.centerRaid != undefined) m.retreating = false;
 	if (mom != undefined && !m.retreating && dist(m.x, m.y, mom.x, mom.y) < mom.radius + m.radius + 60) damageMotherByInvader(mom, m.contact * 0.5 * dt);
 	// Arrasan estructuras y súbditos de cualquier bando
-	for (var q = 0, _q10 = ST.organs; q < array_length(_q10); q++) { var oo = _q10[q]; if (dist(m.x, m.y, oo.x, oo.y) < m.radius + 40) oo.hp -= m.contact * 0.6 * dt; }
+	for (var q = 0, _q10 = ST.organs; q < array_length(_q10); q++) { var oo = _q10[q]; if (dist(m.x, m.y, oo.x, oo.y) < m.radius + 40 && !cup_cubre(oo, m.x, m.y)) oo.hp -= m.contact * 0.6 * dt; }
 	for (var q2 = 0, _q11 = ST.minions; q2 < array_length(_q11); q2++) { var om = _q11[q2]; if (dist(m.x, m.y, om.x, om.y) < m.radius + 40) om.hp -= m.contact * 0.6 * dt; }
 	m.forage = invaderForage(m, dt, targetAgent != undefined);
 	if (m.guard && m.forage != undefined && dist(m.forage.x, m.forage.y, m.post.x, m.post.y) > 560) m.forage = undefined;

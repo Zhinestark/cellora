@@ -1,5 +1,5 @@
 /// scr_choques — Choques sólidos con el escenario (collisions.js) y salto automático sobre obstáculos.
-/// Solo choca la BASE de cada pieza; las piezas bajas, las obras y las Madres se saltan.
+/// Solo choca la BASE de cada pieza y la Cúpula contraria; las piezas bajas, las obras y las Madres se saltan.
 #macro FEET_DY .45
 #macro FEET_R .72
 #macro HOP_MIN_SPEED 4
@@ -8,7 +8,7 @@ global.hop_top = 0;
 global.hop_base = 0;
 global.hopTeam = "";
 global.hopSelf = undefined;
-global.HOP_BIG = { turret: [16, 44, 15, 62], heal: [16, 52, 16, 72], warehouse: [38, 52, 18, 64], colony: [24, 50, 20, 40] };
+global.HOP_BIG = { turret: [16, 44, 15, 62], heal: [16, 52, 16, 72], warehouse: [38, 52, 18, 64], colony: [24, 50, 20, 40], ampliada: [30, 130, 58, 40] };
 
 /// Saca a un cuerpo de una elipse y le quita la velocidad que empuja contra ella. Los bots además rodean la pieza.
 function solid_out(a, r, f, steer) {
@@ -61,40 +61,14 @@ function solids_blocked(xx, yy, r, tallOnly) {
 		if (!(tallOnly && f.low) && point_distance(0, 0, (xx - f.x) / (f.rx + r), (yy - f.y) / (f.ry + r * .6)) < 1) return true; }
 	return !tallOnly && solids_lowAt(xx, yy - r * FEET_DY, r, 1) > 0;
 }
-/// Los muros protegen a la Madre: quien va hacia ella choca primero con el muro y debe romperlo
-function solid_walls(who, dt) {
-	var W = [];
-	for (var i = 0, _q1 = ST.organs; i < array_length(_q1); i++) { var o = _q1[i]; if (o.type == "wall" && o.hp > 0) array_push(W, o); }
-	var nw = array_length(W);
-	for (var q = 0; q < array_length(who); q++) {
-		var a = who[q][0], r = who[q][1], pv = a[$ "_wp"], px = a.x, py = a.y;
-		if (pv != undefined) { px = pv[0]; py = pv[1]; }
-		if (nw > 0) {
-			var best = undefined, bd = 230, isP = a[$ "isPlayer"] ?? false, tm = a[$ "team"], inv = (a[$ "type"] ?? "") == "invader";
-			for (var w = 0; w < nw; w++) { var b = W[w], d = point_distance(b.x, b.y, px, py);
-				if (d >= bd || !(inv || (tm != undefined && tm != b.team && tm != "neutral_mob"))) continue;
-				var mom = b.team == "enemy" ? ST.enemyMother : ST.allyMother;
-				if (mom == undefined) continue;
-				var mx = mom.x - px, my = mom.y - py, md = point_distance(0, 0, mx, my);
-				if (point_distance(mom.x, mom.y, b.x, b.y) < md && (b.x - px) * mx + (b.y - py) * my > .3 * d * md) { best = b; bd = d; } }
-			if (best != undefined) {
-				var R = 24 + r, dd = max(1, bd);
-				if (!isP) { var go = min(point_distance(a.x, a.y, px, py), max(0, bd - R)); a.x = px + (best.x - px) / dd * go; a.y = py + (best.y - py) / dd * go; }
-				var dx = a.x - best.x, dy = a.y - best.y, dq = max(.001, point_distance(0, 0, dx, dy));
-				if (dq <= R + 3) { if (dq < R) { a.x = best.x + dx / dq * R; a.y = best.y + dy / dq * R; } best.hp -= 30 * dt; best.hitFlash = .1; }
-			}
-		}
-		if (pv == undefined) a._wp = [a.x, a.y]; else { pv[@ 0] = a.x; pv[@ 1] = a.y; }
-	}
-}
 function resolveMatchSolids(dt) {
 	var who = [], i, a;
-	for (i = 0; i < array_length(ST.agents); i++) { a = ST.agents[i]; if (!(a.respawnTimer > 0) && a.fly == undefined) array_push(who, [a, a.radius, !a.isPlayer]); }
-	for (i = 0; i < array_length(ST.mobs); i++) { a = ST.mobs[i]; if (!a._quieto && a.hp > 0 && !(a[$ "entering"] ?? false)) array_push(who, [a, a.radius, true]); }
-	for (i = 0; i < array_length(ST.minions); i++) { a = ST.minions[i]; if (a.hp > 0) array_push(who, [a, a.radius, true]); }
-	for (i = 0; i < array_length(ST.battlePets); i++) { a = ST.battlePets[i]; if (a.hp > 0) array_push(who, [a, a.size, true]); }
-	if (is_array(ST.contaminados)) for (i = 0; i < array_length(ST.contaminados); i++) { a = ST.contaminados[i]; if (!a.dead) array_push(who, [a, a.radius, true]); }
-	solid_walls(who, dt);
+	for (i = 0; i < array_length(ST.agents); i++) { a = ST.agents[i]; if (!(a.respawnTimer > 0) && a.fly == undefined) array_push(who, [a, a.radius, !a.isPlayer, a.team]); }
+	for (i = 0; i < array_length(ST.mobs); i++) { a = ST.mobs[i]; if (!a._quieto && a.hp > 0 && !(a[$ "entering"] ?? false)) array_push(who, [a, a.radius, true, "mob"]); }
+	for (i = 0; i < array_length(ST.minions); i++) { a = ST.minions[i]; if (a.hp > 0) array_push(who, [a, a.radius, true, a.team]); }
+	for (i = 0; i < array_length(ST.battlePets); i++) { a = ST.battlePets[i]; if (a.hp > 0) array_push(who, [a, a.size, true, "ally"]); }
+	if (is_array(ST.contaminados)) for (i = 0; i < array_length(ST.contaminados); i++) { a = ST.contaminados[i]; if (!a.dead) array_push(who, [a, a.radius, true, "enemy"]); }
+	cup_solidos(who, dt);
 	// los cuerpos GRANDES no caben sobre un centinela ni un órgano (los pequeños los saltan)
 	var B = [], nq = array_length(who), q;
 	for (i = 0; i < array_length(ST.beacons); i++) { a = ST.beacons[i]; if (a.hp > 0) array_push(B, [a[$ "px"] ?? a.x, a[$ "py"] ?? a.y]); }
@@ -137,8 +111,8 @@ function obstacleAt(xx, yy, r, margin, hab) {
 	M = ST.enemyMother;
 	if (M != undefined && !M.burst) hop_hit(xx, r, margin, M.x, M.y + M.radius * .5, M.radius * .82, M.radius * .26, M.radius * .72, fy);
 	for (i = 0; i < array_length(ST.organs); i++) { var o = ST.organs[i];
-		if (abs(o.x - xx) > 160 || o.hp <= 0 || (o.type == "wall" && o.team != global.hopTeam)) continue;
-		var b = global.HOP_BIG[$ o.type];
+		if (abs(o.x - xx) > 160 || o.hp <= 0) continue;
+		var b = (o[$ "expanded"] ?? false) ? global.HOP_BIG.ampliada : global.HOP_BIG[$ o.type];
 		if (b != undefined) hop_hit(xx, r, margin, o.x, o.y + b[0], b[1], b[2], b[3], fy);
 		else { var R = global.STRUCT_RADIUS[$ o.type] ?? 18; hop_hit(xx, r, margin, o.x, o.y, R, R * .75, R + 24, fy); } }
 	for (i = 0; i < array_length(ST.beacons); i++) { var bc = ST.beacons[i]; if (bc.hp > 0 && bc != global.hopSelf) hop_hit(xx, r, margin, bc[$ "px"] ?? bc.x, (bc[$ "py"] ?? bc.y) - 4, 44, 15, 72, fy); }

@@ -480,21 +480,6 @@ function drawBattleCreatures() {
 	}
 	for (var k = 0, _q11 = ST.battlePets; k < array_length(_q11); k++) draw_battle_pet(_q11[k]);
 }
-function barrier_fn(tt, d) { drawBarrierArt(d.flash, d.bd); }
-function drawBarrierArt(flash, dmg) {
-	var hexpts = function(rad) { var o = []; for (var i = 0; i < 6; i++) array_push(o, [cos(-pi / 2 + i * pi / 3) * rad, sin(-pi / 2 + i * pi / 3) * rad]); return o; };
-	artPolyShape(cv_linear(-12, -14, 12, 14).add(0, flash ? "#fff" : "#2fb6b1").add(1, flash ? "#fff" : "#174958"), "rgba(7,37,46,.95)", hexpts(15), 1, 2);
-	artPolyShape(cv_radial(-3, -4, 1, 0, 0, 11).add(0, flash ? "#fff" : "#cbfdf5").add(1, flash ? "#fff" : "#4cc9c0"), "rgba(8,55,69,.7)", hexpts(10.2), 1, 1.2);
-	if (!flash) {
-		cv_fill_style("#e8fefb");
-		for (var i = 0; i < 6; i++) { var a = -pi / 2 + i * pi / 3; cv_circle(cos(a) * 12.6, sin(a) * 12.6, 1.5); }
-		artOval("#b092f7", "rgba(22,8,50,.85)", 0, 0.5, 4.6, 4.3, 1.2);
-		artOval("rgba(255,255,255,.85)", "rgba(255,255,255,0)", -1.5, -1.2, 1.5, 1.2, 0.1);
-		cv_line_cap("round"); cv_line_join("round");
-		if (dmg >= 1) { cv_begin(); cv_move(5, -14); cv_line(2, -6); cv_line(7, -1); cv_line(3, 6); cv_line(5, 14); cv_stroke_style("#080e10"); cv_line_width(3); cv_stroke(); cv_stroke_style("#f9924d"); cv_line_width(1); cv_stroke(); }
-		if (dmg >= 2) { cv_begin(); cv_move(-14, -3); cv_line(-8, 1); cv_line(-10, 6); cv_line(-4, 10); cv_stroke_style("#080e10"); cv_line_width(3); cv_stroke(); cv_stroke_style("#f9924d"); cv_line_width(1); cv_stroke(); }
-	}
-}
 function eng_shadow(ox, oy, w, dy) { cv_fill_style("rgba(0,0,0,.26)"); cv_begin(); cv_ellipse(ox, oy + dy, w, max(3, w * 0.28), 0, 0, TAU); cv_fill(); }
 function draw_organ(org) {
 	var ox = round(org.x), oy = round(org.y), flash = org.hitFlash > 0, hs = 18, tt = ST.timeElapsed;
@@ -510,22 +495,13 @@ function draw_organ(org) {
 			cv_font("silkb", 10); cv_text_align("center"); cv_text_baseline("alphabetic");
 			cv_fill_style("#080e10"); cv_fill_text(wt, ox + 1, oy + 61); cv_fill_style("#e7ffef"); cv_fill_text(wt, ox, oy + 60);
 			break; }
-		case "heavy": hs = 24; eng_shadow(ox, oy, 20, 17); drawEngStruct("heavy", ox, oy, flash, 0, tt); break;
-		case "wall": {
-			hs = 15;
-			var bf = (org.life != undefined && org.maxLife != undefined && org.maxLife != 0) ? org.life / org.maxLife : 1, bd = bf < 0.3 ? 2 : (bf < 0.6 ? 1 : 0);
-			fill_r(ox - 12, oy + 15, 26, 4, "rgba(0,0,0,.25)");
-			cv_save(); cv_translate(ox, oy);
-			stampPixel("barrier" + (flash ? "F" : "N") + string(bd), 14, 0, 0, barrier_fn, { flash: flash, bd: bd });
-			cv_restore();
-			if (org.life != undefined) { fill_r(ox - 15, oy + 17, 30, 4, "#080e10"); fill_r(ox - 14, oy + 18, round(28 * clamp(org.life / org.maxLife, 0, 1)), 2, "#94adb8"); }
-			break; }
 		default: {
 			var artH = drawIngArt(org, ox, oy, flash);
 			if (artH > 0) hs = artH; else { eng_shadow(ox, oy, 15, 17); drawEngStruct(org.type, ox, oy, flash, 0, tt); } }
 	}
+	if (suelo_hay(org.team, org.x, org.y)) { var ap = suelo_apoyo(org); suelo_frente(org.team, ap); }
 	if (org.hp < org.maxHp) {
-		var colHp = org.type == "colony" ? "#f3c349" : (org.type == "heavy" ? "#f9924d" : (org.type == "wall" ? "#94adb8" : (org.type == "turret" ? "#4fc1ee" : (org.type == "heal" ? "#4ddb8f" : "#b092f7"))));
+		var colHp = org.type == "colony" ? "#f3c349" : (org.type == "turret" ? "#4fc1ee" : (org.type == "heal" ? "#4ddb8f" : "#b092f7"));
 		fill_r(ox - hs, oy - hs - 8, hs * 2, 5, "#080e10"); fill_r(ox - hs + 1, oy - hs - 7, round((hs * 2 - 2) * clamp(org.hp / org.maxHp, 0, 1)), 3, colHp);
 	}
 	cv_restore();
@@ -618,11 +594,10 @@ function drawPreviewShapes() {
 		var valid = pl != undefined && checkBuildSpot(pl, pType, wx, wy) == undefined;
 		var col = valid ? "#4ddb8f" : "#ff576d";
 		ring_stroke(wx, wy, (global.STRUCT_RADIUS[$ pType] ?? 18) + 6, col, 3, [6, 6]);
-		if (pType != "wall") { cv_save(); cv_alpha(valid ? 0.62 : 0.32); drawEngStruct(pType, round(wx), round(wy), false, 0.5, ST.timeElapsed); cv_restore(); }
+		cv_save(); cv_alpha(valid ? 0.62 : 0.32); drawEngStruct(pType, round(wx), round(wy), false, 0.5, ST.timeElapsed); cv_restore();
 		if (global.SPECIAL_BUILDS[$ pType] != undefined && pl != undefined) {
 			cv_alpha(0.35);
 			ring_stroke(pl.x, pl.y, global.ROLE_TUNING.engineer.buildRange, col, 2, [6, 6]);
-			if (pType == "heavy") ring_stroke(wx, wy, global.SPECIAL_BUILDS.heavy.range, col, 2, [6, 6]);
 			cv_alpha(1);
 		}
 	}
@@ -641,7 +616,7 @@ function drawPreviewShapes() {
 		if (pl.role == "hunter" && pl.toolCd <= 0 && ST.placingOrganType == undefined)
 			ring_stroke(pl.x, pl.y, global.ROLE_TUNING.hunter.cryRadius * (1 + 0.14 * runLv(pl, "hn_cry")), "rgba(255,87,109, 0.3)", 2, [4, 8]);
 		var PR = global.IS_TOUCH ? { scout: "ROL: BOTÓN BALIZA", harvester: "ROL: BOTÓN NODO", hunter: "ROL: BOTÓN GRITO", engineer: "ROL: CONSTRUIR (OBRAS)" }
-			: { scout: "[R] BALIZA", harvester: "[R] NODO", hunter: "[R] GRITO", engineer: "[1]-[6] CONSTRUIR" };
+			: { scout: "[R] BALIZA", harvester: "[R] NODO", hunter: "[R] GRITO", engineer: "[1]-[7] CONSTRUIR" };
 		var prompt = PR[$ pl.role];
 		if (prompt != undefined && ST.timeElapsed < 40 && (pl.role == "engineer" || pl.toolCd <= 0))
 		{
@@ -784,6 +759,8 @@ function renderGameplay() {
 	perf("drawWorldFloor");
 	drawRoleTools();
 	perf("drawRoleTools");
+	cup_dibujar(0);
+	perf("cúpula, detrás");
 	drawOrbsAndMothers();
 	perf("drawOrbsAndMothers");
 	drawMobsAndMinions();
@@ -800,6 +777,8 @@ function renderGameplay() {
 	perf("drawAgents");
 	drawDepthPass();
 	perf("drawDepthPass");
+	cup_dibujar(1);
+	perf("cúpula, delante");
 	drawProjectilesAndEffects();
 	perf("drawProjectilesAndEffects");
 	drawPlacementPreviews();
@@ -843,7 +822,7 @@ function renderPixelRadar(ox, oy, s) {
 		fill_r(round(mz.x * sc - 3), round(mz.y * sc - 3), 6, 6, cv_rgba(243, 195, 73, 0.4 + 0.6 * pulse)); }
 	for (var c = 0, _q21 = ST.collectors; c < array_length(_q21); c++) if (sget(_q21[c], "team", "ally") == "ally" || isPointVisibleToAlly(_q21[c].x, _q21[c].y)) fill_r(round(_q21[c].x * sc - 2), round(_q21[c].y * sc - 2), 4, 4, "#4ddb8f");
 	for (var o = 0, _q22 = ST.organs; o < array_length(_q22); o++) { var org = _q22[o];
-		if (org.type != "colony" && org.type != "heavy" && org.type != "warehouse" && org.type != "nest" && org.type != "turret") continue;
+		if (org.type != "colony" && org.type != "warehouse" && org.type != "turret") continue;
 		var vis = org.team == "ally" ? isPointVisibleToAlly(org.x, org.y) : isPointSeenByScout(org.x, org.y);
 		if (!vis) continue;
 		var sz = org.type == "colony" ? 6 : 4;

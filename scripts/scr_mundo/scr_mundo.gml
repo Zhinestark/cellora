@@ -128,7 +128,7 @@ function checkBuildSpot(player, type, wx, wy) {
 	var cols = getColonies("ally");
 	if (sp == undefined) {
 		var capBase = undefined;
-		if (type == "turret") capBase = E.turretTeamMax; else if (type == "heal") capBase = E.healTeamMax; else if (type == "nest") capBase = E.nestTeamMax;
+		if (type == "turret") capBase = E.turretTeamMax; else if (type == "heal") capBase = E.healTeamMax;
 		if (capBase != undefined) {
 			var capN = capBase + floor(runLv(player, "en_shop") / 2);
 			if (count_organs("ally", type) >= capN) return "Límite del equipo (" + string(capN) + ").";
@@ -146,19 +146,11 @@ function checkBuildSpot(player, type, wx, wy) {
 		for (var w = 0; w < array_length(mine); w++) if (mine[w].ownerId == player.id) return "Ya tienes un Almacén activo.";
 		return undefined;
 	}
-	if (type == "colony") {
-		if (dist(wx, wy, ST.enemyMother.x, ST.enemyMother.y) < 600) return "Demasiado cerca de la Madre enemiga.";
-		if (array_length(mine) >= E.colonyTeamMax) return "Límite de Colonias del equipo (" + string(E.colonyTeamMax) + ").";
-		for (var c = 0; c < array_length(mine); c++) if (mine[c].ownerId == player.id) return "Ya tienes una Colonia activa.";
-		for (var c2 = 0; c2 < array_length(mine); c2++) if (dist(wx, wy, mine[c2].x, mine[c2].y) < E.colonySpacing) return "Demasiado cerca de otra Colonia.";
-		return undefined;
-	}
-	var inT = dist(wx, wy, m.x, m.y) <= E.territoryMother;
-	for (var j = 0; j < array_length(cols); j++) if (dist(wx, wy, cols[j].x, cols[j].y) <= E.territoryColony * (1 + 0.08 * runLv(player, "en_colony"))) inT = true;
-	if (!inT) return "Fuera de tu territorio (Madre o Colonia).";
-	var kS = runLv(player, "en_shop");
-	var cap = (type == "heavy") ? E.heavyTeamMax + floor(kS / 2) : E.wallTeamMax + kS;
-	if (array_length(mine) >= cap) return "Límite de " + sp.name + " del equipo (" + string(cap) + ").";
+	// Colonia
+	if (dist(wx, wy, ST.enemyMother.x, ST.enemyMother.y) < 600) return "Demasiado cerca de la Madre enemiga.";
+	if (array_length(mine) >= E.colonyTeamMax) return "Límite de Colonias del equipo (" + string(E.colonyTeamMax) + ").";
+	for (var c = 0; c < array_length(mine); c++) if (mine[c].ownerId == player.id) return "Ya tienes una Colonia activa.";
+	for (var c2 = 0; c2 < array_length(mine); c2++) if (dist(wx, wy, mine[c2].x, mine[c2].y) < E.colonySpacing) return "Demasiado cerca de otra Colonia.";
 	return undefined;
 }
 function createStructure(type, team, xx, yy, builder) {
@@ -177,7 +169,7 @@ function createStructure(type, team, xx, yy, builder) {
 }
 function organ_cost(player, type) {
 	var sp = global.SPECIAL_BUILDS[$ type];
-	var costs = { turret: 60, heal: 70, nest: 85 };
+	var costs = { turret: 60, heal: 70 };
 	var baseCost = sp != undefined ? sp.cost : (costs[$ type] ?? 60);
 	var rd = global.ROLES[$ player.role] ?? global.ROLES.hunter;
 	return round(baseCost * rd.organCostMult * (1 - global.ROLE_TUNING.engineer.shopPerLv * runLv(player, "en_shop")));
@@ -669,7 +661,7 @@ function damageStructure(s, dmg) { s.hp -= dmg; s.hitFlash = 0.2; }
 function hitEnemyStructure(b) {
 	for (var i = 0, _q20 = ST.organs; i < array_length(_q20); i++) { var org = _q20[i];
 		if (org.team == b.team || org.hp <= 0) continue;
-		if (dist(b.x, b.y, org.x, org.y) <= (global.STRUCT_RADIUS[$ org.type] ?? 18) + b.radius) { damageStructure(org, b.dmg); org.aggroId = b.ownerId; org.aggroT = 4; spawnParticles(b.x, b.y, b.color, 4, 80); return true; } }
+		if (dist(b.x, b.y, org.x, org.y) <= obra_radio(org) + b.radius) { damageStructure(org, b.dmg); org.aggroId = b.ownerId; org.aggroT = 4; spawnParticles(b.x, b.y, b.color, 4, 80); return true; } }
 	for (var j = 0, _q21 = ST.beacons; j < array_length(_q21); j++) { var bc = _q21[j];
 		if (bc.team == b.team || bc.hp <= 0) continue;
 		if (dist(b.x, b.y, bc[$ "px"] ?? bc.x, (bc[$ "py"] ?? bc.y) - 50) <= 40 + b.radius) { damageStructure(bc, b.dmg); spawnParticles(b.x, b.y, b.color, 4, 80); return true; } }
@@ -840,9 +832,10 @@ function thinkBotIntent(a, dt, intent) {
 	var W = global.WORLD_SIZE;
 	if (a.aiTimer <= 0) {
 		a.aiTimer = 0.5 + random(0.35);
+		if (a.role == "engineer") cup_ia(a);
 		var returnThreshold = a.role == "harvester" ? 0.8 : 0.72;
 		var plan = undefined;
-		if (isRaiding(a)) a.aiGoal = { x: foeMother.x, y: foeMother.y };
+		if (isRaiding(a)) { var blanco = cup_expuesta(foeMother.team, a.x, a.y) ?? foeMother; a.aiGoal = { x: blanco.x, y: blanco.y }; }
 		else if (getCargoRatio(a) >= returnThreshold) a.aiGoal = { x: myMother.x, y: myMother.y };
 		else if (a.team != "ally" && a.role == "hunter" && rival_support(a)) {
 			a.aiGoal = { x: a.supportGoal.x, y: a.supportGoal.y };
@@ -868,16 +861,11 @@ function thinkBotIntent(a, dt, intent) {
 			for (var fo = 0; fo < array_length(offs); fo++) {   // primer hueco libre del abanico
 				ox = clamp(myMother.x + cos(front + offs[fo]) * (myMother.radius + 135), 140, W - 140);
 				oy = clamp(myMother.y + sin(front + offs[fo]) * (myMother.radius + 135), 140, W - 140);
-				if (!overlapsStructure("heavy", ox, oy)) break;
+				if (!overlapsStructure(nxt, ox, oy) && !cerca_colonia("ally", ox, oy)) break;
 			}
-			if (dist(a.x, a.y, myMother.x, myMother.y) < myMother.radius + 260 && !overlapsStructure("heavy", ox, oy)) {
-				var heavyCost = round(global.SPECIAL_BUILDS.heavy.cost * global.ROLES.engineer.organCostMult);
-				var heavyCount = 0;
-				for (var h = 0, _q29 = ST.organs; h < array_length(_q29); h++) if (_q29[h].team == "ally" && _q29[h].type == "heavy") heavyCount++;
-				var wantHeavy = myMother.stage >= 3 && myMother.biomass >= heavyCost + 60 && heavyCount < 2;
-				var pickType = wantHeavy ? "heavy" : nxt;
-				if (wantHeavy) { myMother.biomass -= heavyCost; createStructure("heavy", "ally", ox, oy, a); }
-				else { myMother.biomass -= 55; array_push(ST.organs, { x: ox, y: oy, type: pickType, team: "ally", hp: 340, maxHp: 340, boosted: true, timer: 0.6, ownerId: undefined, hitFlash: 0, life: undefined, maxLife: undefined, storedBiomass: 0, capacity: 0, depositPulse: 0 }); }
+			if (dist(a.x, a.y, myMother.x, myMother.y) < myMother.radius + 260 && !overlapsStructure(nxt, ox, oy) && !cerca_colonia("ally", ox, oy)) {
+				myMother.biomass -= 55;
+				array_push(ST.organs, { x: ox, y: oy, type: nxt, team: "ally", hp: 340, maxHp: 340, boosted: true, timer: 0.6, ownerId: undefined, hitFlash: 0, life: undefined, maxLife: undefined, storedBiomass: 0, capacity: 0, depositPulse: 0 });
 				spawnShockwave(ox, oy, 55, "#b092f7");
 				addFloatingText(ox, oy - 16, "INGENIERO: ÓRGANO", "#b092f7");
 			} else a.aiGoal = { x: myMother.x + 120, y: myMother.y - 120 };
@@ -907,6 +895,7 @@ function thinkBotIntent(a, dt, intent) {
 			}
 		}
 	}
+	if (a.role == "engineer") { var arreglo = cup_ia_meta(a); if (arreglo != undefined) a.aiGoal = arreglo; }
 	var dx = a.aiGoal.x - a.x, dy = a.aiGoal.y - a.y, len = point_distance(0, 0, dx, dy);
 	if (len > 18) { moveX = dx / len; moveY = dy / len; }
 	var nearestFoe = undefined, nearD = 430;
@@ -926,7 +915,7 @@ function thinkBotIntent(a, dt, intent) {
 		}
 	}
 	var nearStruct = findNearestFoeStructure(a, 380);
-	var siege = isRaiding(a) && dist(a.x, a.y, foeMother.x, foeMother.y) < foeMother.radius + 300;
+	var siege = isRaiding(a) && cup_expuesta(foeMother.team, a.x, a.y) == undefined && dist(a.x, a.y, foeMother.x, foeMother.y) < foeMother.radius + 300;
 	if (siege) { moveX = 0; moveY = 0; }   // se planta a tiro de la Madre
 	var fmn = nearestFoeMinion(a.team, a.x, a.y, 320);
 	if (siege && !(nearestFoe != undefined && nearD < 250)) {
@@ -1216,21 +1205,21 @@ function updateMothersAndOrgans(dt) {
 		if (org.hitFlash > 0) org.hitFlash = max(0, org.hitFlash - dt);
 		if (org.depositPulse > 0) org.depositPulse = max(0, org.depositPulse - dt * 2.2);
 		if (org.life != undefined) { org.life -= dt; if (org.life <= 0) org.hp = 0; }
+		if (sget(org, "_tiro", 0) > 0) { org._tiro -= dt; if (org._tiro <= 0 && org.hp > 0 && org._bl.hp > 0) torre_dispara(org, org._bl); }
 		if (org.timer <= 0) {
-			if (org.type == "turret" || org.type == "heavy") {
-				var hv = org.type == "heavy";
-				org.timer = hv ? SB.heavy.interval : (org.boosted ? 0.85 : 1.1);
-				var tRange = (hv ? SB.heavy.range : 340) * (org.team == "ally" ? 1 + 0.04 * runTeamLv("en_sharp") : 1) * org_range(org);
+			if (org.type == "turret") {
+				var ojo = sget(org, "guardian", false);
+				org.timer = ojo ? SB.heavy.interval : (org.boosted ? 0.85 : 1.1);
+				if (org[$ "_an"] != undefined) { org.timer = 0.2; continue; }   // mientras camina no dispara
+				var tRange = (ojo ? SB.heavy.range : 340) * (org.team == "ally" ? 1 + 0.04 * runTeamLv("en_sharp") : 1) * org_range(org);
 				var tg = undefined;
 				for (var k = 0, _q43 = ST.agents; k < array_length(_q43); k++) { var ta = _q43[k]; if (ta.team != org.team && ta.respawnTimer <= 0 && dist(org.x, org.y, ta.x, ta.y) < tRange) { tg = ta; break; } }
 				// 1.9.32: sin nadie a tiro, responde a quien la está golpeando desde fuera
 				if (tg == undefined && sget(org, "aggroT", 0) > 0) { var ag2 = agent_by_id(org.aggroId);
 					if (ag2 != undefined && ag2.team != org.team && !(ag2.respawnTimer > 0) && !(ag2.spawnGrace > 0) && dist(org.x, org.y, ag2.x, ag2.y) < 640) tg = ag2; }
 				if (tg != undefined) {
-					var an = arctan2(tg.y - org.y, tg.x - org.x);
-					array_push(ST.bullets, { x: org.x, y: org.y, vx: cos(an) * 510, vy: sin(an) * 510, team: org.team, ownerId: "organ",
-						dmg: (hv ? SB.heavy.dmg : (org.boosted ? 22 : 18)) * (org.team == "ally" ? 1 + E.sharpDmgPerLv * runTeamLv("en_sharp") : 1) * org_power(org),
-						radius: hv ? 8 : 6, color: hv ? "#f9924d" : "#4fc1ee", life: max(hv ? 1.15 : 1.0, dist(org.x, org.y, tg.x, tg.y) / 510 + 0.25), siege: false, isInfector: false });
+					if (ojo) { org._ata = ST.timeElapsed; org._tiro = 4 / 14; org._bl = tg; org._afila = ((round(arctan2(tg.y - org.y + 40, tg.x - org.x) / (pi / 3)) mod 6) + 6) mod 6; }   // el disparo sale en el cuarto cuadro
+					else torre_dispara(org, tg);
 				}
 			} else if (org.type == "heal") {
 				org.timer = 1.0;
@@ -1240,8 +1229,8 @@ function updateMothersAndOrgans(dt) {
 					if (ha.team == org.team && ha.respawnTimer <= 0 && dist(org.x, org.y, ha.x, ha.y) < org_reach(org)) {
 						if (ha.hp < ha.maxHp) org._cure = ST.timeElapsed;
 						ha.hp = min(ha.maxHp, ha.hp + 16 * healK); } }
-			} else if (org.type == "nest") {
-				org.timer = 7.5;
+			} else if (org.type == "colony" && sget(org, "expanded", false)) {
+				org.timer = 5.5;
 				var cnt = 0;
 				for (var q = 0, _q45 = ST.minions; q < array_length(_q45); q++) if (_q45[q].team == org.team && _q45[q].squadOwnerId == undefined) cnt++;
 				if (cnt < 16) spawnAuxMinion(org);
@@ -1265,6 +1254,13 @@ function updateMothersAndOrgans(dt) {
 	else if (am.hp <= 0) startNexus(am, [false, "COLONIA EXTINTA", "Tu Célula Madre fue destruida."]);
 	else if (am.stage == 5) { ST.evoCountdown -= dt; if (ST.evoCountdown <= 0) finishMatch(true, "¡EVOLUCIÓN COMPLETADA!", "Tu Célula Madre alcanzó la Mitosis Final."); }
 	else if (em.stage == 5) finishMatch(false, "EVOLUCIÓN RIVAL", "El organismo enemigo completó su mitosis.");
+}
+/// Disparo de una torre; el del ojo defensor sale de la punta del tentáculo
+function torre_dispara(o, tg) {
+	var SB = global.SPECIAL_BUILDS.heavy, ojo = sget(o, "guardian", false), oy = o.y - (ojo ? 40 : 0), an = arctan2(tg.y - oy, tg.x - o.x);
+	array_push(ST.bullets, { x: o.x, y: oy, vx: cos(an) * 510, vy: sin(an) * 510, team: o.team, ownerId: "organ",
+		dmg: (ojo ? SB.dmg : (o.boosted ? 22 : 18)) * (o.team == "ally" ? 1 + global.ROLE_TUNING.engineer.sharpDmgPerLv * runTeamLv("en_sharp") : 1) * org_power(o),
+		radius: ojo ? 8 : 6, color: (ojo && o.team == "enemy") ? "#ff8a50" : "#4fc1ee", life: max(ojo ? 1.15 : 1.0, dist(o.x, oy, tg.x, tg.y) / 510 + 0.25), siege: false, isInfector: false });
 }
 function minion_new(xx, yy, team) {
 	return { id: "minion_" + string(ST.minionSeq), x: xx, y: yy, vx: 0, vy: 0, team: team, hp: 55, maxHp: 55, radius: 12, fireTimer: 0.8,
@@ -1311,12 +1307,12 @@ function ensureEnemyEngineerEconomy(owner) {
 	var mother = ST.enemyMother;
 	if (mother.stage < 2 || dist(owner.x, owner.y, mother.x, mother.y) > 520) return;
 	if (count_organs("enemy", "colony") == 0) {
-		var spots = [[-150, 110], [-150, -110], [150, 110], [150, -110]];
-		for (var i = 0; i < 4; i++) if (enemy_build_at(owner, "colony", 85, spots[i][0], spots[i][1])) return;
+		var spots = [[-250, 170], [-170, 250], [-150, 110], [-150, -110], [150, 110], [150, -110]];   // con sitio para ampliarla
+		for (var i = 0; i < 6; i++) if (enemy_build_at(owner, "colony", 85, spots[i][0], spots[i][1])) return;
 		return;
 	}
 	if (getEngineerWarehouse(owner) == undefined) {
-		var sp2 = [[-105, 15], [105, 15], [-15, -105], [-15, 105]];
+		var sp2 = [[105, 15], [-105, 15], [-15, -105], [-15, 105]];
 		for (var j = 0; j < 4; j++) if (enemy_build_at(owner, "warehouse", global.SPECIAL_BUILDS.warehouse.cost, sp2[j][0], sp2[j][1])) return;
 	}
 }
@@ -1591,8 +1587,10 @@ function updateEntities(dt) {
 	var W = global.WORLD_SIZE;
 	for (var _q59 = ST.bullets, bi = array_length(_q59) - 1; bi >= 0; bi--) {
 		var b = _q59[bi];
+		var bpx = b.x, bpy = b.y;
 		b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
 		var bx0 = b.x, hit = b.life <= 0 || b.x < 10 || b.y < 10 || b.x > W - 10 || b.y > W - 10;
+		if (!hit && cup_bala(b, bpx, bpy)) { spawnParticles(b.x, b.y, b.color, 3, 70); hit = true; }
 		if (!hit) for (var q = 0; q < array_length(ag); q++) { var t = ag[q];
 			if (t.team != b.team && t.respawnTimer <= 0 && dist(b.x, b.y, t.x, t.y) <= t.radius + b.radius) {
 				var att = agent_by_id(b.ownerId);

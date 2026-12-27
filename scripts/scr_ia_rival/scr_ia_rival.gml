@@ -39,7 +39,7 @@ function rivalEngineerBuildDefense(owner) {
 	var base = arctan2(fb.y - mom.y, fb.x - mom.x), offs = defenseAngles(want.type);
 	for (var i = 0; i < array_length(offs); i++) {
 		var ang = base + offs[i], rr = mom.radius + 135;
-		var xx = clamp(mom.x + cos(ang) * rr, 100, W - 100), yy = clamp(mom.y + sin(ang) * rr, 100, W - 100), taken = false;
+		var xx = clamp(mom.x + cos(ang) * rr, 100, W - 100), yy = clamp(mom.y + sin(ang) * rr, 100, W - 100), taken = cerca_colonia(owner.team, xx, yy);
 		for (var o = 0, _q2 = ST.organs; o < array_length(_q2); o++) if (_q2[o].hp > 0 && dist(_q2[o].x, _q2[o].y, xx, yy) < 82) { taken = true; break; }
 		if (taken) continue;
 		want.w.storedBiomass -= want.cost;

@@ -9,6 +9,21 @@ function estres_iniciar() {
 	for (var i = 0; i < total; i++) array_push(global.estres.plan, { race: races[i mod array_length(races)], role: roles[i mod 4], diff: diffs[(i div 4 + i) mod 4] });
 	for (var r = 0; r < array_length(races); r++) PF.raceLv[$ races[r]] = 5;
 }
+/// Las dos Madres al máximo, ojos, cúpulas y Colonias ampliadas en los dos equipos, con golpes, derrumbes y reparaciones
+function estres_cupula(p, f) {
+	var TM = ["ally", "enemy"], al, i, k;
+	for (k = 0; k < 2; k++) { var m = org_mother(TM[k]);
+		if (f < 100) while (m.stage < 4) { m.stage++; var ms = global.MOTHER_STAGES[m.stage - 1]; m.radius = ms.radius; m.maxHp = ms.maxHp; m.hp = m.maxHp; }
+		al = org_alive(TM[k]);
+		if (array_length(cup_torres(TM[k])) < 4) createStructure("turret", TM[k], m.x + random_range(-300, 300), m.y + random_range(-300, 300), undefined);
+		for (i = 0; i < array_length(al); i++) { if (al[i].type == "turret" && !sget(al[i], "guardian", false)) ojo_liberar(al[i], undefined); if (al[i].type == "colony" && !sget(al[i], "expanded", false)) colonia_ampliar(al[i]); }
+		if (cup_error(TM[k]) == undefined) cup_crear(TM[k], 1);
+		var D = cup_activa(TM[k]);
+		if (D != undefined) { var q = cup_punto(D.forma, random(TAU), 0); cup_golpe(D, q[0], q[1], 60); if (f mod 24 == 0) { var z = cup_rep_zona(D, D.forma.x, D.forma.y, 5000); if (z >= 0) cup_reparar(D, z); } }
+	}
+	al = org_alive("ally");
+	if (array_length(al) > 0) { global.org_sel = al[f mod array_length(al)]; var A = obra_acciones(); for (i = 0; i < array_length(A); i++) obra_accion(A[i][0]); }
+}
 function estres_paso() {
 	var E = global.estres;
 	if (E.n >= array_length(E.plan)) { show_debug_message("ESTRES FIN " + string(current_time - E.t0) + " ms"); game_end(); return; }
@@ -29,7 +44,8 @@ function estres_paso() {
 		if (f mod 7 == 0) pressRoleToolButton(p);
 		if (f mod 7 == 3 && ST.placingRoleTool != undefined) placeRoleToolAt(p);
 		if (f mod 11 == 0) { am.biomass += 400; em.biomass += 300;
-			if (p.role == "engineer") { var T = ["turret", "heal", "nest", "colony", "heavy", "wall", "warehouse"]; createStructure(T[(f div 11) mod 7], "ally", am.x + random_range(-400, 400), am.y + random_range(-400, 400), p); } }
+			if (p.role == "engineer") { var T = ["turret", "heal", "turret", "colony", "turret", "turret", "warehouse"]; createStructure(T[(f div 11) mod 7], "ally", am.x + random_range(-400, 400), am.y + random_range(-400, 400), p); } }
+		if (f >= 50 && f mod 6 == 0) estres_cupula(p, f);
 		if (f mod 13 == 0) { ST.mouse.x = random(view_w()); ST.mouse.y = random(view_h()); }
 		if (f == 40 && ST.run != undefined) { ST.run.skillPoints = 5; for (var s = 0; s < array_length(global.RUN_STATS); s++) runBuySkill(global.RUN_STATS[s].id); }
 		if (f == 60) for (var m = 0; m < array_length(ST.minions); m++) if (ST.minions[m].team == "ally") { recruitMinion(ST.minions[m], p, (m mod 2) ? "hunter" : "harvester"); if (m > 3) break; }
@@ -89,7 +105,7 @@ function ritmo_paso() {
 	if (f == 1) R.t0 = current_time;
 	var a = f / 400;
 	p.vx = cos(a) * 260; p.vy = sin(a) * 260;
-	if (f mod 200 == 0) { ST.allyMother.biomass += 400; createStructure(choose("turret", "heal", "nest"), "ally", p.x + 90, p.y, p); }
+	if (f mod 200 == 0) { ST.allyMother.biomass += 400; createStructure(choose("turret", "heal", "turret"), "ally", p.x + 90, p.y, p); }
 	if (f == 100) global.bench = true;
 	if (f == 120) { global.perf_m = {}; R.fr = 0; R.t1 = current_time; }
 	if (f > 120) { R.fr++; R.fps = (R[$ "fps"] ?? 0) + 1000 / max(1, fps_real); if (delta_time > 20000) R.lentos = (R[$ "lentos"] ?? 0) + 1; }
@@ -299,8 +315,8 @@ function muestrario_dibujar() {
 	}
 	var K = ["larva", "worm", "tick", "spiky", "berserk"];
 	for (i = 0; i < 5; i++) { drawHabitatParasite({ x: cx, y: cy, size: 18, color: "#ff576d", kind: K[i], angle: 0.5, anim: undefined, hp: 60, maxHp: 100 }, t); cx += paso; if (cx > W) { cx = 40; cy += 74; } }
-	var E = ["turret", "heal", "nest", "heavy", "wall", "warehouse"];
-	for (i = 0; i < 6; i++) { drawEngStruct(E[i], cx, cy, false, 0, t); cx += paso; if (cx > W) { cx = 40; cy += 74; } }
+	var E = ["turret", "heal", "colony", "warehouse"];
+	for (i = 0; i < 4; i++) { drawEngStruct(E[i], cx, cy, false, 0, t); cx += paso; if (cx > W) { cx = 40; cy += 74; } }
 	if (f == 160) { screen_save("selftest_muestrario.png"); game_end(); }
 }
 /// -movil -tactil: dedos simulados que mueven, disparan, usan botones a la vez, deslizan listas y pasean por el hábitat
@@ -350,4 +366,76 @@ function tac_prueba_paso() {
 	if (f == 430) screen_save("selftest_tac_baja.png");
 	if (f == 440) game_end();
 	T.falso = F;
+}
+function cupula_prueba_paso() { try { cupula_prueba(); } catch (e) { show_debug_message("ERROR " + e.longMessage); game_end(); } }
+/// -cupula: monta una base completa con los botones de verdad y sigue la Cúpula desde que se infla hasta que se rehace
+function cupula_prueba() {
+	var f = global.prueba_cup++, m = ST.allyMother, p = runPlayer(), i, T = global.cup_prueba;
+	var foto = function(n) { screen_save("selftest_cup_" + n + ".png"); };
+	var ve = function(n, ok) { show_debug_message("TACTIL " + (ok ? "bien " : "ERROR ") + n); };
+	var pulsa = function(q, acc) { var a = runPlayer(); a.x = q[0]; a.y = q[1]; a.vx = 0; a.vy = 0; org_panel_update(); ui_action("orgup:" + acc); };
+	if (f == 5) { ST.custom.race = "amoeba"; ST.custom.role = "engineer"; ST.difficulty = "normal"; ST.endInfo = undefined; random_set_seed(11); startMatch(); ST.autoFire = false; return; }
+
+	if (f > 2600) { game_end(); return; }
+	if (f < 6 || p == undefined || ST.mode != "playing") return;
+	ST.runPick = undefined; p.hp = p.maxHp; m.hp = m.maxHp; ST.mouse.x = view_w() / 2; ST.mouse.y = 20;
+	global.skl.hidden = true;
+	if (f < 1350) ST.invTimer = 60;
+	if (f == 10) {
+		m.stage = 4; m.radius = 112; m.biomass = 900;
+		T.torres = [];
+		for (i = 0; i < 6; i++) array_push(T.torres, createStructure("turret", "ally", m.x + cos(i * pi / 3 + .5) * 270, m.y + sin(i * pi / 3 + .5) * 230, p));
+		T.alm = createStructure("warehouse", "ally", m.x + 160, m.y - 60, p); T.alm.storedBiomass = 800;
+		T.cura = createStructure("heal", "ally", m.x + 60, m.y - 190, p);
+		T.col = createStructure("colony", "ally", m.x - 235, m.y + 70, p);
+		T.fin = [T.col.x, T.col.y];
+	}
+	if (f == 60) { pulsa([T.col.x, T.col.y - 5], "amp"); ve("ampliar con obstáculos cerca: " + string(sget(T.col, "expanded", false)), true); if (!sget(T.col, "expanded", false)) { array_delete(ST.organs, array_get_index(ST.organs, T.torres[2]), 1); array_delete(ST.organs, array_get_index(ST.organs, T.torres[3]), 1); } }
+	if (f == 66) { pulsa([T.col.x, T.col.y - 5], "amp"); ve("colonia ampliada", sget(T.col, "expanded", false)); }
+	if (f == 90) { while (array_length(cup_torres("ally")) < 5) { var fr = createStructure("turret", "ally", m.x + (array_length(cup_torres("ally")) == 4 ? 120 : -80), m.y + (array_length(cup_torres("ally")) == 4 ? 300 : -290), p); } }
+	if (f == 100) { p.x = m.x - 150; p.y = m.y + 130; }
+	if (f == 130) foto("1_colonia");
+	if (f == 140) { var al = cup_torres("ally"); for (i = 0; i < array_length(al); i++) { if (i < 2) pulsa([al[i].x, al[i].y], "ojo"); else ojo_liberar(al[i], p); } ve("ojo liberado", al[0].guardian && al[0].maxHp >= 480); }
+	if (f == 165) foto("2_salida");
+	if (f == 294) { var q0 = cup_torres("ally"); p.x = q0[3].x; p.y = q0[3].y; q0[3].guardian = false; ui_action("hud:build"); }
+	if (f == 297) foto("2b_botones");
+	if (f == 298) { ui_action("hud:build"); var q3 = cup_torres("ally")[3]; q3.guardian = true; }
+	if (f == 300) { var q = cup_torres("ally")[0]; T.masa = T.alm.storedBiomass; T.antes = point_distance(q.x, q.y, m.x, m.y); T.q = q; pulsa([q.x, q.y], "cup"); ve("cúpula levantada y pagada", cup_activa("ally") != undefined && T.masa - T.alm.storedBiomass >= 90); p.x = m.x + 20; p.y = m.y + 170; }
+	if (f == 315) foto("3_inflando");
+	if (f == 350) foto("4_caminan");
+	var D = global.cup.ally;
+	if (f == 230 || f == 420) { global.perf_m = {}; T.fps = 0; }
+	if ((f > 230 && f <= 290) || (f > 420 && f <= 480)) T.fps += 1000 / max(1, fps_real) / 60;
+	if (f == 290 || f == 480) {   // qué cuesta el fotograma sin la Cúpula y con ella a la vista
+		var ks = struct_get_names(global.perf_m), tx = ""; array_sort(ks, function(a1, a2) { return sign(global.perf_m[$ a2] - global.perf_m[$ a1]); });
+		for (i = 0; i < min(14, array_length(ks)); i++) tx += " | " + ks[i] + " " + string(global.perf_m[$ ks[i]] / 60000);
+		show_debug_message("TACTIL ms " + (f == 290 ? "sin" : "con") + " cúpula: " + string(T.fps) + tx); global.perf_m = undefined;
+	}
+	if (f == 480) { ve("torres abiertas " + string(T.antes) + " -> " + string(point_distance(T.q.x, T.q.y, m.x, m.y)), point_distance(T.q.x, T.q.y, m.x, m.y) > T.antes * 1.25); foto("5_entera"); }
+	if (f == 490) {   // un disparo y un cuerpo rivales no pasan; los propios sí
+		var F = D.forma, b = { x: F.x + F.rx + 5, y: F.y, radius: 6, dmg: 30, team: "enemy" };
+		b.x -= 40; ve("para la bala rival", cup_bala(b, F.x + F.rx + 40, F.y) && b.x > F.x + F.rx - 5);
+		b.team = "ally"; b.x = F.x + F.rx - 40; ve("deja pasar la propia", !cup_bala(b, F.x + F.rx + 40, F.y));
+		b.team = "enemy"; b.x = F.x + F.rx + 40; ve("deja salir", !cup_bala(b, F.x + F.rx - 40, F.y));
+		for (i = 0; i < 5; i++) { ST.minionSeq++; var mn = minion_new(F.x + F.rx + 40, F.y - 60 + i * 30, "enemy"); mn.hp = 4000; mn.maxHp = 4000; array_push(ST.minions, mn); T.mn = mn; }
+		p.x = m.x + 230; p.y = m.y + 40;
+	}
+	if (f == 516) ve("cuerpos detenidos fuera", !cup_dentro(D.forma, T.mn.x, T.mn.y));
+	if (f == 520) foto("6_empujan");
+	if (f == 700) { var r = 0; for (i = 0; i < CUP_N; i++) if (D.sec[i].hp <= 0) r++; ve("zonas rotas por empuje=" + string(r) + " dentro=" + string(cup_dentro(D.forma, T.mn.x, T.mn.y)), r > 0); foto("7_hueco"); for (i = 0; i < array_length(ST.minions); i++) if (ST.minions[i].team == "enemy") ST.minions[i].hp = 0; }
+	if (f == 720) { var z = cup_rep_zona(D, D.forma.x + D.forma.rx, D.forma.y, 200); if (z >= 0) { var h = cup_punto(D.forma, (z + .5) / CUP_N * TAU, 0); pulsa([lerp(m.x, h[0], .93), lerp(m.y, h[1], .93)], "rep"); ve("zona reparada", D.sec[z].hp == 1); } else ve("sin zona que reparar", false); }
+	if (f == 722) foto("8_reparar");
+	if (f == 760) { p.x = m.x + 20; p.y = m.y + 170; }
+	if (f >= 790 && f < 860 && f mod 10 == 0) { var g = cup_punto(D.forma, (f - 790) / 10 / CUP_N * TAU + .1, 0); cup_golpe(D, g[0], g[1], 80); }
+	if (f == 842) foto("9_huecos");
+	if (f == 875) { ve("derrumbe", D.caida != undefined); foto("10_derrumbe"); }
+	if (f == 915) foto("11_gotas");
+	if (f == 1150) { ve("torres de vuelta " + string(point_distance(T.q.x, T.q.y, m.x, m.y)), abs(point_distance(T.q.x, T.q.y, m.x, m.y) - T.antes) < 3); foto("12_expuestas"); D.caida.t -= 40; }
+	if (f == 1160) ve("rehecha a media vida", D != undefined && D.caida == undefined && abs(cup_vida(D) - .5) < .1);
+	if (f == 1330) { foto("13_rehecha"); for (i = 0; i < array_length(D.T); i++) if (i > 1) D.T[i].hp = 0; }
+	if (f == 1340) ve("desaparece con menos de 3 torres", global.cup.ally == undefined);
+	if (f == 1350) { var e = ST.enemyMother; e.stage = 4; e.radius = 112; e.biomass = 900; for (i = 0; i < array_length(ST.agents); i++) if (ST.agents[i].team == "enemy") T.ing = ST.agents[i]; T.ing.role = "engineer"; for (i = 0; i < 3; i++) createStructure("turret", "enemy", e.x + cos(3.6 + i * 1.6) * 240, e.y + sin(3.6 + i * 1.6) * 240, T.ing); }
+	if (f > 1350 && f < 2500) { var e2 = ST.enemyMother; T.ing.x = e2.x + 60; T.ing.y = e2.y + 150; T.ing.hp = T.ing.maxHp; T.ing.respawnTimer = 0; e2.biomass = 900; p.x = e2.x - 40; p.y = e2.y + 190; p.spawnGrace = 5; if (f mod 3 == 0) { ST.camera.x = e2.x; ST.camera.y = e2.y; } }
+	if (f == 2490) { foto("14_rival"); var n = 0, x2 = false, al = org_alive("enemy"); for (i = 0; i < array_length(al); i++) { if (sget(al[i], "guardian", false)) n++; if (sget(al[i], "expanded", false)) x2 = true; } ve("rival: ojos=" + string(n) + " colonia ampliada=" + string(x2) + " cúpula=" + string(cup_activa("enemy") != undefined), n > 0 && x2 && cup_activa("enemy") != undefined); }
+	if (f == 2500) game_end();
 }
