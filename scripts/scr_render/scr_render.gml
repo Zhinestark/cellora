@@ -475,8 +475,7 @@ function drawBattleCreatures() {
 		if (!isPointVisibleToAlly(egg.x, egg.y)) continue;
 		var bob = sin(egg.pulse) * 3 - liftAt(egg.x, egg.y);
 		ring_stroke(egg.x, egg.y + bob, 16 + sin(egg.pulse) * 2, "#f3c349", 2);
-		var spr = pixIconSprite("egg", sget(egg, "color", "#4ddb8f"), sget(egg, "accent", "#bbf7db"), 2);
-		if (spr != undefined && spr != -1) cv_draw_sprite(spr, 0, round(egg.x - 16), round(egg.y - 16 + bob), 32, 32);
+		huevo_dibujar(egg.species, false, round(egg.x), round(egg.y + bob), 32, sget(egg, "color", "#4ddb8f"), sget(egg, "accent", "#bbf7db"));
 	}
 	for (var k = 0, _q11 = ST.battlePets; k < array_length(_q11); k++) draw_battle_pet(_q11[k]);
 }
@@ -567,7 +566,7 @@ function drawProjectilesAndEffects() {
 	for (var i = 0, _q13 = ST.bullets; i < array_length(_q13); i++) { var b = _q13[i];
 		if (!inViewPad(b.x, b.y, 80)) continue;
 		if (b.team != "ally" && !(b.team == "neutral_mob" ? isPointExplored(b.x, b.y) : isPointVisibleToAlly(b.x, b.y))) continue;
-		var s = b.radius * 2, byy = b.y - liftAt(b.x, b.y), x0 = round(b.x - s / 2), y0 = round(byy - s / 2), k0 = max(2, round(s / 4));
+		var s = b.radius * 2, byy = b.y - liftAt(b.x, b.y) - shot_height(b), x0 = round(b.x - s / 2), y0 = round(byy - s / 2), k0 = max(2, round(s / 4));
 		fill_r(x0 - 2, y0 - 2, s + 4, s + 4, "#080e10"); fill_r(x0, y0, s, s, b.color);
 		// esquinas recortadas y brillo: se lee como proyectil y no como un cuadro suelto
 		fill_r(x0, y0, k0, k0, "#080e10"); fill_r(x0 + s - k0, y0, k0, k0, "#080e10"); fill_r(x0, y0 + s - k0, k0, k0, "#080e10"); fill_r(x0 + s - k0, y0 + s - k0, k0, k0, "#080e10");
@@ -705,7 +704,7 @@ function drawGeyser(h, t) {
 function fauna_stamp_fn(tt, d) {
 	drawStageLook(d, tt);
 }
-function drawHabitatFauna(f, time) {
+function drawHabitatFauna(f, time, noShadow = false) {
 	var df = getFaunaDef(f.type);
 	if (f == undefined || df == undefined) return;
 	var r = max(8, sget(f, "size", 14));
@@ -718,7 +717,7 @@ function drawHabitatFauna(f, time) {
 	var dom = sget(f, "domesticVariant", false);
 	var stageId = (sget(f, "level", 0) != 0 && sget(f, "maxLevel", 0) != 0) ? petStage(f.level, f.maxLevel).id : "adult";
 	cv_save();
-	artOval("rgba(0,0,0,.24)", "transparent", f.x + 3, yy + 5, r, r * 0.65);
+	if (!noShadow) artOval("rgba(0,0,0,.24)", "transparent", f.x + 3, yy + 5, r, r * 0.65);
 	if (wild && sget(f, "untamed", false)) artOval("rgba(255,87,109,.14)", "rgba(255,87,109,.3)", f.x, yy, r * 1.7, r * 1.7, 1);
 	cv_translate(f.x, yy);
 	var key = (dom ? "petdom_" + f.type : (wild ? wildArt : f.type)) + "|" + string(f.color) + "|" + (hit ? "1" : "0") + "|" + stageId;

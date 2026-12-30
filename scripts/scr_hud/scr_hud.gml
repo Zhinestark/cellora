@@ -84,109 +84,7 @@ function px_button(xx, yy, w, h, label, bg, fg, act, enabled = true, px = 8) {
 function fmt_time(t) { var m = floor(t / 60), s = floor(t mod 60); return (m < 10 ? "0" : "") + string(m) + ":" + (s < 10 ? "0" : "") + string(s); }
 
 // ---------- pestaña de mejora (sklTab): no pausa la partida; se compra con clic ----------
-global.skl = { hidden: false, last: 0, run: undefined, boxes: [] };
-function skl_pc(v) { return string(round(v * 100)); }
-/// Lo que da el nivel l (no el total), con los mismos valores que usa la partida.
-function skl_gain(sid, l) {
-	var B = global.BAL;
-	switch (sid) {
-		case "st_speed": return "+6% velocidad";
-		case "st_hp": return "+22 vida";
-		case "st_dmg": return "+" + skl_pc(B.dmgBonus[l] - B.dmgBonus[l - 1]) + "% daño";
-		case "st_rate": return "+" + skl_pc(B.rateBonus[l] - B.rateBonus[l - 1]) + "% cadencia";
-		case "st_cargo": return "+15% carga de masa";
-		case "st_cd": return "-7% recarga de habilidades";
-		case "st_regen": return "+0,8 vida/s";
-		case "st_magnet": return "+20% alcance de recogida";
-		case "st_vision": return "+8% visión";
-		case "sc_beacon": return "Balizas +12% radio y duración";
-		case "sc_net": return "+1 baliza, -0,7 s recarga";
-		case "sc_radar": return "Radar: marca cada " + fmt1(max(3.5, 10 - 1.2 * l)) + " s, radio " + string(360 + 50 * l);
-		case "sc_dash": return l < 5 ? "Impulso: -0,45 s, +12% empuje" : "Impulso: +12% empuje";
-		case "sc_mark": return l == 1 ? "Balas marcan 1,5 s, +5% daño" : "+0,5 s marca, +5% daño";
-		case "hv_fertile": return "Nodos +35% producción, +15 capacidad";
-		case "hv_swarm": return "+1 nodo, -4 coste, -0,7 s";
-		case "hv_roots": return "Nodos +20% vida, +15% enlace, +40% envío";
-		case "hv_rich": return "+8% masa por orbe";
-		case "hv_pack": return "+6% al depositar";
-		case "hn_cry": return "Grito +14% radio, +0,8 s, -2,5 s recarga";
-		case "hn_thirst": return "+5% vida por abatido";
-		case "hn_loot": return l == 3 || l == 5 ? "+8% botín, +1 orbe" : "+8% botín";
-		case "hn_burst": return (l mod 2 == 1 ? "+2 balas laterales, " : "") + "+" + skl_pc(B.burstBudget[l] - B.burstBudget[l - 1]) + "% daño lateral";
-		case "hn_prey": return "+5% daño a marcados, +0,6 s marca";
-		case "en_hull": return "+12% vida de edificios";
-		case "en_sharp": return "Torres +10% daño, +4% alcance";
-		case "en_shop": return l mod 2 == 1 ? "-6% coste de construir" : "-6% coste, +1 límite";
-		case "en_aura": return "Aura +25% cura, +12% radio, +15% reparación";
-		case "en_colony": return l < 5 ? "Colonia +5% depósito, +8% territorio" : "Colonia +8% territorio";
-	}
-	return "";
-}
-/// Mejoras que se pueden comprar ahora: primero las del rol (sin nuevas si no quedan ranuras) y luego los atributos.
-function skl_list(p) {
-	var run = ST.run, L = [], ab = global.RUN_ABILITIES[$ p.role] ?? [], RS = global.RUN_STATS, owned = 0;
-	for (var i = 0; i < array_length(ab); i++) if ((run.cards[$ ab[i].id] ?? 0) > 0) owned++;
-	for (var j = 0; j < array_length(ab); j++) { var l = run.cards[$ ab[j].id] ?? 0;
-		if (l < ab[j].max && (l > 0 || owned < global.RUN_TUNING.slots)) array_push(L, { sid: ab[j].id, lv: l, mx: ab[j].max, rol: true }); }
-	for (var k = 0; k < array_length(RS); k++) { var l2 = run.cards[$ RS[k].id] ?? 0;
-		if (l2 < RS[k].max) array_push(L, { sid: RS[k].id, lv: l2, mx: RS[k].max, rol: false }); }
-	return L;
-}
-function skl_toggle() { global.skl.hidden = !global.skl.hidden; if (!global.skl.hidden) sfx_play("treeOpen"); }
-function skl_draw(p, vw, vh) {
-	var K = global.skl, run = ST.run;
-	if (run != K.run) { K.run = run; K.last = 0; K.hidden = false; }
-	var pts = run != undefined ? run.skillPoints : 0;
-	if (pts > K.last) K.hidden = false;
-	K.last = pts;
-	if (pts <= 0) return;
-	var L = skl_list(p), n = array_length(L);
-	if (n == 0) return;
-	var X = 8, Y = 132;
-	if (K.hidden) {
-		var lbl = "Mejorar (" + string(pts) + ")";
-		cv_font("silkb", 10); var bw = cv_measure_text(lbl) + 40;
-		var hv = ui_btn(X, Y, bw, 34, "skl:open");
-		fill_r(X, Y, bw, 34, "#12081f"); fill_r(X + 2, Y + 2, bw - 4, 30, hv ? "#b5ffdc" : "#7dffc4");
-		cr_glyph("▲", X + 11, Y + 13, 9, "#12081f");
-		ui_text(lbl, X + 27, Y + 17, "#12081f", 10, "left", "silkb", "middle");
-		return;
-	}
-	var W = min(360, floor(vw * 0.46)), cw = floor((W - 17) / 2), tw = cw - 58;
-	var rc = (global.ROLES[$ p.role] ?? global.ROLES.hunter).color, rows = [], H = 34;
-	for (var i = 0; i < n; i += 2) {
-		var row = { h: 30, c: [] };
-		for (var c = 0; c < 2 && i + c < n; c++) { var o = L[i + c], g = skl_gain(o.sid, o.lv + 1), nx = "Último nivel";
-			if (o.lv + 2 <= o.mx) { var g2 = skl_gain(o.sid, o.lv + 2); nx = g2 == g ? "Luego: lo mismo" : "Luego: " + g2; }
-			var A = ui_wrap(g, "silkb", 10.5, tw), E = ui_wrap(nx, "silk", 8.2, tw);
-			array_push(row.c, { o: o, a: A, e: E, h: array_length(A) * 11.5 + array_length(E) * 9 });
-			row.h = max(row.h, ceil(6 + array_length(A) * 11.5 + array_length(E) * 9)); }
-		array_push(rows, row); H += row.h + 3;
-	}
-	var maxH = vh - 270, over = H > maxH, HH = over ? maxH : H, sc = 0;
-	fill_r(X, Y, W, HH, "#7dffc4"); cv_clear_rect(X + 2, Y + 2, W - 4, HH - 4); fill_r(X + 2, Y + 2, W - 4, HH - 4, "rgba(21,10,40,.9)");
-	global.hud_rects.skl = [X, Y, W, HH, current_time];
-	ui_btn(X, Y, W, HH, "hud:none", false);
-	ui_text("Mejora: " + string(pts) + (pts == 1 ? " punto" : " puntos"), X + 7, Y + 16, "#f1e9ff", 10, "left", "silkb", "middle");
-	var hx = ui_btn(X + W - 32, Y + 3, 28, 26, "skl:x");
-	cv_stroke_style(hx ? "#ffffff" : "#d9c8f7"); cv_line_width(1.6); var xc = X + W - 19, yc = Y + 16;
-	cv_begin(); cv_move(xc - 4, yc - 4); cv_line(xc + 4, yc + 4); cv_move(xc + 4, yc - 4); cv_line(xc - 4, yc + 4); cv_stroke();
-	if (over) { ui_scroll_update("skl", X, Y + 29, W, HH - 31, H - 34); sc = ui_scroll_get("skl"); ui_clip_begin(X, Y + 29, W, HH - 31); }
-	var yy = Y + 29 - sc;
-	for (var r = 0; r < array_length(rows); r++) { var R = rows[r];
-		for (var q = 0; q < array_length(R.c); q++) {
-			var D = R.c[q], xx = X + 7 + q * (cw + 3), hov = ui_btn(xx, yy, cw, R.h, "skl:" + D.o.sid);
-			fill_r(xx, yy, cw, R.h, hov ? "#43247d" : "#2a1650"); fill_r(xx, yy, 4, R.h, D.o.rol ? rc : "#68d9aa");
-			draw_ico(D.o.sid, xx + 8, yy + round(R.h / 2 - 10), 20);
-			var ty = yy + (R.h - D.h) / 2;
-			for (var a = 0; a < array_length(D.a); a++) { ui_text(D.a[a], xx + 32, ty + 1, "#f1e9ff", 10.5, "left", "silkb"); ty += 11.5; }
-			for (var e = 0; e < array_length(D.e); e++) { ui_text(D.e[e], xx + 32, ty + 1, "#b9a5e6", 8.2, "left", "silk"); ty += 9; }
-			ui_text(string(D.o.lv) + "/" + string(D.o.mx), xx + cw - 4, yy + R.h / 2, "#f1e9ff", 8.5, "right", "silk", "middle");
-		}
-		yy += R.h + 3;
-	}
-	if (over) ui_clip_end();
-}
+function skl_toggle() { mob_abre(); }
 
 // ---------- HUD (disposición "hud-v2" del original en PC) ----------
 function ico_sprite(name) { var s = asset_get_index("spr_ico_" + name); return (s >= 0 && asset_get_type("spr_ico_" + name) == asset_sprite) ? s : -1; }
@@ -354,12 +252,13 @@ function hud_pintar_abajo() {
 	var vw = view_w(), vh = view_h(), p = runPlayer();
 	if (ST.allyMother == undefined || p == undefined) return;
 	hud_bottom_dock(p, vw, vh); perf("hud:barra");
-	skl_draw(p, vw, vh); perf("hud:mejoras");
+	mob_draw(p, vw, vh); perf("hud:mejoras");
 	if (ST.squadPending != undefined) hud_recruit_choice(vw, vh);
 	hud_toasts(vw);
 	if (!global.tut.active) hud_map_banner(vw);
 	zona_draw(vw, vh);
 	if (global.hud_cfg_open) hud_cfg_draw(vw);
+	mob_panel(vw, vh);
 }
 function hud_ico_sonido(X, Y, mudo) {
 	var R = ["...X...", "..XX...", "XXXX.X.", "XXXX..X", "XXXX.X.", "..XX...", "...X..."], c = mudo ? "#a58cc8" : "#f9f7fd";
@@ -492,6 +391,7 @@ function hud_vital(X, Y, frac, col, txt) {
 	cv_fill_style("#ffffff"); cv_fill_text(txt, cx, y1);
 }
 global.build_open = false;
+global.hud_dock_top = 0;   // borde superior de la barra de abajo: encima va la de mejoras
 function hud_bottom_dock(p, vw, vh) {
 	var isEng = p.role == "engineer", rdef = global.ROLES[$ p.role] ?? global.ROLES.hunter, RT = global.ROLE_TUNING;
 	// vida, carga y nivel, abajo a la izquierda
@@ -535,11 +435,13 @@ function hud_bottom_dock(p, vw, vh) {
 	for (var i = 0; i < n1; i++) { hud_slot(cx, sy + 8, sw, sh, G1[i]); cx += sw + 4; }
 	cx += 6;
 	for (var j = 0; j < n2; j++) { hud_slot(cx, sy + 8, sw, sh, G2[j]); cx += sw + 10; }
+	global.hud_dock_top = sy;
 	// obras del Ingeniero: se despliegan encima
 	if (!isEng || !global.build_open || !tut_ok("build")) return;
 	var canBuild = ST.allyMother.stage >= 2, SB = global.SPECIAL_BUILDS;
 	var B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["warehouse", "7", "Almacén", SB.warehouse.cost]];
 	var mult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop")), gw = 20 + 4 * sw + 12, gx = global.IS_TOUCH ? vw - gw - 118 : round(vw / 2 - gw / 2), gy = sy - 8 - (sh + 16), tip = -1;
+	global.hud_dock_top = gy;
 	fill_r(gx, gy, gw, sh + 16, "#0a0611"); fill_r(gx + 2, gy + 2, gw - 4, sh + 12, "#08101c");
 	for (var b = 0; b < 4; b++) { var e = B[b], o = slot_def(e[1], obra_ico(e[0]), e[2], string(round(e[3] * mult)), "build:" + e[0], canBuild, 0, ST.placingOrganType == e[0]); o.oro = true;
 		if (hud_slot(gx + 10 + b * (sw + 4), gy + 8, sw, sh, o)) tip = b; }
@@ -748,10 +650,9 @@ function ui_action(act) {
 			else if (parts[1] == "build") global.build_open = !global.build_open;
 			break;
 		case "skl":
-			if (parts[1] == "x") global.skl.hidden = true;
-			else if (parts[1] == "open") global.skl.hidden = false;
-			else runBuySkill(parts[1]);
+			runBuySkill(parts[1]);
 			break;
+		case "mob": mob_action(parts); break;
 		case "tut": tut_action(parts[1]); break;
 		case "hcfg": hud_cfg_action(parts[1]); break;
 		case "act":

@@ -234,7 +234,8 @@ function runTeamLv(sid) { if (ST.run == undefined) return 0; return ST.run.cards
 function toolCdFor(a, base) { return max(1.2, base * a.cdMult); }
 function colonyDepositEff(team) { return min(1, global.ROLE_TUNING.engineer.colonyDepositEff + (team == "ally" ? 0.05 * runTeamLv("en_colony") : 0)); }
 function runInit(player) {
-	ST.run = { level: 1, xp: 0, need: run_need_at(1, 1), pending: 0, skillPoints: 0, cards: {}, rerolls: 0, radarT: 6, totalXp: 0 };
+	ST.run = { level: 1, xp: 0, need: run_need_at(1, 1), pending: 0, skillPoints: 0, cards: {}, rerolls: 0, radarT: 6, totalXp: 0, hpOwed: 0, build: build_partida(player.role) };
+	global.mob.open = false;
 	ST.runPick = undefined;
 	applyRunStats(player);
 }
@@ -325,9 +326,8 @@ function runFireExtras(a) {
 /// Texto de la descripción (los desc(l) del original se guardaron como lista por nivel)
 function skill_desc(df, l) { var d = df.desc; if (is_array(d)) return d[clamp(l, 0, array_length(d) - 1)]; return string(d); }
 function run_def(sid) {
-	var p = runPlayer();
 	for (var i = 0; i < array_length(global.RUN_STATS); i++) if (global.RUN_STATS[i].id == sid) return global.RUN_STATS[i];
-	if (p != undefined) { var ab = global.RUN_ABILITIES[$ p.role] ?? []; for (var j = 0; j < array_length(ab); j++) if (ab[j].id == sid) return ab[j]; }
+	for (var r = 0; r < 4; r++) { var ab = global.RUN_ABILITIES[$ global.FIC_ROLES[r]]; for (var j = 0; j < array_length(ab); j++) if (ab[j].id == sid) return ab[j]; }
 	return undefined;
 }
 function runBuySkill(sid) {
@@ -337,9 +337,8 @@ function runBuySkill(sid) {
 	if (df == undefined) return;
 	var current = run.cards[$ sid] ?? 0;
 	if (current >= df.max) return;
-	var ab = global.RUN_ABILITIES[$ p.role] ?? [], isAb = false, unlocked = 0;
-	for (var i = 0; i < array_length(ab); i++) { if (ab[i].id == sid) isAb = true; if ((run.cards[$ ab[i].id] ?? 0) > 0) unlocked++; }
-	if (isAb && current == 0 && unlocked >= global.RUN_TUNING.slots) { pushToast("LÍMITE: " + string(global.RUN_TUNING.slots) + " HABILIDADES DE ROL"); return; }
+	if (current >= plan_tope(sid)) { pushToast(build_nivel(plan_lv(), sid) > 0 ? "YA LLEGASTE AL NIVEL DE TU BUILD" : "NO ESTÁ EN TU BUILD"); return; }
+	if (build_es_hab(sid) && current == 0 && plan_habs_usadas() >= global.RUN_TUNING.slots) { pushToast("LÍMITE: " + string(global.RUN_TUNING.slots) + " HABILIDADES EN TOTAL"); return; }
 	run.cards[$ sid] = current + 1;
 	run.skillPoints--;
 	applyRunStats(p);
@@ -572,11 +571,15 @@ function spawnDeployedBattlePets() {
 		var dv = sget(f, "domesticVariant", false), mxl = sget(f, "maxLevel", 0);
 		if (mxl == 0) mxl = petMax(df, sget(f, "isWild", false), dv);
 		var pw = petPower(df, f.role, f.level, 0, dv);
-		var hp = sget(f, "maxHp", 0) > 0 ? f.maxHp : pw.hp, atk = sget(f, "atk", 0) > 0 ? f.atk : pw.atk;
+		var hp = sget(f, "maxHp", 0) > 0 ? f.maxHp : pw.hp, atk = sget(f, "atk", 0) > 0 ? f.atk : pw.atk, spd = sget(f, "spd", 120), SK = is_array(f[$ "skills"]) ? f.skills : [];
+		if (raza_asegura(f)) saveProfile();
+		if (arr_includes(SK, "voraz")) atk *= 1.15;
+		if (arr_includes(SK, "coraza")) hp *= 1.2;
+		if (arr_includes(SK, "agil")) spd *= 1.15;
 		array_push(ST.battlePets, { profileId: f.id, type: df.id, name: f.name, role: f.role, domesticVariant: dv, level: f.level, maxLevel: mxl,
 			color: df.color, accent: df.accent, size: petVisualSize(df, sget(f, "kin", 0), f.level, mxl, dv), mLvl: 0, mXp: 0, baseHp: hp, baseAtk: atk,
 			x: global.ALLY_BASE.x + cos(ang) * 125, y: global.ALLY_BASE.y + sin(ang) * 125, vx: 0, vy: 0, angle: -pi / 4,
-			hp: hp, maxHp: hp, atk: atk, speed: sget(f, "spd", 120), cargo: 0, maxCargo: 45 + f.level * 12, fireTimer: 0.5, healTimer: 2.5, anim: createCellAnimState() });
+			innate: raza_de(df.id, f[$ "innate"]), cds: {}, hp: hp, maxHp: hp, atk: atk, speed: spd, cargo: 0, maxCargo: 45 + f.level * 12, fireTimer: 0.5, healTimer: 2.5, anim: createCellAnimState() });
 	}
 	if (array_length(ST.battlePets) > 0) pushToast("Desplegadas " + string(array_length(ST.battlePets)) + " criaturas entrenadas en batalla.");
 }
@@ -599,6 +602,7 @@ function matchPetLevelUp(pet) {
 }
 function damageBattlePet(pet, amount) {
 	if (pet == undefined || pet.hp <= 0) return;
+	if (raza_tiene(pet, "cor")) amount *= .75;
 	pet.hp -= amount; pet.anim.hitFlash = 0.25;
 	if (pet.hp <= 0) {
 		pet.hp = 0;
@@ -631,6 +635,7 @@ function updateBattlePetsAndEggs(dt) {
 		updateCellAnim(pet.anim, dt);
 		if (pet.fireTimer > 0) pet.fireTimer -= dt;
 		if (pet.healTimer > 0) pet.healTimer -= dt;
+		raza_batalla(pet, dt);
 		revealFogCircle(pet.x, pet.y, 210);
 		var gx = am.x + 110, gy = am.y - 110, targetFoe = undefined, bestD;
 		if (pet.role == "harvester") {

@@ -27,7 +27,9 @@ function input_paso() {
 	if (p2 == undefined) return;
 	if (mouse_check_button_pressed(mb_right)) triggerDash(p2);
 
-	if (keyboard_check_pressed(ord("V"))) { skl_toggle(); return; }
+	if (keyboard_check_pressed(ord("V"))) { mob_abre(); return; }
+	if (global.mob.open && keyboard_check_pressed(vk_escape)) { global.mob.open = false; return; }
+	if (mob_teclas()) return;
 	if (keyboard_check_pressed(vk_space)) activateRacialSkill(p2);
 	else if (keyboard_check_pressed(vk_shift)) triggerDash(p2);
 	else if (keyboard_check_pressed(ord("Q"))) fireInfectorDart(p2);

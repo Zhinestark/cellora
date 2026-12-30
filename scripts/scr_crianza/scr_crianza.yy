@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_crianza",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_crianza",
+  "parent":{
+    "name":"Habitat",
+    "path":"folders/Scripts/Habitat.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

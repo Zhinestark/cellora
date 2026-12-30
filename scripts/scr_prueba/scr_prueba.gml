@@ -152,16 +152,19 @@ function habitat_prueba_paso() {
 		PF.dna = 5175; PF.gems = 200; PF.level = 5;
 		h.crops = []; h.walls = []; h.decors = []; h.enclosures = []; h.trees = []; h.fauna = []; h.tilePool = {}; h.theme = "abyss"; h.unlockedThemes = ["abyss", "amber"];
 		h.grass = { v: 2, owned: [0, 3], seeds: [{ x: -420, y: 120, c: 0, t: t - 3000000 }, { x: 420, y: -330, c: 3, t: t - 1200000 }] };
-		inv.crops = { glucose: 4, protein: 2, solar: 1 }; inv.decors = { algae: 2, crystal: 2, coral: 2, anemone: 1, vent: 1, stone: 3 };
+		inv.crops = { glucose: 4, protein: 2, solar: 1 }; inv.decors = { algae: 2, crystal: 2, coral: 2, anemone: 1, vent: 1, stone: 3, moss: 1, geode: 1, adn: 1, molino: 1, farol: 1, golgi: 1, sauce: 1, lily: 1, shroom: 1 };
+		inv.crops.lipid = 1; inv.crops.jalea = 2; inv.crops.dorado = 1; h.blocks = { soil: 40, lake: 30, magma: 20, bio: 20 }; h.despensa = { glucose: 9, micro: 9, liquen: 9, ribocol: 9, agar: 9, silice: 9, clorofila: 20, berry: 12, humus: 9, memb: 9, enzi: 3, dorado: 1, calma: 1, gen: 1 };
+		h.soil = []; h.water = []; h.almacen = []; h.nidoLv = 2; h.nido = { x: -640, y: -60, slots: [] }; h.confianza = {}; h.nidadas = {}; PF.habitatLockUntil = 0;
+		for (i = 0; i < 56; i++) array_push(h.water, { x: -240 + (i mod 14) * 40, y: 0 + (i div 14) * 40 - 0, v: ["lake", "lake", "magma", "bio", "nectar", "abyss", "lake"][(i mod 14) div 2] });
 		inv.enclosures = 1; inv.treeSeeds = 2; inv.eggs = [{ id: "e1", species: "euglena", name: "Huevo de Euglena", isWild: true }, { id: "e2", species: "rotifer", name: "Huevo de Rotífero" }];
-		for (i = 0; i < 18; i++) array_push(h.crops, { id: "c" + string(i), type: ["glucose", "protein", "solar"][i div 6], x: -280 + (i mod 6) * 40, y: 160 + (i div 6) * 40, growth: [10, 60, 100][(i + i div 6) mod 3], hp: 50, maxHp: 50 });
+		for (i = 0; i < 18; i++) array_push(h.crops, { id: "c" + string(i), type: global.HABITAT_CROPS_CATALOG[(i * 5) mod 32].id, x: -280 + (i mod 6) * 40, y: 200 + (i div 6) * 40, growth: [10, 60, 100][(i + i div 6) mod 3], hp: 50, maxHp: 50 });
 		for (i = 0; i < 9; i++) array_push(h.walls, { x: 200 + min(i, 5) * 40, y: -120 + max(0, i - 5) * 40, hp: [120, 60, 30][i mod 3] });
 		var D = ["algae", "crystal", "coral", "anemone", "vent", "stone"];
 		for (i = 0; i < 6; i++) array_push(h.decors, { id: "d" + string(i), type: D[i], x: -440 + i * 120, y: -160 });
 		array_push(h.trees, { x: 0, y: -520, growth: 100 }, { x: 760, y: 200, growth: 50 }, { x: -760, y: 300, growth: 10 });
 		array_push(h.enclosures, { id: "en", x: 360, y: 180, radius: 105 });
-		var S = [["tardigrade", 5, 0], ["diatom", 3, 0], ["volvox", 12, 1], ["wild_macrophage", 15, 1], ["inv_worm", 8, 1], ["rotifer", 10, 0]];
-		for (i = 0; i < 6; i++) { var df = getFaunaDef(S[i][0]); array_push(h.fauna, { id: "p" + string(i), type: df.id, name: df.name, role: df.role, isWild: S[i][2] == 1, level: S[i][1], xp: 20, deployed: i == 1, x: -240 + i * 100, y: 40 }); }
+		var S = [["tardigrade", 5, 0], ["diatom", 3, 0], ["volvox", 12, 1], ["wild_macrophage", 15, 1], ["inv_worm", 8, 1], ["rotifer", 10, 0], ["volvox", 14, 1], ["wild_macrophage", 14, 1]];
+		for (i = 0; i < 8; i++) { var df = getFaunaDef(S[i][0]); array_push(h.fauna, { id: "p" + string(i), type: df.id, name: df.name, role: df.role, isWild: S[i][2] == 1, level: S[i][1], xp: 20, deployed: i == 1, x: -240 + i * 100, y: 40 }); }
 		array_push(h.fauna, { id: "w", type: "ameba", name: "Ameba", role: "hunter", isWild: true, untamed: true, level: 1, x: 360, y: 180 });
 		ST.habitatTrayOpen = false; perfil_normalizar(PF); habitat_open();
 	}
@@ -171,19 +174,36 @@ function habitat_prueba_paso() {
 	if (f == 120) foto("mundo");
 	var C = ["crops", "fauna", "eggs", "enclosure", "decor", "theme"];
 	for (i = 0; i < 6; i++) { if (f == 130 + i * 20) ui_action("hab:cat:" + C[i]); if (f == 145 + i * 20) foto(C[i]); }
-	if (f == 260) { ui_action("hab:close"); hab_ctx_open(-280 + 40, 160); }
+	if (f == 260) { ui_action("hab:close"); hab_ctx_open(-280 + 40, 200); }
 	if (f == 270) foto("menu");
-	if (f == 280) { ui_action("hab:ctx:del"); ST.habitatPlayer.x = 60; ST.habitatPlayer.y = -760; ST.habitatCam.x = 60; ST.habitatCam.y = -600; }
+	if (f == 271) { var w0 = hab_live("p2"); hab_ctx_open(w0.x, w0.y); }
+	if (f == 275) { foto("menu_mascota"); ST.petSel = "p2"; ui_action("hab:ctx:ficha"); }
+	if (f == 277) { hab_adapt(hab_live("p2"), "memb"); }
+	if (f == 279) foto("ficha");
+	if (f == 280) { ui_action("hab:close"); hab_ctx_open(-280 + 40, 200); ui_action("hab:ctx:del"); ST.habitatPlayer.x = 60; ST.habitatPlayer.y = -760; ST.habitatCam.x = 60; ST.habitatCam.y = -600; }
 	if (f == 340) foto("arbol");
 	if (f == 350) { ST.habitatPlayer.x = 0; ST.habitatPlayer.y = 0; ui_action("hab:raid"); hab_drop_food(); ST.habitatSelectedCrop = "solar"; ST.habitatTool = "plant"; hab_paint(vw / 2, vh / 2 - 90); ST.habitatTool = "wall"; hab_paint(vw / 2, vh / 2 - 130); ST.habitatTool = "erase"; hab_erase(200, -120); ST.habitatTool = "interact"; habitat_click(vw / 2 + 200, vh / 2); }
 	if (f > 360 && f < 900 && f mod 20 == 0 && array_length(ST.habitatParasites) > 0) hab_shoot(arctan2(ST.habitatParasites[0].y - ST.habitatPlayer.y, ST.habitatParasites[0].x - ST.habitatPlayer.x));
 	if (f == 700) foto("oleada");
+	if (f > 360 && f < 900) ST.habitatPlayer.life = HAB_LIFE;
+	if (f == 901) { ST.habitatParasites = []; ui_action("hab:cat:fauna"); ui_action("hab:pet:0"); ui_action("hab:ptab:skill"); }
+	if (f == 903) { foto("ficha_hab"); ui_action("hab:ptab:adapt"); }
+	if (f == 905) { foto("ficha_adapt"); ST.petSel = "w"; ui_action("hab:ptab:sum"); }
+	if (f == 907) { foto("ficha_salvaje"); ui_action("hab:wfeed"); ui_action("hab:calm"); ui_action("hab:wgold"); show_debug_message("HAB prob=" + string(hab_tame_chance(hab_live("w")))); ui_action("hab:close"); }
+	if (f == 909) foto("doma");
 	if (f == 910) for (i = 0; i < 5; i++) hab_tame();
-	if (f == 920) { hab_hatch(1); hab_hatch(0); ST.petSel = "p0"; ui_action("hab:boom"); ui_action("hab:boom"); hab_tree_boost(h.trees[1]); hab_open_sow("grass"); hab_grass_select(3); hab_grass_tap(-60, 300); h.theme = "amber"; }
+	if (f == 912) { ui_action("hab:nest"); ui_action("hab:nestsel:p2"); ui_action("hab:nestsel:p6"); }
+	if (f == 914) { foto("cria"); ui_action("hab:nestgo"); }
+	if (f == 916) { foto("cria2"); ui_action("hab:winclose"); ui_action("hab:store"); ui_action("hab:winpick:p5"); }
+	if (f == 918) { foto("almacen"); ui_action("hab:wingo"); ui_action("hab:wintab:box"); ui_action("hab:winpick:p5"); ui_action("hab:wingo"); ui_action("hab:winclose"); }
+	if (f == 920) { hab_hatch(1); hab_hatch(0); ST.petSel = "p0"; ui_action("hab:boom"); ui_action("hab:boom"); hab_tree_boost(h.trees[1]); hab_open_sow("grass"); hab_grass_select(3); hab_grass_tap(-60, 300); h.theme = "amber"; ST.habitatPlayer.x = -500; ST.habitatPlayer.y = 60; ui_action("hab:block:soil"); for (i = 0; i < 4; i++) hab_paint(vw / 2 - 80 + i * 40, vh / 2 + 160); ui_action("hab:crop:jalea"); for (i = 0; i < 4; i++) hab_paint(vw / 2 - 80 + i * 40, vh / 2 + 160); ui_action("hab:close"); }
+	if (f == 1005 && is_struct(h.nido.slots[0]) && h.nido.slots[0][$ "pair"] != undefined) h.nido.slots[0].pair.fin = 0;
+	if (f == 1008) { foto("nido"); if (is_struct(h.nido.slots[0])) nido_recoge(0); show_debug_message("HAB huevos=" + string(array_length(inv.eggs))); hab_hatch(array_length(inv.eggs) - 1); }
 	if (f == 1000) foto("crias");
 	if (f == 1010) { ST.habitatPlayer.x = -global.HABITAT_RADIUS; ST.habitatPlayer.y = global.HABITAT_RADIUS; ui_action("hab:close"); }
 	if (f == 1150) foto("borde");
-	if (f == 1160) { habitat_toggle(false); show_debug_message("HAB fauna=" + string(array_length(h.fauna)) + " cultivos=" + string(array_length(h.crops)) + " muros=" + string(array_length(h.walls))); }
+	if (f == 1155) { ST.habitatPlayer.inv = 0; ST.habitatPlayer.life = 5; hab_hurt(20, { x: 0, y: 0 }); }
+	if (f == 1160) { show_debug_message("HAB cerrado=" + string(!ST.habitatMode) + " espera=" + hab_lock_text(hab_lock_left())); habitat_toggle(false); show_debug_message("HAB fauna=" + string(array_length(h.fauna)) + " cultivos=" + string(array_length(h.crops)) + " muros=" + string(array_length(h.walls))); }
 	if (f == 1180) game_end();
 }
 
@@ -379,7 +399,7 @@ function cupula_prueba() {
 	if (f > 2600) { game_end(); return; }
 	if (f < 6 || p == undefined || ST.mode != "playing") return;
 	ST.runPick = undefined; p.hp = p.maxHp; m.hp = m.maxHp; ST.mouse.x = view_w() / 2; ST.mouse.y = 20;
-	global.skl.hidden = true;
+	global.mob.open = false;
 	if (f < 1350) ST.invTimer = 60;
 	if (f == 10) {
 		m.stage = 4; m.radius = 112; m.biomass = 900;
@@ -438,4 +458,38 @@ function cupula_prueba() {
 	if (f > 1350 && f < 2500) { var e2 = ST.enemyMother; T.ing.x = e2.x + 60; T.ing.y = e2.y + 150; T.ing.hp = T.ing.maxHp; T.ing.respawnTimer = 0; e2.biomass = 900; p.x = e2.x - 40; p.y = e2.y + 190; p.spawnGrace = 5; if (f mod 3 == 0) { ST.camera.x = e2.x; ST.camera.y = e2.y; } }
 	if (f == 2490) { foto("14_rival"); var n = 0, x2 = false, al = org_alive("enemy"); for (i = 0; i < array_length(al); i++) { if (sget(al[i], "guardian", false)) n++; if (sget(al[i], "expanded", false)) x2 = true; } ve("rival: ojos=" + string(n) + " colonia ampliada=" + string(x2) + " cúpula=" + string(cup_activa("enemy") != undefined), n > 0 && x2 && cup_activa("enemy") != undefined); }
 	if (f == 2500) game_end();
+}
+
+/// -ficha: pestañas de la ficha, editor de builds, barra de mejoras y panel de cambio en partida
+function ficha_prueba_paso() {
+	var f = global.prueba_fic++, i;
+	var foto = function(n) { screen_save("selftest_fic_" + n + ".png"); };
+	var ve = function(n, ok) { show_debug_message("TACTIL " + (ok ? "bien " : "ERROR ") + n); };
+	if (f == 2) { PF.starter = "amoeba"; ST.mode = "lobby"; global.lab.tab = "char"; ST.custom.role = "hunter"; }
+	if (f == 10) foto("char");
+	if (f == 12) ficha_abrir();
+	if (f >= 20 && f < 60) { if ((f - 20) mod 10 == 0) ui_action("fic:t:" + string((f - 20) div 10)); if ((f - 20) mod 10 == 9) foto("t" + string((f - 20) div 10)); }
+	if (f == 62) { ui_action("fic:o:engineer"); ui_action("fic:t:2"); ui_action("fic:a:1"); }
+	if (f == 150) foto("ing");
+	if (f == 151) { var R = struct_get_names(global.RACES); for (i = 0; i < array_length(R); i++) global.fic_razas = R; ui_action("fic:a:0"); }
+	if (f >= 160 && f < 160 + 12 * 11) { i = (f - 160) div 12; if ((f - 160) mod 12 == 0 && i < array_length(global.fic_razas)) { ui_action("fic:c:" + global.fic_razas[i]); global.ficha.t = 1.2; } if ((f - 160) mod 12 == 10 && i mod 3 == 1) foto("raza" + string(i)); }
+	if (f == 300) { ui_action("fic:o:hunter"); ui_action("fic:t:3"); ui_action("fic:new"); }
+	if (f == 305) { repeat (6) ui_action("fic:plus:st_dmg"); ui_action("fic:plus:st_hp"); var S = global.RUN_ABILITIES[$ "hunter"]; if (is_array(S)) for (i = 0; i < min(4, array_length(S)); i++) ui_action("fic:plus:" + S[i].id); }
+	if (f == 315) foto("editor");
+	if (f == 316) { ve("tope 5 por mejora y 3 habilidades: " + json_stringify(global.ficha.draft.lv), build_nivel(global.ficha.draft.lv, "st_dmg") == 5 && build_habs(global.ficha.draft.lv) <= 3); ui_action("fic:save"); ve("build guardada y puesta", string_char_at(build_equipada("hunter").id, 1) == "m"); }
+	if (f == 325) foto("mias");
+	if (f == 326) { ui_action("fic:x"); ST.custom.race = "amoeba"; ST.custom.role = "hunter"; ST.endInfo = undefined; startMatch(); }
+	var p = runPlayer();
+	if (f < 340 || p == undefined) return;
+	p.hp = max(p.hp, p.maxHp * .5); ST.runPick = undefined;
+	if (f == 340) { ve("la partida lleva mi build", ST.run.build.mia); ST.run.skillPoints = 4; }
+	if (f == 360) foto("barra");
+	if (f == 361) { var a = ST.run.skillPoints; ui_action("mob:buy:st_dmg"); ve("comprar de la build", ST.run.skillPoints == a - 1 && ST.run.cards[$ "st_dmg"] == 1); a = ST.run.skillPoints; ui_action("mob:buy:st_speed"); ve("fuera de la build no se compra", ST.run.skillPoints == a); ui_action("mob:mas"); ve("panel abierto", global.mob.open); }
+	if (f == 375) foto("panel");
+	if (f == 376) { ui_action("mob:add:st_speed"); ve("añadir", build_nivel(plan_lv(), "st_speed") == 5 && (ST.run.cards[$ "st_speed"] ?? 0) == 1); ui_action("mob:pick:st_cargo"); }
+	if (f == 386) foto("panel2");
+	if (f == 387) { ui_action("mob:swap:st_dmg"); ve("cambiar devuelve los puntos", build_nivel(plan_lv(), "st_dmg") == 0 && build_nivel(plan_lv(), "st_cargo") == 5 && ST.run.skillPoints == 3); ui_action("mob:use:s0"); ve("volver a la recomendada", !ST.run.build.mia); }
+	if (f == 397) foto("panel3");
+	if (f == 398) { ST.run.skillPoints = 40; var g = 0; repeat (60) { var m = plan_mejor(); if (m == undefined || m == "") break; mob_compra(is_struct(m) ? m.id : m); g++; } ve("completar la build: " + string(g) + " compras", plan_hecho()); }
+	if (f == 410) { foto("llena"); game_end(); }
 }

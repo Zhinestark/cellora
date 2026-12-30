@@ -101,7 +101,7 @@ function obstacleAt(xx, yy, r, margin, hab) {
 	global.hop_top = 0;
 	if (hab != 0) {
 		var h = PF.habitat, D = sget(h, "decors", []);
-		for (i = 0; i < array_length(D); i++) { var dc = D[i]; if (abs(xx - dc.x) < 110 && abs(yy - dc.y) < 110) hop_hit(xx, r, margin, dc.x, dc.y - 4, 34, 15, dc.type == "stone" ? 46 : 66, fy); }
+		for (i = 0; i < array_length(D); i++) { var dc = D[i]; if (abs(xx - dc.x) < 110 && abs(yy - dc.y) < 110) hop_hit(xx, r, margin, dc.x, dc.y - 4, 34, 15, is_array(global.DECOR_HEIGHT[$ dc.type]) ? global.DECOR_HEIGHT[$ dc.type][1] : 66, fy); }
 		if (hab != 2) { var WL = sget(h, "walls", []); for (i = 0; i < array_length(WL); i++) { var wl = WL[i]; if (abs(xx - wl.x) < 100 && abs(yy - wl.y) < 100) hop_hit(xx, r, margin, wl.x, wl.y + 7, 21, 15, 36, fy); } }
 		return global.hop_top;
 	}
@@ -139,15 +139,15 @@ function hopOf(e, hab = 0) {
 	var spd = dt > 0 ? mv / dt : 0, going = spd > HOP_MIN_SPEED;
 	if (going) { p.dx = (e.x - p.x) / mv; p.dy = (e.y - p.y) / mv; }
 	p.x = e.x; p.y = e.y; p.t = t;
-	var r = e[$ "radius"] ?? (e[$ "size"] ?? 14), air = p.u >= 0, reach = r * .8 + 18;
+	var r = e[$ "radius"] ?? (e[$ "size"] ?? 14), air = p.u >= 0, reach = r * .8 + 18 + min(70, spd * .14);   // más rápido = despega antes
 	global.hop_base = 0;
 	var top = obstacleAt(e.x, e.y, r, (air || p.perch > 1) ? 1.3 : 1.05, hab);
-	var ahead = going ? obstacleAt(e.x + p.dx * reach, e.y + p.dy * reach, r, 1.05, hab) : 0;
+	var ahead = going ? max(obstacleAt(e.x + p.dx * reach, e.y + p.dy * reach, r, 1.05, hab), obstacleAt(e.x + p.dx * reach * .5, e.y + p.dy * reach * .5, r, 1.05, hab)) : 0;
 	var kind = groundKind(e.x, e.y, p.kind, hab);
 	var gap = kind == 2 || (going && groundKind(e.x + p.dx * reach, e.y + p.dy * reach, 0, hab) == 2);
 	var stp = going && kind != p.kind && kind != 2 && !(hab == 0 && esc_behind(e, true));
 	var need = going && (top > 0 || ahead > 0 || gap);
-	var want = max((top > 0 || ahead > 0) ? max(top, ahead) + 16 : 0, gap ? 46 : 0, stp ? 30 : 0);
+	var want = max((top > 0 || ahead > 0) ? max(top, ahead) * 1.12 + 28 : 0, gap ? 56 : 0, stp ? 30 : 0);
 	if (p.u < 0 && (need || stp)) { p.u = 0; p.high = want; p.goal = want; p.dur = need ? .5 : .42; p.landed = 9; }
 	else if (p.u >= 0) {
 		if (need) p.goal = max(want, p.u < .5 ? p.goal : 0);
@@ -157,10 +157,10 @@ function hopOf(e, hab = 0) {
 		if (p.u >= 1) { p.u = -1; p.landed = 0; p.goal = 0; }
 	} else p.landed += dt;
 	p.kind = kind;
-	p.perch += (top * .8 - p.perch) * min(1, dt * 12);
-	p.hover += ((kind == 2 ? 34 + sin(t * 3) * 3 : 0) - p.hover) * min(1, dt * 10);   // grieta: flota por encima
+	p.perch += ((top > 0 ? top + 6 : 0) - p.perch) * min(1, dt * 12);
+	p.hover += ((kind == 2 ? 44 + sin(t * 3) * 3 : 0) - p.hover) * min(1, dt * 10);   // grieta: flota por encima
 	var u = p.u;
-	p.z = max(u >= 0 ? 4 * p.high * u * (1 - u) : 0, p.perch > .5 ? p.perch : 0, p.hover > .5 ? p.hover : 0);
+	p.z = max(u >= 0 ? p.high * (1 - power(2 * u - 1, 4)) : 0, p.perch > .5 ? p.perch : 0, p.hover > .5 ? p.hover : 0);
 	p.baseY = p.z > 1 ? max(p.baseY, global.hop_base) : 0;
 	var fly = e[$ "fly"];
 	if (fly != undefined) {                     // lanzado por un géiser: arco alto

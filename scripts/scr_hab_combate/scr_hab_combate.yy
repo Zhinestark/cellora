@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_hab_combate",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_hab_combate",
+  "parent":{
+    "name":"Habitat",
+    "path":"folders/Scripts/Habitat.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

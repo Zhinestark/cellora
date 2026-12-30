@@ -16,11 +16,13 @@ function habitat_draw(vw, vh) {
 	cv_reset_transform();
 	hab_topbar(vw);
 	hab_status(vw);
-	var hy = (hab_wild_pet() != undefined || global.tour.tame) ? hab_tame_panel(vw) : hab_hint(vw);
+	var ficha = ST.habitatTrayOpen && ST.habitatCat == "fauna", hy = ((hab_wild_pet() != undefined && !ficha && ST.tameOff != hab_wild_ids()) || global.tour.tame) ? hab_tame_panel(vw) : (ficha ? 80 : hab_hint(vw));
 	hab_rail(vh);
 	if (ST.habitatTrayOpen) hab_tray(vw, vh);
 	hab_ctx_draw(vw, vh);
+	hab_win_draw(vw, vh);
 	perf("h:menús");
+	if (global.hab.win != undefined) hy = 8;   // los avisos, por encima de la ventana
 	return hy;
 }
 /// Icono cuadrado: conserva la proporción de los iconos pixel del muelle
@@ -67,7 +69,7 @@ function hab_status(vw) {
 	var h = PF.habitat, F = ST.habitatFauna, sum = 0, dep = 0, i, n = array_length(F);
 	for (i = 0; i < n; i++) { sum += F[i].happiness; if (F[i].deployed) dep++; }
 	var vit = clamp(round((n > 0 ? round(sum / n) : 100) * 0.8 + min(20, array_length(h.decors) * 3)), 0, 100);
-	var P = [[string(vit) + "%", ""], [string(dep) + "/4", "spr_ico_swords"], [string(n) + "/16", "spr_ri_fauna"], [string(array_length(h.crops)) + "/" + string(habCropLimit()), "spr_ri_crops"], [string(array_length(PF.inventory.eggs)), "spr_ri_eggs"]];
+	var P = [[string(vit) + "%", ""], [string(dep) + "/4", "spr_ico_swords"], [string(hab_count()) + "/16", "spr_ri_fauna"], [string(array_length(h.crops)), "spr_ri_crops"], [string(array_length(PF.inventory.eggs)), "spr_ri_eggs"]];
 	var thr = array_length(ST.habitatParasites) > 0, w = 178 + (thr ? 104 : 0);
 	cv_font("ps2p", 8);
 	for (i = 0; i < 5; i++) w += cv_measure_text(P[i][0]) + (P[i][1] != "" ? 30 : 0);
@@ -83,10 +85,13 @@ function hab_status(vw) {
 }
 /// Pista según la herramienta (arriba a la derecha). Devuelve hasta dónde llega, para poner debajo los avisos.
 function hab_hint(vw) {
-	var t = global.IS_TOUCH ? "" : "WASD MOVER · CLIC COSECHAR/DISPARAR · [F] ALIMENTAR · [T] DOMESTICAR", c = "#8cd9f8", df;
+	var t = global.IS_TOUCH ? "" : "WASD MOVER · CLIC COSECHAR/ALIMENTAR/VER · [F] COMIDA · [T] DOMESTICAR", c = "#8cd9f8", df;
 	if (array_length(ST.habitatParasites) > 0) { t = "¡PARÁSITOS INVASORES! HAZ CLIC PARA DISPARARLES O DEJA QUE TUS DEFENSORES ACTÚEN"; c = "#faa7af"; }
 	else switch (ST.habitatTool) {
 		case "place_enclosure": t = "MODO CORRAL: CLIC EN LA PLACA PARA COLOCAR BARRERA DE AISLAMIENTO"; c = "#4fc1ee"; break;
+		case "place_nest": t = "TOCA EL SUELO DONDE QUIERES EL CORRAL DE APAREAMIENTO"; c = "#ff8fbc"; break;
+		case "till": t = "MODO ARAR: ARRASTRA PARA PREPARAR LA TIERRA"; c = "#c58b52"; break;
+		case "lake": t = "MODO LÍQUIDO: ARRASTRA PARA PONER " + agua_def(ST.waterKind).name; c = agua_def(ST.waterKind).color; break;
 		case "plant": df = habDef(global.HABITAT_CROPS_CATALOG, ST.habitatSelectedCrop); t = "MODO PLANTAR: CLIC EN LA PLACA PARA CULTIVAR " + (df != undefined ? string_upper(df.name) : "ALIMENTO"); c = "#4ddb8f"; break;
 		case "place": df = habDef(global.HABITAT_DECORS, ST.habitatSelectedDecor); t = "MODO COLOCAR: CLIC EN LA PLACA PARA PONER " + (df != undefined ? string_upper(df.name) : "DECORACIÓN"); c = "#4ddb8f"; break;
 		case "grass": t = "TOCA EL SUELO PARA SEMBRAR O COLOCAR"; c = "#4ddb8f"; break;
@@ -117,7 +122,7 @@ function hab_rail(vh) {
 		cv_fill_style(on && b.id == "erase" ? "#4a0715" : "#1f0e38"); cv_circle(cx, cy, S / 2 - 5);
 		hab_icon(b.spr, cx, cy - 2, S * 0.62);
 		cr_text(b.name, 44, yy + S - 3, "#f9f7fd", 9, "center", "middle");
-		if (hov) { tip = b.tip; ty = cy; if (b.id == "eggs") tip += " (" + string(array_length(PF.inventory.eggs)) + ")"; if (b.id == "fauna") tip += " (" + string(array_length(ST.habitatFauna)) + "/16)"; if (on && b.id == "erase") tip = "Quitando (clic para salir)"; }
+		if (hov) { tip = b.tip; ty = cy; if (b.id == "eggs") tip += " (" + string(array_length(PF.inventory.eggs)) + ")"; if (b.id == "fauna") tip += " (" + string(hab_count()) + "/16)"; if (on && b.id == "erase") tip = "Quitando (clic para salir)"; }
 		yy += st;
 	}
 	if (tip != "") { cv_font("ps2p", 8); var w = cv_measure_text(tip) + 18; px_box(84, ty - 13, w, 26, "rgba(11,19,33,.96)"); ui_text(tip, 93, ty, "#f9f7fd", 8, "left", "ps2p", "middle"); }
@@ -148,23 +153,28 @@ function hab_tray(vw, vh) {
 			} else if (ST.habitatSow == "grass") {
 				for (i = 0; i < 6; i++) { own = arr_includes(PF.habitat.grass.owned, i);
 					array_push(C, [104, "hab:grass:" + string(i), ST.habitatTool == "grass" && global.hab.color == i, false, global.GRASS[i][0], own ? "TUYO · SEMBRAR" : string(GRASS_PRICE) + " ADN", own ? "#4ddb8f" : "#f3c349", "col", global.GRASS[i][1], undefined]); }
-			} else for (i = 0; i < array_length(global.HABITAT_CROPS_CATALOG); i++) { o = global.HABITAT_CROPS_CATALOG[i];
+			} else for (i = -6; i < array_length(global.HABITAT_CROPS_CATALOG); i++) {
+				if (i < 0) { var ag = i == -6 ? undefined : global.HAB_WATERS[i + 5], bk = ag == undefined ? "soil" : ag.id, st = parc_hay(bk);   // arar y los cinco líquidos
+					array_push(C, [104, "hab:block:" + bk, ag == undefined ? ST.habitatTool == "till" : (ST.habitatTool == "lake" && ST.waterKind == bk), false, ag == undefined ? "ARAR" : ag.name, st > 0 ? "QUEDAN " + string(st) : "+" + string(HAB_PACK) + " · " + string(global.HAB_BLOCK_PRICE[$ bk]) + " ADN", "#7dffc4", "tool", [bk, ag == undefined ? "#8a6444" : ag.color], undefined]); continue; }
+				o = global.HABITAT_CROPS_CATALOG[i];
 				q = sget(inv.crops, o.id, 0) * TILES_PER_SEED + sget(PF.habitat.tilePool, o.id, 0);
-				array_push(C, [132, "hab:crop:" + o.id, ST.habitatTool == "plant" && ST.habitatSelectedCrop == o.id, q <= 0, o.name, q > 0 ? string(q) + " CASILLAS · ARRASTRA" : "SIN STOCK (COFRES)", q > 0 ? "#4ddb8f" : "#ff8fa9", "col", o.color, undefined]); }
+				if (q <= 0 && (o.id == "lipid" || o.id == "vacuole" || o.id == "berry" || o.id == "ribocol" || o.id == "memb" || o.id == "enzi" || o.id == "flag")) continue;   // aparecen al comprarlos
+				array_push(C, [132, "hab:crop:" + o.id, ST.habitatTool == "plant" && ST.habitatSelectedCrop == o.id, q <= 0, o.name, q > 0 ? string(q) + " CASILLAS · ARRASTRA" : "SIN STOCK (COFRES)", q > 0 ? "#4ddb8f" : "#ff8fa9", "food", o.id, undefined]); }
 			break;
 		case "decor":
-			for (i = 0; i < array_length(global.HABITAT_DECORS); i++) { o = global.HABITAT_DECORS[i]; q = sget(inv.decors, o.id, 0);
+			for (i = 0; i < array_length(global.HABITAT_DECORS); i++) { o = global.HABITAT_DECORS[i]; q = sget(inv.decors, o.id, 0); if (q <= 0) continue;
 				array_push(C, [118, "hab:decor:" + o.id, ST.habitatTool == "place" && ST.habitatSelectedDecor == o.id, q <= 0, o.name, q > 0 ? "EN BOLSA: " + string(q) : "SIN STOCK (COFRES)", q > 0 ? "#4fc1ee" : "#ff8fa9", "decor", o, undefined]); }
 			break;
 		case "enclosure":
 			q = inv.enclosures;
 			array_push(C, [150, "hab:encl", ST.habitatTool == "place_enclosure", q <= 0, global.HABITAT_ENCLOSURE_DEF.name, q > 0 ? "EN BOLSA: " + string(q) + " · CLIC COLOCAR" : "CONSÍGUELO EN COFRES", q > 0 ? "#4ddb8f" : "#f3c349", "encl", 0, undefined]);
+			array_push(C, [175, "hab:nest", ST.habitatTool == "place_nest", false, "Corral Apareamiento", PF.habitat[$ "nido"] != undefined ? "NV." + string(nido_nivel()) + "/3 · CLIC ABRIR" : "GRATIS · CLIC COLOCAR", PF.habitat[$ "nido"] != undefined ? "#f3c349" : "#4ddb8f", "nest", 0, undefined]);
 			array_push(C, [132, "hab:wall", ST.habitatTool == "wall", false, "Muro", string(WALL_COST) + " ADN · ARRASTRA", "#7dffc4", "wall", 0, undefined]);
 			break;
 		case "eggs":
 			for (i = 0; i < array_length(inv.eggs); i++) { o = inv.eggs[i]; var df = getFaunaDef(o.species); if (df == undefined) continue;
 				var wl = !sget(o, "domesticVariant", false) && (sget(df, "wild", false) || sget(o, "isWild", false));
-				array_push(C, [132, "hab:egg:" + string(i), false, false, sget(o, "name", "Huevo " + df.name), wl ? "SALVAJE (MÁX 15)" : "DOMÉSTICA (MÁX 10)", wl ? "#f3c349" : "#4ddb8f", "egg", [sget(o, "color", df.color), sget(o, "accent", df.accent)], wl ? "#f3c349" : undefined]); }
+				array_push(C, [132, "hab:egg:" + string(i), false, false, sget(o, "name", "Huevo " + df.name), wl ? "SALVAJE (MÁX 15)" : "DOMÉSTICA (MÁX 10)", wl ? "#f3c349" : "#4ddb8f", "egg", [sget(o, "color", df.color), sget(o, "accent", df.accent), o.species, sget(o, "domesticVariant", false)], wl ? "#f3c349" : undefined]); }
 			break;
 		case "theme":
 			for (i = 0; i < array_length(global.HABITAT_THEMES); i++) { o = global.HABITAT_THEMES[i]; own = arr_includes(PF.habitat.unlockedThemes, o.id); q = PF.habitat.theme == o.id;
@@ -192,7 +202,10 @@ function hab_tray(vw, vh) {
 				case "decor": decor_icon_draw(d, cx, cy, 44); break;
 				case "encl": cv_draw_sprite(pixIconSprite("enclosure", "#4fc1ee", "#c4e9fa"), 0, cx - 12, cy - 12, 24, 24); break;
 				case "wall": fill_r(cx - 9, cy - 7, 18, 14, "#0a0611"); fill_r(cx - 7, cy - 5, 14, 10, "#a586d3"); break;
-				case "egg": cv_draw_sprite(pixIconSprite("egg", d[0], d[1]), 0, cx - 20, cy - 20, 40, 40); break;
+				case "egg": huevo_dibujar(d[2], d[3], cx, cy, 46, d[0], d[1]); break;
+				case "food": comida_icono(d, cx, cy, 40); break;
+				case "tool": parc_icono(d[0], d[1], cx, cy, 2); break;
+				case "nest": cv_draw_sprite(spr_hab_corral_amor, nido_nivel() - 1, cx - 22, cy - 22, 44, 44); break;
 				case "theme": theme_icon_draw(d, round(cx - 20), round(cy - 20), 40); break;
 			}
 			cv_alpha(1);
@@ -225,42 +238,6 @@ function hab_close_x(xx, yy, act) {
 	cv_stroke_style(c); cv_line_width(2); cv_begin(); cv_move(xx + 8, yy + 8); cv_line(xx + 18, yy + 18); cv_move(xx + 18, yy + 8); cv_line(xx + 8, yy + 18); cv_stroke();
 }
 function hab_sel_pet() { return arr_find_by(ST.habitatFauna, "id", ST.petSel) ?? (array_length(ST.habitatFauna) > 0 ? ST.habitatFauna[0] : undefined); }
-/// CRIANZA. En el original esta ficha no se abría (error "btnRow is not defined"); aquí se muestra completa.
-function hab_tray_pets(vw, vh) {
-	var F = ST.habitatFauna, p = hab_sel_pet(), n = array_length(F), W = min(900, vw - 180), H = 252, X = round(max(84, vw / 2 - W / 2)), Y = vh - 10 - H, i, L = X + 13, IW = W - 26;
-	hab_tray_frame(X, Y, W, H, "fauna");
-	ui_clip_begin(L, Y + 32, IW, 60);
-	var sx = L - ui_scroll_get("hab_fauna");
-	for (i = 0; i < n; i++) { var f = F[i], tx = sx + i * 55;
-		if (tx < L - 55 || tx > L + IW) continue;
-		var hov = ui_btn(tx, Y + 34, 51, 51, "hab:pet:" + string(i));
-		fill_r(tx, Y + 34, 51, 51, f == p ? "#ffd45e" : (f.deployed ? "#7dffc4" : "#0a0611")); fill_r(tx + 2, Y + 36, 47, 47, (f == p || hov) ? "#182a49" : "#080f1b");
-		if (f.deployed && f == p) { cv_stroke_style("#7dffc4"); cv_line_width(2); cv_stroke_rect(tx + 4, Y + 38, 43, 43); }
-		hab_pet_icon(f, tx + 25, Y + 58, 42);
-		ui_text(f.untamed ? "!" : string(f.level), tx + 47, Y + 73, "#8cd9f8", 9, "right");
-		if (f.isWild) cr_glyph("★", tx + 4, Y + 38, 8, "#ffd45e"); }
-	ui_clip_end();
-	hab_hscroll("hab_fauna", L, Y + 34, IW, 60, n * 55);
-	var by = Y + 98, bh = H - 98 - 11, rl = global.PET_ROLES[$ p.role] ?? global.PET_ROLES.defender, stg = petStage(p.level, p.maxLevel).name, mxd = p.level >= p.maxLevel;
-	fill_r(L, by, IW, bh, "#251142"); fill_r(L + 2, by + 2, IW - 4, bh - 4, "#080f1b");
-	ui_text(p.name, L + 10, by + 9, p.color, 11);
-	var kind = p.untamed ? "SALVAJE · " : (p.domesticVariant ? "VARIANTE · " : (p.isWild ? "DOMESTICADA · " : ""));
-	ui_text(kind + stg + " · NV." + string(p.level) + "/" + string(p.maxLevel), L + IW - 10, by + 10, "#8cd9f8", 9, "right");
-	ui_text(rl.name + ": " + rl.desc, L + 10, by + 27, "#f9f7fd", 8);
-	var K = ["VIDA " + string(round(p.hp)) + "/" + string(p.maxHp), "ATAQUE " + string(p.atk), "VEL " + string(p.spd), p.deployed ? "EN BATALLA" : "EN CASA"], cx = L + 10;
-	if (petHasOwnGrowth(p)) array_push(K, p.kinLost ? "SIN EVOLUCIÓN" : (mxd ? "EVOLUCIONADA" : "CAZA 60%"));
-	for (i = 0; i < array_length(K); i++) { cv_font("ps2p", 7); var w = cv_measure_text(K[i]) + 14; fill_r(cx, by + 42, w, 16, "#251142"); fill_r(cx + 2, by + 44, w - 4, 12, "#0c0616"); ui_text(K[i], cx + 7, by + 47, "#8cd9f8", 7); cx += w + 6; }
-	var bw = floor((IW - 26) / 2), y1 = by + 64, y2 = by + 100;
-	if (p.untamed) { px_button(L + 10, y1, IW - 20, 34, "[T] DOMESTICAR (" + string(p.tameAttemptsLeft) + "/5)", "#ffd45e", "#281b04", "hab:tame", true, 9); return; }
-	var cost = p.level * 60, need = ceil(cost * global.PREY_SHARE), t = mxd ? "NIVEL MÁX " + string(p.maxLevel) : "XP " + string(floor(p.xp)) + "/" + string(cost);
-	if (!mxd && canSizeEvolve(p)) t += " · CAZA " + string(floor(p.preyXp)) + "/" + string(need) + ((p.preyXp < need && p.xp >= cost * 0.4) ? " !" : "");
-	fill_r(L + 10, y1, bw, 30, "#0a0611"); fill_r(L + 12, y1 + 2, bw - 4, 26, "#2a2540"); fill_r(L + 12, y1 + 2, round((bw - 4) * (mxd ? 1 : clamp(p.xp / cost, 0, 1))), 26, "#6b5215");
-	ui_text(t, L + 10 + bw / 2, y1 + 15, "#f3e7b5", 8, "center", "ps2p", "middle");
-	px_button(L + 16 + bw, y1, bw, 30, p.deployed ? "SACAR DE BATALLA" : "ENVIAR A BATALLA", p.deployed ? "#7dffc4" : "#46217e", p.deployed ? "#062113" : "#f9f7fd", "hab:deploy");
-	px_button(L + 10, y2, bw, 30, hab_confirming(p) ? "¿SEGURO? TOCA OTRA VEZ" : "CONVERTIR EN ALIMENTO", "#ff7ab8", "#280414", "hab:boom");
-	if (px_button(L + 16 + bw, y2, bw, 30, p.fasting ? "AYUNO: SÍ" : "AYUNO: NO", p.fasting ? "#ffd45e" : "#46217e", p.fasting ? "#281b04" : "#f9f7fd", "hab:fast")) {
-		px_box(L + 16 + bw, y2 - 26, bw, 22, "rgba(11,19,33,.97)"); ui_text("Ayuno: no come, ataca, cosecha ni gana XP", L + 16 + bw * 1.5, y2 - 15, "#f9f7fd", 7, "center", "ps2p", "middle"); }
-}
 function hab_pet_icon(f, cx, cy, S) {
 	var d = getFaunaDef(f.type), sz = f.domesticVariant ? min(16, round(d.size * 0.72)) : d.size, sc = S / (max(10, d.size) * 3.9);
 	cv_save(); cv_translate(cx, cy); cv_scale(sc, sc);
@@ -270,65 +247,106 @@ function hab_pet_icon(f, cx, cy, S) {
 
 // ---------- domesticación ----------
 function hab_tame_panel(vw) {
-	var w = hab_wild_pet(), ej = w == undefined;   // sin cría salvaje, el recorrido enseña la ficha con un ejemplo
-	if (ej) w = { name: "Protozoo feroz", maxLevel: 15, hp: 100, maxHp: 100, tameAttemptsLeft: 5 };
-	var X = vw - 346, Y = 80, iso = ej || hab_enclosure_at(w.x, w.y) != undefined, tx = iso ? "AISLADO" : "SUELTO";
-	ui_btn(X, Y, 330, 163, "hab:none"); ui_mark("h_doma", X, Y, 330, 163);
-	fill_r(X - 3, Y - 3, 336, 169, "#0a0611"); fill_r(X, Y, 330, 163, "#ffd45e"); fill_r(X + 3, Y + 3, 324, 157, "#28124a");
-	ui_text("CRÍA SALVAJE", X + 15, Y + 18, "#ffd45e", 9);
-	fill_r(X + 243, Y + 14, 72, 18, "#0a0611"); fill_r(X + 244, Y + 15, 70, 16, iso ? "#084c3c" : "#4a0715"); ui_text(tx, X + 279, Y + 23, iso ? "#4ddb8f" : "#faa7af", 8, "center", "ps2p", "middle");
-	ui_text(string_upper(w.name) + " (MÁX NV." + string(w.maxLevel) + ")", X + 15, Y + 41, "#ffffff", 9);
-	ui_text("SALUD (BÁJALA CON CLIC)", X + 15, Y + 59, "#a586d3", 8); ui_text(string(ceil(w.hp)) + "/" + string(w.maxHp), X + 315, Y + 59, "#ff576d", 8, "right");
-	ui_bar(X + 15, Y + 71, 300, 8, w.hp / w.maxHp, "#ff576d");
-	ui_text("PROB: " + string(ej ? 10 : hab_tame_chance(w)) + "%", X + 15, Y + 87, "#8cd9f8", 8); ui_text("INTENTOS: " + string(w.tameAttemptsLeft) + "/5", X + 315, Y + 87, "#ffd45e", 8, "right");
-	px_button(X + 15, Y + 104, 300, 44, "[T] DOMESTICAR", "#ffd45e", "#281b04", "hab:tame", true, 11);
-	return Y + 176;
+	var w = hab_wild_target(), ej = w == undefined;   // sin cría salvaje, el recorrido enseña la ficha con un ejemplo
+	if (ej) w = { id: "", type: "wild_protozoa", name: "Protozoo feroz", maxLevel: 15, tameAttemptsLeft: 5 };
+	var gold = despensa_hay("dorado") > 0, H = 214 + (gold ? 46 : 0), X = vw - 346, Y = 80, iso = ej || hab_enclosure_at(w.x, w.y) != undefined, n = hab_feeds(w), t = max(0, hab_trust(w).at - epoch_ms()), k = comida_de(w), i;
+	ui_btn(X, Y, 330, H, "hab:none"); ui_mark("h_doma", X, Y, 330, H);
+	cr_rrect(X - 3, Y - 3, 336, H + 6, 14, "#0a0611"); cr_rrect(X, Y, 330, H, 12, "#ffd45e"); cr_rrect(X + 3, Y + 3, 324, H - 6, 10, "#28124a");
+	cr_text("CRÍA SALVAJE", X + 15, Y + 22, "#ffd45e", 15, "left", "middle"); hab_close_x(X + 296, Y + 9, "hab:tameoff");
+	cr_rrect(X + 196, Y + 11, 92, 22, 6, iso ? "#084c3c" : "#4a0715"); cr_plain(iso ? "AISLADO" : "SUELTO", X + 242, Y + 22, iso ? "#4ddb8f" : "#faa7af", 12, "center", "middle", "lilita");
+	cr_plain(w.name + " (máx nv. " + string(w.maxLevel) + ")", X + 15, Y + 46, "#ffffff", 14, "left", "middle", "lilita", 300);
+	for (i = 0; i < TAME_MAX_FEEDS; i++) cr_glyph("♥", X + 15 + i * 24, Y + 60, 18, i < n ? "#ff5c93" : "#4c2389");
+	cr_plain(t > 0 ? "Comiendo: " + string(ceil(t / 60000)) + " min" : (n >= TAME_MAX_FEEDS ? "Ya confía en ti" : "Tiene hambre"), X + 315, Y + 70, "#c9b6e6", 12, "right", "middle", "lilita", 160);
+	cr_plain("Probabilidad: " + string(ej ? 10 : hab_tame_chance(w)) + "%", X + 15, Y + 96, "#8cd9f8", 14, "left", "middle", "lilita"); cr_plain("Intentos: " + string(w.tameAttemptsLeft) + "/5", X + 315, Y + 96, "#ffd45e", 14, "right", "middle", "lilita");
+	comida_icono(k, X + 32, Y + 128, 32); cr_btn(X + 54, Y + 110, 261, 34, "DAR " + string(comida_racion(w)) + " " + comida_nombre(k) + " · TIENES " + string(despensa_hay(k)), "mint", "hab:wfeed", 13);
+	if (gold) cr_btn(X + 15, Y + 156, 300, 34, "DAR FRUTO DORADO · TIENES " + string(despensa_hay("dorado")), "violet", "hab:wgold", 13);
+	cr_btn(X + 15, Y + H - 56, 300, 40, global.IS_TOUCH ? "DOMESTICAR" : "[T] DOMESTICAR", "gold", "hab:tame", 16);
+	return Y + H + 13;
 }
 
 // ---------- menú contextual ----------
 function hab_ctx_close() { global.hab.ctx = undefined; }
 function hab_grow_left(s) { return s < 60 ? string(ceil(s)) + " s" : (s < 3600 ? string(ceil(s / 60)) + " min" : string(ceil(s / 60) div 60) + " h " + string(ceil(s / 60) mod 60) + " min"); }
+/// Menú del objeto tocado: devuelve false si ahí no hay nada (entonces el clic alimenta)
 function hab_ctx_open(xx, yy) {
-	var h = PF.habitat, i, q = undefined, sd = PF.inventory.treeSeeds;
-	for (i = 0; i < array_length(h.crops) && q == undefined; i++) if (dist(h.crops[i].x, h.crops[i].y, xx, yy) < 32) q = { kind: "crop", o: h.crops[i], x: h.crops[i].x, y: h.crops[i].y, acts: [["Quitar", "del"]] };
+	var h = PF.habitat, i, o, q = undefined, sd = PF.inventory.treeSeeds, F = ST.habitatFauna, sX = habSnap(xx), sY = habSnap(yy);
+	for (i = 0; i < array_length(F) && q == undefined; i++) if (dist(F[i].x, F[i].y, xx, yy) < F[i].size + 22) q = { kind: "pet", o: F[i], x: F[i].x, y: F[i].y, acts: [] };
+	for (i = 0; i < array_length(h.crops) && q == undefined; i++) if (dist(h.crops[i].x, h.crops[i].y, xx, yy) < 28) q = { kind: "crop", o: h.crops[i], x: h.crops[i].x, y: h.crops[i].y, acts: [["Quitar", "del"]] };
+	for (i = 0; i < array_length(h.decors) && q == undefined; i++) if (dist(h.decors[i].x, h.decors[i].y, xx, yy) < 34) q = { kind: "decor", o: h.decors[i], x: h.decors[i].x, y: h.decors[i].y, acts: [["Guardar", "save"]] };
+	if (q == undefined) { o = habAt(h.walls, sX, sY); if (o != undefined) q = { kind: "wall", o: o, x: o.x, y: o.y, acts: [["Quitar", "save"]] }; }
 	if (q == undefined) { var s = hab_seed_at(xx, yy); if (s != undefined) q = { kind: "seed", o: s, x: s.x, y: s.y, acts: [["Quitar", "del"]] }; }
 	for (i = 0; i < array_length(h.trees) && q == undefined; i++) { var t = h.trees[i], g = t.growth;
-		if (abs(xx - t.x) < (g >= 100 ? 170 : (g >= 33.3 ? 110 : 60)) && yy - t.y > (g >= 100 ? -260 : -120) && yy - t.y < 60)
+		if (abs(xx - t.x) < (g >= 100 ? 70 : 40) && yy - t.y > (g >= 100 ? -190 : -90) && yy - t.y < 40)
 			q = { kind: "tree", o: t, x: xx, y: yy, acts: (g < 100 && sd > 0) ? [["Usar semilla (" + string(sd) + ")", "boost"], ["Mover", "move"]] : [["Mover", "move"]] }; }
-	if (q == undefined) { q = { kind: "free", o: undefined, x: xx, y: yy, acts: [["Cultivo", "crops"], ["Pasto", "grass"], ["Alimentar", "feed"]] }; if (sd > 0) array_push(q.acts, ["Árbol", "tree"]); }
+	for (i = 0; i < array_length(h.enclosures) && q == undefined; i++) { o = h.enclosures[i]; if (abs(dist(o.x, o.y, xx, yy) - o.radius) < 18) q = { kind: "pen", o: o, x: xx, y: yy, acts: [["Guardar", "save"]] }; }
+	if (q == undefined) { o = habAt(h.water, sX, sY); if (o != undefined) q = { kind: "water", o: o, x: sX, y: sY, acts: [["Quitar charco", "plot"]] }; }
+	if (q == undefined) { o = habAt(h.soil, sX, sY); if (o != undefined) { q = { kind: "soil", o: o, x: sX, y: sY, acts: [["Cultivo", "crops"], ["Pasto", "grass"]] }; if (sd > 0) array_push(q.acts, ["Árbol", "tree"]); array_push(q.acts, ["Quitar parcela", "plot"]); } }
+	if (q == undefined) return false;
 	global.hab.ctx = q; ST.habitatTrayOpen = false;
-	sfx_play("tab");
+	sfx_play("tab"); return true;
 }
 function hab_ctx_draw(vw, vh) {
 	var C = global.hab.ctx; if (C == undefined) return;
-	var xx = C.x - ST.habitatCam.x + vw / 2, yy = C.y - ST.habitatCam.y + vh / 2, o = C.o, ti = "Tierra libre", st = "", i;
+	var o = C.o, pet = C.kind == "pet", i, st = "", ti = "", df, A = C.acts;
+	if (pet) { if (array_get_index(ST.habitatFauna, o) < 0) { hab_ctx_close(); return; } C.x = o.x; C.y = o.y; }
+	var xx = C.x - ST.habitatCam.x + vw / 2, yy = C.y - ST.habitatCam.y + vh / 2;
 	if (ST.habitatTool != "interact" || xx < 0 || yy < 0 || xx > vw || yy > vh) { hab_ctx_close(); return; }
-	if (C.kind == "crop") { var df = habDef(global.HABITAT_CROPS_CATALOG, o.type) ?? global.HABITAT_CROPS_CATALOG[0]; ti = df.name;
-		st = o.growth >= 100 ? "Listo · tócalo para cosechar" : (o.growth < 5 ? "Recién plantado " : "Creciendo ") + string(floor(o.growth)) + "% · " + hab_grow_left((100 - o.growth) * df.growSec / 100); }
-	else if (C.kind == "seed") { ti = "Pasto " + global.GRASS[o.c][0]; st = hab_clock() - o.t < GRASS_MATURE ? "Brotando" : "Extendiéndose"; }
-	else if (C.kind == "tree") { ti = "Árbol"; st = o.growth >= 100 ? "Adulto" : (o.growth < 33.3 ? "Brote " : "Joven ") + string(floor(o.growth)) + "% · " + hab_grow_left((100 - o.growth) * TREE_SEC / 100); }
-	cv_font("ps2p", 8);
-	var w = 0, W = max(150, cv_measure_text(ti) + 56, st == "" ? 0 : cv_measure_text(st) + 24);
-	for (i = 0; i < array_length(C.acts); i++) w += cv_measure_text(C.acts[i][0]) + 27;
-	W = max(W, w + 17);
-	var H = 78 + (st == "" ? 0 : 14), X = round(clamp(xx - W / 2, 6, vw - W - 6)), Y = round(yy - H - 34 > 78 ? yy - H - 34 : min(vh - H - 6, yy + 34));
-	ui_btn(X, Y, W, H, "hab:none");
-	fill_r(X - 2, Y - 2, W + 4, H + 4, "#532991"); px_box(X, Y, W, H, "rgba(11,19,33,0.95)");
-	ui_text(ti, X + 11, Y + 12, "#f9f7fd", 8); hab_close_x(X + W - 30, Y + 3, "hab:ctxclose");
-	if (st != "") ui_text(st, X + 11, Y + 28, "#8cd9f8", 7);
-	cv_font("ps2p", 8); var px = X + 11;
-	for (i = 0; i < array_length(C.acts); i++) { cv_font("ps2p", 8); w = cv_measure_text(C.acts[i][0]) + 22; px_button(px, Y + H - 47, w, 36, C.acts[i][0], "#46217e", "#f9f7fd", "hab:ctx:" + C.acts[i][1]); px += w + 5; }
+	switch (C.kind) {
+		case "pet": ti = o.name; st = o.untamed ? "Cría salvaje · probabilidad " + string(hab_tame_chance(o)) + "% · intentos " + string(o.tameAttemptsLeft) : "Nivel " + string(o.level);
+			A = [["DAR " + string(comida_racion(o)) + " " + comida_nombre(comida_de(o)) + " · TIENES " + string(despensa_hay(comida_de(o))), "give"]];
+			if (o.untamed) { if (despensa_hay("dorado") > 0) array_push(A, ["Fruto Dorado (" + string(despensa_hay("dorado")) + ")", "gold"]); array_push(A, ["Domesticar", "tame"], ["Ver ficha", "ficha"]); } else array_push(A, ["Acariciar", "pat"], ["Ajustes", "ficha"]);
+			break;
+		case "crop": df = habDef(global.HABITAT_CROPS_CATALOG, o.type) ?? global.HABITAT_CROPS_CATALOG[0]; ti = df.name;
+			st = o.growth >= 100 ? "Listo · tócalo para cosechar" : ((o.growth < 5 && !(o[$ "brotada"] ?? false)) ? "Recién plantado " : "Creciendo ") + string(floor(o.growth)) + "% · " + hab_grow_left((100 - o.growth) * df.growSec / 100); break;
+		case "decor": df = habDef(global.HABITAT_DECORS, o.type); ti = df != undefined ? df.name : "Decoración"; break;
+		case "wall": ti = "Muro"; break;
+		case "pen": ti = "Corral"; break;
+		case "water": ti = "Charco"; break;
+		case "soil": ti = "Tierra arada"; break;
+		case "seed": ti = "Pasto " + global.GRASS[o.c][0]; st = hab_clock() - o.t < GRASS_MATURE ? "Brotando" : "Extendiéndose"; break;
+		case "tree": ti = "Árbol"; st = o.growth >= 100 ? "Adulto" : (o.growth < 33.3 ? "Brote " : "Joven ") + string(floor(o.growth)) + "% · " + hab_grow_left((100 - o.growth) * TREE_SEC / 100); break;
+	}
+	var n = array_length(A), w = 0, wa = [], W, H; cv_font("lilita", 14);
+	for (i = 0; i < n; i++) { wa[i] = max(74, cv_measure_text(tr(A[i][0])) + 24); if (!pet || i > 0) w += wa[i] + 8; }
+	if (pet) { W = max(310, w + 20); H = o.untamed ? 190 : 236; }
+	else { cv_font("lilita", 18); W = cv_measure_text(tr(ti)) + 64; cv_font("lilita", 13); W = max(170, W, st == "" ? 0 : cv_measure_text(tr(st)) + 32, w + 20); H = st == "" ? 92 : 110; }
+	W = min(W, vw - 12);
+	var X = round(clamp(xx - W / 2, 6, vw - W - 6)), arr = yy - H - (pet ? o.size + 26 : 34), Y = round(arr > 78 ? arr : min(vh - H - 8, yy + (pet ? o.size + 26 : 34))), by = Y + H - 50, px = X + 12;
+	if (pet) { cv_stroke_style("#ffd45e"); cv_line_width(3); cv_begin(); cv_ellipse(xx, yy + o.size * .8, o.size + 14, (o.size + 14) * .45, 0, 0, TAU); cv_stroke(); }
+	ui_btn(X, Y, W, H, "hab:none"); ui_mark("h_menu", X, Y, W, H);
+	cr_rrect(X - 3, Y - 3, W + 6, H + 6, 18, "#08040f"); cr_rrect(X, Y, W, H, 16, "#6b3fb0"); cr_rrect(X + 3, Y + 3, W - 6, H - 6, 13, "#1b1036");
+	hab_close_x(X + W - 34, Y + 7, "hab:ctxclose");
+	if (pet) {
+		cr_rrect(X + 12, Y + 12, 56, 56, 12, "#0c0616"); hab_pet_icon(o, X + 40, Y + 40, 48);
+		cr_text(ti, X + 78, Y + 24, "#ffffff", 17, "left", "middle"); cr_para(st, X + 78, Y + 38, "#8cd9f8", 12, W - 92, "lilita", 15);
+		var need = o.level * 60, full = o.level >= o.maxLevel, B = [["Vida", o.hp / o.maxHp, "#7dffc4", string(round(o.hp)) + "/" + string(o.maxHp)], ["XP", full ? 1 : o.xp / need, "#ffd45e", full ? "MÁX" : string(floor(o.xp)) + "/" + string(need)], ["Ánimo", o.happiness / 100, "#ff7ab8", string(round(o.happiness)) + "%"]], by0 = Y + 78;
+		for (i = 0; i < (o.untamed ? 1 : 3); i++) { cr_plain(B[i][0], X + 14, by0 + i * 19, "#c9b6e6", 12, "left", "middle", "lilita"); cr_bar(X + 66, by0 - 6 + i * 19, W - 142, 12, B[i][1], B[i][2]); cr_plain(B[i][3], X + W - 12, by0 + i * 19, "#c9b6e6", 12, "right", "middle", "lilita"); }
+		cr_btn(X + 12, by - 50, W - 24, 38, A[0][0], "mint", "hab:ctx:" + A[0][1], 14);
+	} else { cr_text(ti, X + 14, Y + 20, "#ffffff", 18, "left", "middle"); if (st != "") cr_plain(st, X + 14, Y + 43, "#8cd9f8", 13, "left", "middle", "lilita", W - 28); }
+	var k = (W - 24 - (w - 8)) / max(1, n - (pet ? 1 : 0));
+	for (i = pet ? 1 : 0; i < n; i++) { cr_btn(px, by, wa[i] + k, 36, A[i][0], "violet", "hab:ctx:" + A[i][1], 13); px += wa[i] + k + 8; }
 }
 function hab_ctx_action(a) {
 	var C = global.hab.ctx, h = PF.habitat, i; if (C == undefined) return;
 	switch (a) {
+		case "give": if (C.o.untamed) { ST.tameSel = C.o.id; hab_feed_wild(); } else hab_give(C.o); break;
+		case "gold": ST.tameSel = C.o.id; hab_feed_wild(true); break;
+		case "tame": ST.tameSel = C.o.id; hab_tame(); break;
+		case "pat": C.o.happiness = min(100, C.o.happiness + 18); C.o.anim.hitFlash = .2; hab_heart(C.o.x, C.o.y - 18, "♥ FELIZ!", "#ff8fa9", 1.1); sfx_play("bounce"); break;
+		case "ficha": ST.petSel = C.o.id; hab_ctx_close(); ST.habitatCat = "fauna"; ST.habitatTrayOpen = true; sfx_play("tab"); break;
+		case "plot": hab_ctx_close(); parc_quita(C.x, C.y); break;
+		case "save":
+			hab_ctx_close();
+			if (C.kind == "decor") { i = array_get_index(h.decors, C.o); if (i < 0) break; array_delete(h.decors, i, 1); PF.inventory.decors[$ C.o.type] = sget(PF.inventory.decors, C.o.type, 0) + 1; }
+			else if (C.kind == "wall") { i = array_get_index(h.walls, C.o); if (i < 0) break; array_delete(h.walls, i, 1); if (C.o.hp >= WALL_HP) ecoGrant("dna", WALL_COST, "wall-refund"); }
+			else { if (hab_wild_in(C.o) > 0) { pushToast("No puedes retirar el Corral mientras haya una cría salvaje dentro."); break; } i = array_get_index(h.enclosures, C.o); if (i < 0) break; array_delete(h.enclosures, i, 1); PF.inventory.enclosures++; }
+			saveProfile(); hab_changed(); sfx_play("bounce"); break;
 		case "del":
 			if (C.kind == "seed") hab_remove_seed(C.o);
 			else { i = array_get_index(h.crops, C.o); if (i >= 0) array_delete(h.crops, i, 1); saveProfile(); hab_changed(); sfx_play("bounce"); }
 			hab_ctx_close(); break;
 		case "boost": if (hab_tree_boost(C.o)) hab_ctx_open(C.x, C.y); break;
 		case "move": hab_ctx_close(); hab_open_sow("tree"); hab_tree_move_mode(C.o); break;
-		case "feed": hab_ctx_close(); hab_drop_food(C.x, C.y); break;
 		case "tree": hab_ctx_close(); hab_open_sow("tree"); hab_tree_plant_mode(); if (ST.habitatTool == "grass") hab_grass_tap(C.x, C.y); break;
 		case "crops":   // planta ya con las primeras semillas que haya
 			hab_ctx_close(); hab_open_sow("crops");
@@ -348,6 +366,7 @@ function habitat_action(parts) {
 	var a = parts[1], v = array_length(parts) > 2 ? parts[2] : "", inv = PF.inventory, p, df;
 	if (a == "none") return;
 	if (a == "ctx") { hab_ctx_action(v); return; }
+	if (string_pos("win", a) == 1 || string_pos("nest", a) == 1 && a != "nest") { hab_win_action(a, v); return; }
 	hab_ctx_close();
 	switch (a) {
 		case "exit": habitat_toggle(false); break;
@@ -355,10 +374,10 @@ function habitat_action(parts) {
 			if (ST.habitatCat == v && ST.habitatTrayOpen) { ST.habitatTrayOpen = false; sfx_play("pickup"); break; }
 			ST.habitatTrayOpen = true; ST.habitatCat = v;
 			var T = ST.habitatTool;
-			if ((v != "decor" && T == "place") || (v != "crops" && (T == "plant" || T == "grass")) || (v != "enclosure" && (T == "place_enclosure" || T == "wall"))) ST.habitatTool = "interact";
+			if ((v != "decor" && T == "place") || (v != "crops" && (T == "plant" || T == "grass" || T == "till" || T == "lake")) || (v != "enclosure" && (T == "place_enclosure" || T == "place_nest" || T == "wall"))) ST.habitatTool = "interact";
 			sfx_play("pickup"); break;
 		case "close": ST.habitatTrayOpen = false; sfx_play("pickup"); break;
-		case "shop": habitat_toggle(false); global.lab.tab = "shop"; break;
+		case "shop": habitat_toggle(false); global.lab.tab = "deco"; break;
 		case "feed": hab_drop_food(); break;
 		case "raid": hab_call_raid(); break;
 		case "erase": hab_set_tool(ST.habitatTool == "erase" ? "interact" : "erase"); break;
@@ -383,6 +402,24 @@ function habitat_action(parts) {
 		case "egg": hab_hatch(real(v)); break;
 		case "pet": if (real(v) < array_length(ST.habitatFauna)) ST.petSel = ST.habitatFauna[real(v)].id; sfx_play("pickup"); break;
 		case "tame": hab_tame(); break;
+		case "tameoff": ST.tameOff = hab_wild_ids(); global.tour.tame = false; sfx_play("tab"); break;
+		case "wfeed": hab_feed_wild(); break;
+		case "wgold": hab_feed_wild(true); break;
+		case "calm": p = hab_wild_target(); if (p != undefined) hab_calm(p); break;
+		case "ptab": ST.petTab = v; global.ui_scroll[$ "hab_ficha"] = 0; sfx_play("tab"); break;
+		case "give": hab_give(hab_sel_pet()); break;
+		case "adapt": hab_adapt(hab_sel_pet(), v); break;
+		case "keep": p = hab_sel_pet(); if (p != undefined && !p.untamed) almacen_guarda(p); break;
+		case "store": hab_win("store"); break;
+		case "breed": if (PF.habitat[$ "nido"] == undefined) pushToast("Coloca primero el Corral de Apareamiento (pestaña DEFENSA)."); else hab_win("breed"); break;
+		case "nest": if (PF.habitat[$ "nido"] != undefined) { hab_win("breed"); break; } hab_set_tool("place_nest"); pushToast("Toca el suelo donde quieres el corral."); break;
+		case "block":
+			if (parc_hay(v) <= 0 && !global.tut.active) {
+				if (global.tour.active) break;   // el recorrido guiado nunca gasta ADN
+				if (!parc_compra(v)) { pushToast("Necesitas " + string(global.HAB_BLOCK_PRICE[$ v]) + " ADN."); sfx_play("lose"); break; }
+				pushToast("+" + string(HAB_PACK) + " bloques de " + parc_nombre(v) + ".");
+			}
+			if (v != "soil") ST.waterKind = v; hab_set_tool(v == "soil" ? "till" : "lake"); break;
 		case "deploy":
 			p = hab_sel_pet(); if (p == undefined || p.untamed) break;
 			var n = 0; for (var i = 0, _q1 = ST.habitatFauna; i < array_length(_q1); i++) if (_q1[i].deployed) n++;
@@ -396,6 +433,7 @@ function habitat_action(parts) {
 function habitat_input() {
 	if (keyboard_check_pressed(ord("H"))) { habitat_toggle(!ST.habitatMode); return; }
 	if (!ST.habitatMode) return;
+	if (global.hab.win != undefined) { if (keyboard_check_pressed(vk_escape)) hab_win_action("winclose", ""); return; }
 	if (keyboard_check_pressed(ord("F"))) hab_drop_food();
 	if (keyboard_check_pressed(ord("T"))) hab_tame();
 	if (keyboard_check_pressed(vk_escape)) {

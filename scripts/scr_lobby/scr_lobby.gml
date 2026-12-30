@@ -1,6 +1,6 @@
 /// scr_lobby — Laboratorio (lobby) con la estructura y el tema "cr-theme" del original:
-/// barra superior (avatar, nivel, ADN, núcleos, hábitat, sonido, recorrido), navegación lateral de 6 pestañas
-/// (TIENDA, CÉLULA, PERSONAJE, JUGAR, ESCUADRÓN, MISIONES) y el contenido de cada pestaña (refreshLab del original).
+/// barra superior (avatar, nivel, ADN, núcleos, hábitat, sonido, recorrido), navegación lateral de 5 apartados
+/// (JUGAR, PERSONAJES, HÁBITAT, TIENDA, PREMIOS: global.LAB_HUBS, en scr_galeria) y el contenido de cada pestaña.
 /// La tienda y los cofres están en scr_tienda; el selector inicial, el manual y REINICIAR TODO, en scr_inicio.
 
 global.DIFF_LABEL = { normal: "NORMAL", hard: "DIFÍCIL", nightmare: "PESADILLA", extinction: "EXTINCIÓN" };
@@ -10,11 +10,6 @@ global.DIFF_TEXT = {
 	nightmare: "Rival muy agresivo. Invasores defienden el centro y otros merodean por el mapa. Recompensa: ADN x2.2",
 	extinction: "El reto máximo: el centro está fortificado y las hordas merodean antes de caer sobre las Madres. Recompensa: ADN x3"
 };
-global.LAB_TABS = [
-	{ id: "shop", label: "TIENDA", spr: "spr_ui_shop" }, { id: "locker", label: "CÉLULA", spr: "spr_ui_cell" },
-	{ id: "char", label: "PERSONAJE", spr: "spr_ui_char" }, { id: "play", label: "JUGAR", spr: "spr_ui_play" },
-	{ id: "squad", label: "ESCUADRÓN", spr: "spr_ui_squad" }, { id: "quests", label: "MISIONES", spr: "spr_ui_quest" }
-];
 global.EDITOR_CATS = [
 	{ id: "palette", label: "COLOR" }, { id: "patterns", label: "PATRÓN" }, { id: "eyes", label: "OJOS" }, { id: "mouths", label: "BOCA" },
 	{ id: "hats", label: "ACCESORIO" }, { id: "morphs", label: "MORFOLOGÍA" }, { id: "trails", label: "ESTELA" }
@@ -78,8 +73,15 @@ function lobby_draw() {
 	lab_nav(X + 3, bodyY + 3, 92, bodyH - 6);
 	var cx = X + 108, cy = bodyY + 9, cw = W - 108 - 12, ch = bodyH - 18;
 	if (L.tab != L.lastTab) { L.lastTab = L.tab; L.diffOpen = false; }
+	var HB = global.LAB_HUBS[lab_hub_de(L.tab)];
+	if (array_length(HB.tabs) > 1) { hub_tabs(cx, cy, cw, 36, HB.tabs, L.tab); cy += 46; ch -= 46; }
 	switch (L.tab) {
-		case "shop": shop_draw(cx, cy, cw, ch); break;
+		case "races": lab_tab_races(cx, cy, cw, ch); break;
+		case "coll": lab_tab_coll(cx, cy, cw, ch); break;
+		case "craft": lab_tab_craft(cx, cy, cw, ch); break;
+		case "deco": lab_tab_deco(cx, cy, cw, ch); break;
+		case "pets": lab_tab_pets(cx, cy, cw, ch); break;
+		case "shop": case "bank": shop_draw(cx, cy, cw, ch, L.tab == "bank"); break;
 		case "locker": lab_tab_locker(cx, cy, cw, ch); break;
 		case "char": lab_tab_char(cx, cy, cw, ch); break;
 		case "squad": lab_tab_squad(cx, cy, cw, ch); break;
@@ -120,7 +122,7 @@ function lab_topbar(X, Y, W, H) {
 	// hábitat, sonido y recorrido
 	var bx = X + W - 244;
 	cr_btn(bx, Y + 4, 40, 38, "", "pink", "lab:habitat", 10);
-	lab_spr("spr_cur_habitat", bx + 6, Y + 8, 28, lab_cur_frame());
+	lab_spr("spr_cur_habitat", bx + 6, Y + 8, 28, lab_cur_frame()); ui_mark("p_hab", bx, Y + 4, 40, 42);
 	cr_btn(bx + 48, Y + 7, 34, 32, "", "violet", "hud:mute", 10);
 	lab_speaker(bx + 65, Y + 23, global.audio_cfg.muted);
 	if (!ayuda_vista("lab")) cr_rrect(bx + 86, Y + 3, 42, 40, 10, cv_rgba(125, 255, 196, 0.25 + 0.25 * sin(current_time / 160)));
@@ -147,10 +149,10 @@ function lab_nav(X, Y, W, H) {
 	fill_r(X, Y, W, H, "#241046");
 	fill_r(X + W, Y, 5, H, "#4a2a8a");
 	fill_r(X + W + 5, Y, 2, H, CR_OL);
-	var n = array_length(global.LAB_TABS), ih = H / n;
+	var n = array_length(global.LAB_HUBS), ih = H / n, act = lab_hub_de(global.lab.tab);
 	for (var i = 0; i < n; i++) {
-		var T = global.LAB_TABS[i], iy = round(Y + i * ih), on = global.lab.tab == T.id;
-		var hov = ui_btn(X, iy, W, ih, "lab:tab:" + T.id);
+		var T = global.LAB_HUBS[i], iy = round(Y + i * ih), on = act == i;
+		var hov = ui_btn(X, iy, W, ih, "lab:tab:" + T.tabs[0][0]);
 		ui_mark("nav_" + T.id, X + 4, iy + 4, W - 8, ih - 8);
 		if (on) {
 			fill_r(X, iy, W, ceil(ih), "#4a2a8a");
@@ -162,7 +164,7 @@ function lab_nav(X, Y, W, H) {
 		var sz = on ? 32 : 28;
 		lab_spr(T.spr, X + W / 2 - sz / 2, iy + ih * 0.42 - sz / 2, sz);
 		cr_plain(T.label, X + W / 2, iy + ih * 0.42 + sz / 2 + 5, on ? "#7dffc4" : "#efe6ff", 7, "center", "top", "crs");
-		if (T.id == "shop") { var nb = shop_badge_count(); if (nb > 0) { cr_rrect(X + W - 24, iy + 6, 16, 16, 3, "#ff576d"); cr_plain(string(nb), X + W - 16, iy + 14, "#ffffff", 8, "center", "middle", "crs"); } }
+		if (T.id == "shop" || T.id == "quests") { var nb = T.id == "shop" ? shop_badge_count() : lab_ready_quests(); if (nb > 0) { cr_rrect(X + W - 24, iy + 6, 16, 16, 3, "#ff576d"); cr_plain(string(nb), X + W - 16, iy + 14, "#ffffff", 8, "center", "middle", "crs"); } }
 	}
 }
 
@@ -171,19 +173,17 @@ function lab_nav(X, Y, W, H) {
 // =====================================================================================
 function lab_tab_play(X, Y, W, H) {
 	var L = global.lab, T = current_time / 1000;
-	var sw = round(W * 0.47), sh = 162;
+	var sw = round(W * 0.47), sh = clamp(H, 162, 460);
 	ui_mark("escenario", X, Y, sw, sh);
 	// escenario con la célula
 	cr_rrect(X, Y, sw, sh, 10, CR_OL);
 	cr_rrect(X + 3, Y + 3, sw - 6, sh - 6, 8, "#cfc4ee");
 	cr_rrect(X + 6, Y + 6, sw - 12, sh - 12, 6, "#2b1559", "#1a0b2e");
-	var ps = 136, pxx = round(X + sw / 2 - ps / 2), pyy = Y + 13;
-	cr_rrect(pxx, pyy, ps, ps, 2, "#0d0a18");
-	var g = cv_radial(pxx + ps / 2, pyy + ps / 2, 4, pxx + ps / 2, pyy + ps / 2, ps * 0.6).add(0, "rgba(70,40,120,0.55)").add(1, "rgba(13,10,24,0)");
-	cv_fill_style(g); cv_fill_rect(pxx, pyy, ps, ps);
+	var ps = min(sw, sh) - 26, pxx = round(X + sw / 2 - ps / 2), pyy = round(Y + sh / 2 - ps / 2);
+	lab_agua(X + 6, Y + 6, sw - 12, sh - 12, T);
 	var M = ST.mouse, aim = point_direction(pxx + ps / 2, pyy + ps / 2, M.x, M.y);
 	ui_btn(pxx, pyy, ps, ps, "lab:poke");
-	drawPolishedPixelCell(pxx + ps / 2, pyy + ps / 2, 40, ST.custom, -degtorad(aim), T, { anim: ST.scopeAnim });
+	drawPolishedPixelCell(pxx + ps / 2, pyy + ps / 2 + round(sin(T * 2) * 3) * 2, clamp(ps * .24, 40, 92), ST.custom, -degtorad(aim), T, { anim: ST.scopeAnim });
 	cr_btn(X + sw - 46, Y + 10, 34, 32, "=", "violet", "lab:more", 14);
 	var rq = lab_ready_quests();
 	if (rq > 0) { cr_rrect(X + sw - 20, Y + 4, 16, 16, 8, "#ff576d"); cr_plain(string(rq), X + sw - 12, Y + 12, "#fff", 8, "center", "middle", "crs"); }
@@ -196,23 +196,24 @@ function lab_tab_play(X, Y, W, H) {
 	cr_rrect(rx, by, rw, 40, 9, CR_OL);
 	cr_rrect(rx + 3, by + 3, rw - 6, 34, 7, "#b98cff", "#7a3fe0");
 	cv_alpha(0.3); cr_rrect(rx + 3, by + 3, rw - 6, 15, 7, "#ffffff"); cv_alpha(1);
-	cr_text(R.name, rx + 12, by + 20, "#ffffff", 15, "left", "middle");
+	cr_text(R.name, rx + 12, by + 13, "#ffffff", 15, "left", "middle"); cr_plain(R.species, rx + 12, by + 27, "#efe6ff", 8, "left", "middle", "crs");
 	cv_font("lilita", 13); var bw = cv_measure_text(RO.name) + 16;
 	cr_rrect(rx + rw - bw - 10, by + 7, bw, 26, 8, CR_OL);
 	cr_text(RO.name, rx + rw - bw / 2 - 10, by + 20, "#7dffc4", 13, "center", "middle");
 	// JUGAR + JUGAR CON ALIADOS
-	var jy = Y + 92, jw = round(rw * 0.66);
+	var jy = Y + 122, jw = round(rw * 0.66);
 	cr_btn(rx, jy, jw, 56, "JUGAR", "mint", "lob:play", 22);
 	var ax = rx + jw + 8, aw = rw - jw - 8;
 	var ah = ui_btn(ax, jy, aw, 56, "lab:tab:squad");
 	ui_mark("aliados", ax, jy, aw, 56);
 	cr_rrect(ax, jy, aw, 56, 10, "#ff7ab8"); cr_rrect(ax + 3, jy + 3, aw - 6, 50, 8, ah ? "#4a1f5e" : "#3a1a6b");
 	cr_plain("⚑ JUGAR CON ALIADOS", ax + aw / 2, jy + 28, "#ff9ac9", 7, "center", "middle", "crs", aw - 10);
+	cr_btn(rx, Y + 78, rw, 34, "ESTADÍSTICAS Y HABILIDADES", "violet", "fic:abrir", 14);
 	// dificultad
-	var dy = Y + 184;
+	var dy = Y + 190;
 	cr_btn(rx, dy, rw, 34, "DIFICULTAD: " + global.DIFF_LABEL[$ ST.difficulty] + " ▾", "violet", "lab:diff", 13);
 	// nombre
-	var ny = Y + 232;
+	var ny = Y + 234;
 	ui_btn(rx, ny, rw, 34, "lab:name");
 	cr_rrect(rx, ny, rw, 34, 8, CR_OL);
 	cr_rrect(rx + 3, ny + 3, rw - 6, 28, 6, L.editName ? "#ffffff" : "#f4ecff");
@@ -235,6 +236,17 @@ function lab_tab_play(X, Y, W, H) {
 		cr_rrect(rx, oy + 150, rw, 58, 8, CR_OL); cr_rrect(rx + 3, oy + 153, rw - 6, 52, 6, "#1d0e36");
 		cr_para(global.DIFF_TEXT[$ tip], rx + 12, oy + 161, "#efe6ff", 8, rw - 24, "crs", 13);
 	}
+}
+/// Agua del Abismo detrás de la célula: sedimento, destellos y burbujas
+function lab_agua(X, Y, W, H, t) {
+	ui_clip_begin(X, Y, W, H);
+	cr_rrect(X, Y, W, H, 6, "#10233a", "#0b1220");
+	var g = cv_radial(X + W / 2, Y + H * .45, 6, X + W / 2, Y + H * .45, max(W, H) * .6).add(0, "rgba(60,140,190,.45)").add(1, "rgba(10,20,40,0)"); cv_fill_style(g); cv_fill_rect(X, Y, W, H);
+	var R = function(n) { return frac(abs(sin(n * 127.1) * 43758.5)); }, i, xx, yy;
+	for (i = 0; i < 34; i++) { var d = i mod 10 < 7 ? 1 : (i mod 10 < 9 ? 2 : 3); xx = (R(i) * W + t * (5 + d * 5) + sin(t + i) * 5) mod W; yy = (R(i + 60) * H + 4 * d * t) mod H; cv_alpha((d == 1 ? .32 : (d == 2 ? .5 : .65)) * (.6 + .4 * sin(t * 1.5 + i))); fill_r(X + floor(xx / 2) * 2, Y + floor(yy / 2) * 2, d > 2 ? 4 : 2, d > 2 ? 4 : 2, "#bef0ff"); }
+	for (i = 0; i < 7; i++) { xx = X + floor(((R(i + 7) * W + sin(t * .8 + i) * 16 + W) mod W) / 2) * 2; yy = Y + floor(((R(i + 31) * H - t * 9) mod H + H) mod H / 2) * 2; var c = i mod 2 ? "#ff8cc8" : "#5fffdc", al = .45 + .4 * sin(t * 2 + i * 2); cv_alpha(al * .35); fill_r(xx - 2, yy, 6, 2, c); fill_r(xx, yy - 2, 2, 6, c); cv_alpha(al); fill_r(xx, yy, 2, 2, c); }
+	for (var k = 0; k < 2; k++) for (i = 0; i < 4; i++) { var p = frac(t * .22 + i / 4 + k * .4), rr = 4 + (i mod 3) * 3; cv_alpha(min(1, p * 6) * (1 - p) * .8); ring_stroke(X + W * (k ? .84 : .15) + sin(p * 12.5 + i) * 9, Y + H * .97 - p * H * .8, rr, "#aaebff", 2); }
+	cv_alpha(1); ui_clip_end();
 }
 function lab_ready_quests() {
 	var n = 0;
@@ -698,6 +710,7 @@ function lab_modal_close() { global.lab.modal = undefined; sfx_play("menuClose")
 function lab_modal_draw(vw, vh) {
 	var Mo = global.lab.modal;
 	if (Mo == undefined) return;
+	if (Mo.kind == "ficha") { ficha_draw(vw, vh); return; }
 	cv_alpha(0.72); fill_r(0, 0, vw, vh, "#07030f"); cv_alpha(1);
 	ui_btn(0, 0, vw, vh, "mod:bg");
 	var D = Mo.data, bw = min(D[$ "w"] ?? 560, vw - 40), rc = D[$ "rc"] ?? "#b46cff", title = D[$ "title"] ?? "";
@@ -720,7 +733,7 @@ function lab_modal_body(Mo, X, Y, W, measure) {
 			if (!measure) {
 				cr_btn(X, yy, W, 40, "MANUAL DE CAMPO", "violet", "lab:guide", 12);
 				var nq = lab_ready_quests();
-				cr_btn(X, yy + 50, W, 40, "MISIONES" + (nq > 0 ? " (" + string(nq) + ")" : ""), "violet", "lab:tab:quests", 12);
+				cr_btn(X, yy + 50, W, 40, "PREMIOS" + (nq > 0 ? " (" + string(nq) + ")" : ""), "violet", "lab:tab:quests", 12);
 				var ab = sget(global.lab, "idiomas", false);
 				cr_btn(X, yy + 100, W, 40, "IDIOMA", "violet", "lab:idiomas", 12);
 				cr_plain(ab ? "▲" : "▼", X + W - 16, yy + 120, "#ffffff", 10, "right", "middle", "crs");
@@ -731,6 +744,7 @@ function lab_modal_body(Mo, X, Y, W, measure) {
 				cr_btn(X, yy + (ab ? 338 : 154), W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
 			}
 			return sget(global.lab, "idiomas", false) ? 374 : 190;
+		case "ver": return gal_previa(Mo, X, Y, W, measure);
 		case "rolestats":
 			if (!measure) {
 				var R = global.RACES[$ ST.inspectRace], RO = global.ROLES[$ ST.custom.role];
@@ -785,6 +799,8 @@ function lobby_action(parts) {
 	if (parts[0] == "mod") { if (parts[1] == "bg" || parts[1] == "close") lab_modal_close(); return; }
 	if (parts[0] == "shop" || parts[0] == "rev") { shop_action(parts); return; }
 	if (parts[0] == "hab") { habitat_action(parts); return; }
+	if (parts[0] == "fic") { ficha_action(parts); return; }
+	if (parts[0] == "gal") { gal_action(parts); return; }
 	if (parts[0] == "ini") { inicio_action(parts); return; }
 	if (parts[0] == "tour") { lab_tour_action(parts); return; }
 	if (L.editName && !(parts[0] == "lab" && parts[1] == "name")) lab_name_end();
@@ -844,7 +860,7 @@ function lobby_action(parts) {
 		case "rxclaim": claimRoleExtraQuest(ST.custom.role, parts[2]); break;
 		case "achclaim": claimAchievement(parts[2]); break;
 		case "habitat": habitat_open(); break;
-		case "tour": L.modal = undefined; lab_tour_start(); break;
+		case "tour": L.modal = undefined; lab_tour_start(true); break;
 		case "tutorial": L.modal = undefined; tutorial_start(); break;
 		case "guide": L.modal = undefined; guide_open(); break;
 		case "idiomas": L.idiomas = !sget(L, "idiomas", false); sfx_play("tab"); break;

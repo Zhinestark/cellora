@@ -4,7 +4,7 @@
 /// Una zona es "m:nombre" (rectángulo apuntado con ui_mark) o el principio de la acción de uno o varios botones.
 /// En los textos, *así* se resalta y [W] se dibuja como tecla.
 
-global.tour = { active: false, kind: "lab", i: 0, steps: [], ph: [], ops: [], hl: [], text: "", gate: false, wait: 0, ok: false, undo: undefined, t0: 0, top: false, placed: false, peek: false, goal: "", cur: undefined, act: undefined, base: [0, 0], card: [0, 0, 0, 0], tame: false, demo: false, lab_t: -1 };
+global.tour = { active: false, kind: "lab", i: 0, steps: [], ph: [], ops: [], hl: [], text: "", gate: false, wait: 0, ok: false, undo: undefined, t0: 0, top: false, placed: false, peek: false, goal: "", cur: undefined, act: undefined, base: [0, 0], card: [0, 0, 0, 0], tame: false, demo: false, lab_t: -1, menu: false, solo: false };
 
 /// Apunta dónde está una zona sin botón propio, para poder señalarla. sk: clave del panel con desplazamiento que la contiene
 function ui_mark(key, X, Y, W, H, sk = undefined) {
@@ -35,14 +35,23 @@ function tour_ver(z) {
 	if (d != 0) global.ui_scroll[$ R[5]] = max(0, ui_scroll_get(R[5]) + d);
 }
 
-function tour_nav(t) { return ["tap", "m:nav_" + t, "lab:tab:" + t]; }
+/// Abre una pestaña como lo haría el jugador: primero su apartado y, si no es la primera, la pestaña de arriba
+function tour_nav(t) {
+	return ["fn", method({ t: t }, function() {
+		var H = global.LAB_HUBS[lab_hub_de(t)], O = [["tap", "m:nav_" + H.id, "lab:tab:" + H.tabs[0][0]]];
+		if (H.tabs[0][0] != t) array_push(O, ["tap", "m:tab_" + t, "lab:tab:" + t]);
+		return O; })];
+}
 function tour_a_jugar() { if (global.lab.modal != undefined && global.lab.modal.kind == "rolestats") global.lab.modal = undefined; global.lab.tab = "play"; }
 function tour_pasos_lab() {
 	return [
 		{ ph: 0, t: "BIENVENIDO AL LABORATORIO", hl: ["m:perfil"], say: "Aquí preparas tu célula antes de cada partida. Yo toco los botones por ti y tú solo miras. Cuando sea *tu turno*, te aviso." },
 		{ ph: 1, t: "TU CÉLULA", hl: ["m:escenario"], say: "Esta es la pestaña *JUGAR*: tu célula, vista al microscopio.",
-			demo: [["move", "lab:poke"], ["gate"], ["say", "Arriba están su *nombre* y su *rol*. Para cambiarlos, abre la pestaña *PERSONAJE*."], ["hl", ["m:titulo"]], ["move", "m:titulo"]] },
-		{ ph: 1, t: "PERSONAJE: ORGANISMO", hl: ["m:nav_char"], say: "Abro la pestaña *PERSONAJE*, donde eliges *organismo* y *rol*.",
+			demo: [["move", "lab:poke"], ["gate"], ["say", "Arriba están su *nombre* y su *rol*. Para cambiarlos, abre *PERSONAJES*."], ["hl", ["m:titulo"]], ["move", "m:titulo"]] },
+		{ ph: 1, t: "TUS PERSONAJES", hl: ["m:nav_char"], say: "En *PERSONAJES* están todos los organismos del juego.",
+			demo: [["undo", tour_a_jugar], tour_nav("races"), ["hl", ["gal:usa:"]], ["say", "*ELEGIR* lo pone en tu célula. Los que faltan se consiguen con *cartas* en los cofres."], ["move", "gal:usa:"], ["gate"],
+				["hl", ["gal:col:"]], ["say", "Los *colores* son gratis para todos."], ["move", "gal:col:"], ["gate"], ["hl", ["gal:ver:r_"]], ["say", "*FICHA* enseña sus estadísticas, sus habilidades en movimiento y tus *builds*."], ["move", "gal:ver:r_"]] },
+		{ ph: 1, t: "ORGANISMO Y ROL", hl: ["m:nav_char"], say: "Abro *ROL Y NIVEL*, donde eliges *organismo* y *rol*.",
 			demo: [["undo", tour_a_jugar], tour_nav("char"), ["hl", ["lab:inspect:"]], ["say", "Cada *organismo* tiene su propia habilidad y sus propias estadísticas."], ["move", "lab:inspect:"], ["gate"],
 				["hl", ["m:c_hab"]], ["say", "Esta es su *habilidad especial*: la usarás con una tecla durante la partida."], ["move", "m:c_hab"], ["gate"],
 				["hl", ["m:c_barras"]], ["say", "Estas barras resumen qué tan fuerte es *con tu rol*: lo que sube se ve en verde y lo que baja, en rojo."], ["move", "m:c_barras"]] },
@@ -50,7 +59,7 @@ function tour_pasos_lab() {
 			goal: "Toca un organismo", watch: "lab:inspect:",
 			demo: [["fn", function() { var L = lab_owned_races(), r = L[0]; for (var i = 0; i < array_length(L); i++) if (L[i] != ST.inspectRace) { r = L[i]; break; } return [["tap", "lab:inspect:" + r, "lab:inspect:" + r]]; }]],
 			ok: "Mira cómo cambia su *habilidad* y sus barras. La ★ marca buena afinidad con tu rol; el número de un candado es su costo en *ADN*.", ok_hl: ["m:c_hab", "m:c_barras"] },
-		{ ph: 1, t: "ESTADÍSTICAS DEL ROL", hl: ["m:nav_char"], say: "Ahora los *roles*, en la misma pantalla de PERSONAJE.",
+		{ ph: 1, t: "ESTADÍSTICAS DEL ROL", hl: ["m:nav_char"], say: "Ahora los *roles*, en la misma pantalla.",
 			demo: [["undo", tour_a_jugar], tour_nav("char"), ["hl", ["m:c_barras"]], ["say", "Cada rol mueve tus barras: lo *verde* sube y lo *rojo* baja, con la misma escala que VEL, VID y ATQ. Toca un rol y mira cómo se mueven."], ["move", "m:c_barras"], ["gate"],
 				["hl", ["lab:rolestats"]], ["say", "Si quieres los valores exactos, pulso *NÚMEROS*…"], ["tap", "lab:rolestats", "lab:rolestats"],
 				["fn", function() {
@@ -73,18 +82,22 @@ function tour_pasos_lab() {
 		{ ph: 3, t: "ADN Y NÚCLEOS", hl: ["m:p_dna", "m:p_gem"], say: "Aquí está tu dinero.",
 			demo: [["say", "*ADN*: lo ganas jugando. Sirve para comprar y desbloquear organismos."], ["move", "m:p_dna"], ["gate"], ["say", "*NÚCLEOS*: la moneda especial de la tienda."], ["move", "m:p_gem"]] },
 		{ ph: 3, t: "LA TIENDA", hl: ["m:nav_shop"], say: "Voy a abrir la *TIENDA*.",
-			demo: [["undo", tour_a_jugar], tour_nav("shop"), ["say", "Aquí todo funciona con *cofres*: cuanto más raro el cofre, mejor el botín. Te enseño las secciones:"], ["fn", tour_tienda]] },
-		{ ph: 3, t: "MI CÉLULA", hl: ["m:nav_locker"], say: "Ahora, el *editor* de tu célula.",
+			demo: [["undo", tour_a_jugar], tour_nav("shop"), ["say", "Aquí todo funciona con *cofres*: cuanto más raro el cofre, mejor el botín. Te enseño las secciones:"], ["fn", tour_tienda], ["tap", "m:tab_bank", "lab:tab:bank"], ["fn", tour_tienda]] },
+		{ ph: 3, t: "TIENDA DEL HÁBITAT", hl: ["m:nav_deco"], say: "En *HÁBITAT* compras lo que pones en tu placa.",
+			demo: [["undo", tour_a_jugar], tour_nav("deco"), ["hl", ["gal:f:deco:"]], ["say", "*Cultivos*, *comida*, sustratos, pasto, tierra y líquidos, árboles y decoración."], ["move", "gal:f:deco:"], ["gate"], tour_nav("pets"), ["hl", ["m:tab_pets"]], ["say", "En *CRIATURAS* están los huevos de mascota y los objetos."], ["gate"], ["hl", ["m:p_hab"]], ["say", "Con la *flor* de arriba entras a tu hábitat."], ["move", "m:p_hab"]] },
+		{ ph: 3, t: "MI CÉLULA", hl: ["m:nav_char"], say: "Ahora, el *editor* de tu célula.",
 			demo: [["undo", tour_a_jugar], tour_nav("locker"), ["hl", ["lab:ecat:"]], ["say", "Cada categoría cambia una parte de tu célula. Pruebo algunas:"],
 				["fn", function() { var O = []; for (var i = 0; i < 4; i++) { var C = global.EDITOR_CATS[i], a = "lab:ecat:" + C.id;
 					array_push(O, ["say", "*" + C.label + "*: toca una opción de abajo y la verás aplicada al instante."], ["tap", a, a], ["hl", ["lab:ecat:", "lab:opt:", "m:editor"]], ["gate"]); } return O; }],
 				["say", "*ALEATORIO* prueba combinaciones al azar. Es solo estético: no cambia tus estadísticas."], ["hl", ["lab:random"]], ["move", "lab:random"]] },
-		{ ph: 3, t: "ESCUADRÓN", hl: ["m:nav_squad"], say: "Esta pestaña es tu *escuadrón*.",
-			demo: [["undo", tour_a_jugar], tour_nav("squad"), ["hl", ["m:nav_squad"]], ["say", "Aquí ves a tus *mascotas* y eliges las que te acompañan en la partida."]] },
-		{ ph: 4, t: "MISIONES DIARIAS", hl: ["m:nav_quests"], say: "En la pestaña *MISIONES* están las misiones diarias.",
+		{ ph: 3, t: "MI COLECCIÓN", hl: ["m:nav_char"], say: "Todo lo que has conseguido queda en *MI COLECCIÓN*.",
+			demo: [["undo", tour_a_jugar], tour_nav("coll"), ["hl", ["gal:f:coll:"]], ["say", "El corazón de una tarjeta la guarda en *DESEOS*. En *TALLER* canjeas tus repetidos."], ["move", "gal:f:coll:wish"]] },
+		{ ph: 3, t: "ESCUADRÓN", hl: ["m:tab_squad"], say: "Esta pestaña es tu *escuadrón*.",
+			demo: [["undo", tour_a_jugar], tour_nav("squad"), ["hl", ["lab:addbot"]], ["say", "Aquí sumas *aliados* de la IA y eliges su organismo y su rol."], ["move", "lab:addbot"]] },
+		{ ph: 4, t: "MISIONES DIARIAS", hl: ["m:nav_quests"], say: "En *PREMIOS* están las misiones diarias y los logros.",
 			demo: [["undo", tour_a_jugar], tour_nav("quests"), ["say", "Cada misión da una *recompensa* por jugar. Vuelve cada día por otras nuevas."], ["hl", ["m:misiones"]]] },
 		{ ph: 4, t: "¡LISTO!", hl: ["lob:play"], extra: ["TUTORIAL DE PARTIDA ▶", function() { tour_fin(true); tutorial_start(); }],
-			say: "Ya conoces el laboratorio. Este recorrido se repite cuando quieras desde el botón *? RECORRIDO* de arriba. Tu hábitat tiene el suyo: entra con el botón *HÁBITAT* y pulsa *? RECORRIDO* allí dentro. Lo siguiente es el *tutorial de partida*: es sin riesgo, aquí no puedes perder." }
+			say: "Ya conoces el laboratorio. Este recorrido se repite cuando quieras desde el botón *? RECORRIDO* de arriba. Tu hábitat tiene el suyo: entra con la *flor* de arriba y pulsa *? RECORRIDO* allí dentro. Lo siguiente es el *tutorial de partida*: es sin riesgo, aquí no puedes perder." }
 	];
 }
 /// Secciones que tiene hoy la tienda (MIS COFRES solo aparece si hay alguno)
@@ -110,14 +123,17 @@ function tour_pasos_hab() {
 			demo: [["move", "m:h_estado"], ["gate"], ["say", "*¡PARÁSITOS!* = ataque. Defiéndete con tus mascotas."], ["gate"], ["hl", ["hab:feed"]], ["say", "*ALIMENTAR* [F] : comida para tus mascotas."], ["tap", "hab:feed", "hab:feed"], ["gate"],
 				["say", "*TIENDA*: compra sin salir."], ["hl", ["hab:shop"]], ["move", "hab:shop"], ["gate"], ["say", "*OLEADA*: llama un ataque (2 núcleos)."], ["hl", ["hab:raid"]], ["move", "hab:raid"], ["gate"], ["say", "*QUITAR*: borra objetos."], ["hl", ["hab:erase"]], ["move", "hab:erase"], ["gate"]] },
 		{ ph: 3, t: "DOMESTICAR", hl: [], say: "Sale al meter una criatura *salvaje* en un Corral.",
-			demo: [["undo", function() { global.tour.tame = false; }], ["fn", function() { global.tour.tame = true; }], ["hl", ["m:h_doma"]], ["move", "m:h_doma"], ["gate"], ["say", "Baja su *SALUD* para subir la *PROB.* Tienes 5 intentos."], ["gate"], ["say", "Pulsa *DOMESTICAR* [T] ."], ["hl", ["hab:tame"]], ["move", "hab:tame"]] },
+			demo: [["undo", function() { global.tour.tame = false; }], ["fn", function() { global.tour.tame = true; }], ["hl", ["m:h_doma"]], ["move", "m:h_doma"], ["gate"], ["say", "Dale su *comida favorita* para subir la *PROB.* Tienes 5 intentos."], ["gate"], ["say", "Pulsa *DOMESTICAR* [T] ."], ["hl", ["hab:tame"]], ["move", "hab:tame"]] },
+		{ ph: 3, t: "ALIMENTAR Y FUERZA", hl: ["m:h_estado"], say: "Una salvaje o parásita *pura* conserva toda su fuerza si crece comiendo a los suyos. La comida normal la alimenta, pero no basta." },
+		{ ph: 3, t: "APAREAMIENTO", hl: ["m:h_estado"], say: "Coloca el *Corral de Apareamiento* (pestaña DEFENSA) y une dos adultas de la misma especie. La cría puede heredar sus habilidades." },
 		{ ph: 4, t: "VOLVER AL LABORATORIO", hl: ["hab:exit"], extra: ["VOLVER AL LAB ▶", function() { tour_fin(true); if (ST.habitatMode) habitat_toggle(false); }],
 			say: "Para salir usa el botón *VOLVER AL LAB* de arriba (o [Esc] ). Este recorrido se repite con *? RECORRIDO* cuando estés en el hábitat." }
 	];
 }
 
 // ---------- marcha ----------
-function lab_tour_start() {
+/// menu: abre la lista de temas en lugar de empezar por el primer paso
+function lab_tour_start(menu = false) {
 	var T = global.tour;
 	if (T.active || ST.mode != "lobby") return;
 	T.kind = ST.habitatMode ? "hab" : "lab";
@@ -125,10 +141,18 @@ function lab_tour_start() {
 	T.steps = T.kind == "hab" ? tour_pasos_hab() : tour_pasos_lab();
 	T.active = true; T.i = 0; T.t0 = current_time; T.undo = undefined; T.cur = undefined;
 	ayuda_guardar(T.kind);
+	T.solo = false; T.menu = false;
 	tour_mostrar();
+	if (menu) tour_menu();
+}
+/// Lista de temas: el recorrido completo o un solo paso
+function tour_menu() {
+	var T = global.tour;
+	tour_deshacer(); T.menu = true; T.hl = []; T.cur = undefined; T.act = undefined; T.ops = []; T.gate = false; T.tame = false;
+	if (T.kind == "lab") { global.lab.tab = "play"; global.lab.modal = undefined; }
 }
 function tour_deshacer() { var u = global.tour.undo; global.tour.undo = undefined; if (u != undefined) u(); }
-function tour_ir(i) { var T = global.tour; if (i >= array_length(T.steps)) { tour_fin(true); return; } T.i = max(0, i); tour_mostrar(); }
+function tour_ir(i) { var T = global.tour; if (T.solo && i > T.i) { T.solo = false; tour_menu(); return; } if (i >= array_length(T.steps)) { tour_fin(true); return; } T.i = max(0, i); tour_mostrar(); }
 function tour_mostrar() {
 	var T = global.tour, s = T.steps[T.i];
 	tour_deshacer();
@@ -148,7 +172,7 @@ function tour_exito() {
 /// Avisa de cada botón pulsado (por el jugador o por el cursor de la visita)
 function tour_pulsado(act) {
 	var T = global.tour;
-	if (!T.active || T.ok) return;
+	if (!T.active || T.ok || T.menu) return;
 	var w = T.steps[T.i][$ "watch"];
 	if (w != undefined && string_copy(act, 1, string_length(w)) == w) tour_exito();
 }
@@ -170,6 +194,7 @@ function tour_paso(dt) {
 	if (!T.active) return;
 	var enHab = sget(ST, "habitatMode", false);
 	if (ST.mode != "lobby" || global.tut.active || keyboard_check_pressed(vk_escape) || (current_time - T.t0 > 300 && enHab != (T.kind == "hab"))) { tour_fin(false); return; }
+	if (T.menu) return;
 	var s = T.steps[T.i], c = T.cur;
 	if (s[$ "poll"] != undefined && !T.ok) {
 		var d = dist(ST.habitatPlayer.x, ST.habitatPlayer.y, T.base[0], T.base[1]);
@@ -213,6 +238,8 @@ function lab_tour_action(parts) {
 	var s = T.steps[T.i];
 	switch (parts[1]) {
 		case "exit": tour_fin(false); break;
+		case "menu": tour_menu(); sfx_play("tab"); break;
+		case "tema": var te = real(parts[2]); T.menu = false; T.solo = false; T.i = 0; T.cur = undefined; if (te >= 0) { T.i = te; T.solo = true; } sfx_play("tab"); tour_mostrar(); break;
 		case "phase": var j = T.i; while (j < array_length(T.steps) && T.steps[j].ph <= s.ph) j++; tour_ir(j); break;
 		case "again": tour_mostrar(); break;
 		case "back": tour_ir(T.i - 1); break;
@@ -288,19 +315,20 @@ function tour_caja(X, Y, W, H, al = 0.97) {
 function lab_tour_draw(vw, vh) {
 	var T = global.tour;
 	if (!T.active) { tour_invitacion(vw, vh); return; }
+	if (T.menu) { tour_temas(vw, vh); return; }
 	var s = T.steps[T.i], hab = T.kind == "hab", i, col = (current_time div 300) mod 3 == 1 ? "#fff6c8" : "#ffd45e", first = undefined;
 	for (i = 0; i < array_length(T.hl); i++) { var R = tour_rect(T.hl[i]); if (R == undefined) continue;
 		if (first == undefined) first = R;
 		cv_stroke_style(col); cv_line_width(3); cv_stroke_rect(R[0] - 4.5, R[1] - 4.5, R[2] + 9, R[3] + 9); }
 	// tarjeta
 	var W = hab ? min(560, vw - 240) : min(520, floor(vw * 0.94)), px = hab ? 9 : 8.3, lh = hab ? 14.4 : 15, IW = W - 34, P = T.peek ? [] : tour_lineas(T.text, px, IW), goal = T.peek ? "" : T.goal, tp = hab ? 9.6 : 11.8;
-	var A = [["SALIR", "tour:exit", false, true, 0]], B = [["◀", "tour:back", false, T.i > 0, 0]], fin = T.i == array_length(T.steps) - 1;
-	if (!hab) array_push(A, ["SALTAR FASE ▶", "tour:phase", false, true, 0]);
+	var A = [["SALIR", "tour:exit", false, true, 0], ["TEMAS", "tour:menu", false, true, 0]], B = [["◀", "tour:back", false, T.i > 0 && !T.solo, 0]], fin = T.i == array_length(T.steps) - 1;
+	if (!hab && !T.solo) array_push(A, ["SALTAR FASE ▶", "tour:phase", false, true, 0]);
 	if (s[$ "demo"] != undefined || s[$ "goal"] != undefined) array_push(A, ["↻ REPETIR", "tour:again", false, true, 0]);
 	if (s[$ "goal"] != undefined && s[$ "demo"] != undefined && !T.ok && !T.demo) array_push(B, ["HAZLO POR MÍ", "tour:demo", false, true, 0]);
 	if (T.gate) array_push(B, ["SALTAR PASO ▶", "tour:skip", false, true, 0]);
 	if (s[$ "extra"] != undefined) array_push(B, [s.extra[0], "tour:extra", true, true, 0]);
-	array_push(B, [T.gate ? "CONTINUAR ▶" : (fin ? "TERMINAR ✓" : "SIGUIENTE ▶"), "tour:next", true, true, 0]);
+	array_push(B, [T.gate ? "CONTINUAR ▶" : (fin || T.solo ? "TERMINAR ✓" : "SIGUIENTE ▶"), "tour:next", true, true, 0]);
 	var gap = hab ? 5 : 8, pad = hab ? 10 : 15, H = pad * 2 + (hab ? 0 : 8 + gap + 10 + gap) + 14 + gap + array_length(P) * lh + (array_length(P) > 0 ? gap : 0) + (goal != "" ? 24 + gap : 0) + tour_botones(A, B, 0, 0, IW, true);
 	var X = hab ? 100 : round((vw - W) / 2), Y = hab ? 112 : (T.top ? 70 : vh - 82 - H);
 	if (!hab && T.place && first != undefined) {   // arriba o abajo, donde no tape lo que señala
@@ -329,6 +357,18 @@ function lab_tour_draw(vw, vh) {
 			cv_begin(); for (i = 0; i < 7; i++) { if (i == 0) cv_move(ox, oy); else cv_line(ox + V[i * 2] * 2.5, oy + V[i * 2 + 1] * 2.5); } cv_close();
 			cv_fill_style(q == 0 ? "rgba(0,0,0,.55)" : "#ffffff"); cv_fill(); if (q == 1) { cv_stroke_style("#05080e"); cv_line_width(3); cv_stroke(); } }
 	}
+}
+function tour_temas(vw, vh) {
+	var T = global.tour, n = array_length(T.steps), W = min(620, floor(vw * .94)), cols = W > 480 ? 3 : 2, g = 6, IW = W - 34, bw = floor((IW - (cols - 1) * g) / cols), filas = ceil((n + 1) / cols), bh = min(34, floor((vh - 170) / filas) - g), H = 15 + 12 + 8 + 20 + 8 + filas * (bh + g) + 8 + 27 + 15, X = round((vw - W) / 2), Y = round(max(8, vh / 2 - H / 2)), yy = Y + 15;
+	cv_alpha(.55); fill_r(0, 0, vw, vh, "#07030f"); cv_alpha(1); ui_btn(0, 0, vw, vh, "tour:none", false);
+	tour_caja(X, Y, W, H);
+	cr_plain("ELIGE UN TEMA", X + 17, yy + 5, "#8cd9f8", 7.4, "left", "middle", "ps2p"); yy += 20;
+	cr_plain("¿QUÉ QUIERES SABER?", X + 17, yy + 9, "#7dffc4", 11.8, "left", "middle", "ps2p"); yy += 28;
+	for (var i = -1; i < n; i++) { var k = i + 1, xx = X + 17 + (k mod cols) * (bw + g), y2 = yy + (k div cols) * (bh + g), hv = ui_btn(xx, y2, bw, bh, "tour:tema:" + string(i)), bg = i < 0 ? "#ffd45e" : "#321b55";
+		fill_r(xx, y2, bw, bh, "#0a0611"); fill_r(xx + 2, y2 + 2, bw - 4, bh - 4, hv ? mixHex(bg, "#ffffff", .2) : bg);
+		cr_plain(i < 0 ? "RECORRIDO COMPLETO" : T.steps[i].t, xx + bw / 2, y2 + bh / 2 + 1, i < 0 ? "#281b04" : "#e4d8f5", 7.4, "center", "middle", "ps2p", bw - 10); }
+	yy += filas * (bh + g) + 8;
+	tour_botones([["SALIR", "tour:exit", false, true, 0]], [], X + 17, yy, IW, false);
 }
 /// Primera visita: se ofrece, no se impone (una para el laboratorio y otra para el hábitat)
 function tour_invitacion(vw, vh) {

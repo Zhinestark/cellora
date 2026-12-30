@@ -144,7 +144,9 @@ function normalizeFaunaEntry(f) {
 	var maxLevel = petMax(df, isWild, domesticVariant);
 	var lvl = clamp(sget(f, "level", 1), 1, maxLevel);
 	var role = sget(f, "role", df.role);
-	var st = petPower(df, role, lvl, 0, domesticVariant);
+	var kinLost = sget(f, "kinLost", f[$ "preyXp"] == undefined && lvl > 1), bred = sget(f, "bred", false), adapt = adapt_limpia(sget(f, "adapt", undefined));
+	var spd0 = round((domesticVariant ? domesticVariantBase(df, role).speed : df.speed) * (1 + (lvl - 1) * 0.06));
+	var st = adapt_aplica(adapt, petStrength(df, role, lvl, domesticVariant, kinLost, bred), spd0);
 	var oldMax = sget(f, "maxHp", st.hp); if (oldMax <= 0) oldMax = st.hp;
 	var oldHp = sget(f, "hp", oldMax);
 	return {
@@ -154,10 +156,10 @@ function normalizeFaunaEntry(f) {
 		untamed: sget(f, "untamed", false),
 		tameAttemptsLeft: sget(f, "tameAttemptsLeft", 5),
 		level: lvl, xp: sget(f, "xp", 0), preyXp: sget(f, "preyXp", 0), fasting: sget(f, "fasting", false),
-		kinLost: sget(f, "kinLost", f[$ "preyXp"] == undefined && lvl > 1),
+		kinLost: kinLost, bred: bred, adapt: adapt, skills: is_array(f[$ "skills"]) ? f.skills : [], innate: is_array(f[$ "innate"]) ? f.innate : undefined,
 		hp: clamp(round(oldHp / max(1, oldMax) * st.hp), 1, st.hp),
 		maxHp: st.hp, atk: st.atk, kin: sget(f, "kin", 0),
-		spd: sget(f, "spd", round((domesticVariant ? domesticVariantBase(df, role).speed : df.speed) * (1 + (lvl - 1) * 0.06))),
+		spd: adapt_total(adapt) > 0 ? st.spd : sget(f, "spd", spd0),
 		deployed: sget(f, "untamed", false) ? false : sget(f, "deployed", false),
 		x: sget(f, "x", 0), y: sget(f, "y", 0)
 	};

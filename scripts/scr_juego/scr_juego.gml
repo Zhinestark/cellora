@@ -12,7 +12,7 @@ function juego_iniciar() {
 	audio_iniciar();
 	fog_init();
 	global.hudTick = 0;
-	global.selftest = -1; global.muestrario = undefined; global.prueba_tac = undefined; global.prueba_cup = undefined; global.cup_prueba = {}; global.estres = undefined; global.botones = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
+	global.selftest = -1; global.muestrario = undefined; global.prueba_tac = undefined; global.prueba_cup = undefined; global.prueba_fic = undefined; global.cup_prueba = {}; global.estres = undefined; global.botones = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;
 		if (parameter_string(i) == "-muestrario") { global.selftest = 0; global.muestrario = 0; }
@@ -25,6 +25,7 @@ function juego_iniciar() {
 		if (string_copy(parameter_string(i), 1, 8) == "-idioma=") idi = string_delete(parameter_string(i), 1, 8);
 		if (parameter_string(i) == "-tactil") { global.selftest = 0; global.prueba_tac = 0; }
 		if (parameter_string(i) == "-cupula") { global.selftest = 0; global.prueba_cup = 0; }
+		if (parameter_string(i) == "-ficha") { global.selftest = 0; global.prueba_fic = 0; }
 		if (parameter_string(i) == "-botones") { global.selftest = 0; botones_iniciar(); }
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
@@ -89,6 +90,7 @@ function juego_paso() {
 	audio_paso();
 	if (global.prueba_tac != undefined) tac_prueba_paso();
 	else if (global.prueba_cup != undefined) cupula_prueba_paso();
+	else if (global.prueba_fic != undefined) ficha_prueba_paso();
 	else if (global.ritmo != undefined) ritmo_paso();
 	else if (global.estres != undefined) estres_paso();
 	else if (global.botones != undefined) botones_paso();
@@ -106,7 +108,7 @@ function selftest_paso() {
 	if (f == 8) { screen_save("selftest_inicio.png"); PF.starter = global.lab_ini0 ?? "amoeba"; PF.raceCards[$ PF.starter] = 14; ST.inspectRace = ST.custom.race; }
 	if (f == 186) guide_open();
 	if (f == 194) { screen_save("selftest_guia.png"); lab_modal_close(); }
-	var shots = [[30, "play"], [60, "shop"], [90, "locker"], [120, "char"], [150, "squad"], [180, "quests"]];
+	var shots = [[30, "play"], [60, "shop"], [90, "locker"], [120, "char"], [150, "squad"], [180, "quests"], [40, "races"], [50, "bank"], [70, "pets"], [80, "coll"], [100, "craft"], [110, "deco"]];
 	for (var i = 0; i < array_length(shots); i++) {
 		if (f == shots[i][0] - 10) { global.lab.tab = shots[i][1]; if (shots[i][1] == "locker") global.lab.editorCat = "eyes"; }
 		if (f == shots[i][0]) screen_save("selftest_lab_" + shots[i][1] + ".png");
@@ -129,7 +131,7 @@ function selftest_paso() {
 		for (var w = 0, _q1 = ST.minions; w < array_length(_q1); w++) if (_q1[w].team == "ally") { recruitMinion(_q1[w], pq, "harvester"); break; }
 		global.sq_open = true;
 	}
-	if (f == 1190) { screen_save("selftest_hud_escuadron.png"); global.sq_open = false; global.hud_cfg_open = true; pq = runPlayer(); pq.role = "scout"; global.build_open = false; global.skl.hidden = true; }
+	if (f == 1190) { screen_save("selftest_hud_escuadron.png"); global.sq_open = false; global.hud_cfg_open = true; pq = runPlayer(); pq.role = "scout"; global.build_open = false; global.mob.open = false; }
 	if (f == 1220) { screen_save("selftest_hud_ajustes.png"); game_end(); }
 }
 function juego_dibujar() {

@@ -19,21 +19,17 @@ function hab_hover(i) { return round(sin(ST.timeElapsed * 2.6 + i * 1.9) * 5) - 
 
 // ---------- piezas ----------
 /// Las decoraciones están apoyadas en el suelo: flotar es solo de las células y criaturas
+function hab_decor_big(type) { return type == "adn" || type == "molino" || type == "farol" || type == "golgi" || type == "nido" || type == "sauce"; }
 function hab_decor_draw(type, xx, yy) {
-	var s = asset_get_index("spr_hab_" + type);
+	var s = asset_get_index("spr_hab_" + type), big = hab_decor_big(type);
 	if (s < 0) return;
 	hab_oval("rgba(0,6,16,.3)", xx, yy + 14, 38, 9);
 	var f = floor((ST.timeElapsed / 1.32 + abs(xx * 7 + yy * 13) * 0.0013) * 12) mod 12;
-	cv_draw_sprite(s, f, round(xx - 48), round(yy - 90), 96, 112);
-}
-function hab_crop_draw(c) {
-	var ty = (c.type == "protein" || c.type == "solar") ? c.type : "glucose", stg = c.growth >= 100 ? 2 : (c.growth >= 50 ? 1 : 0);
-	hab_oval("rgba(0,6,16,.35)", c.x, c.y + 18, 28, 8);
-	cv_draw_sprite(asset_get_index("spr_hab_" + ty + string(stg)), floor(ST.timeElapsed / 0.22 + abs(c.x) * 0.05) mod 12, round(c.x - 40), round(c.y - 68), 80, 80);
+	if (big) cv_draw_sprite(s, f, round(xx - 64), round(yy - 114), 128, 128); else cv_draw_sprite(s, f, round(xx - 48), round(yy - 90), 96, 112);
 }
 function decor_icon_draw(item, cx, cy, S) {
 	var s = asset_get_index("spr_hab_" + item.id);
-	if (s >= 0) cv_draw_sprite(s, 0, round(cx - S * 24 / 56), round(cy - S / 2), S * 48 / 56, S);
+	if (s >= 0) { if (hab_decor_big(item.id)) cv_draw_sprite(s, 0, round(cx - S / 2), round(cy - S / 2), S, S); else cv_draw_sprite(s, 0, round(cx - S * 24 / 56), round(cy - S / 2), S * 48 / 56, S); }
 	else cv_draw_sprite(pixIconSprite("decor_" + item.id, item.color, item.accent), 0, cx - S / 2, cy - S / 2, S, S);
 }
 function hab_tree_draw(t) { var px = hab_tree_px(t); cv_draw_sprite(spr_hab_tree, floor(ST.timeElapsed / 0.22) mod 12, round(t.x - 167 * px), round(t.y - 194 * px), 333 * px, 307 * px); }
@@ -87,7 +83,7 @@ function hab_enclosure_draw(E) {
 		fill_r(px - 8, py - 16, 16, 20, "#2f93cf"); fill_r(px - 4, py - 16, 8, 24, "#2f93cf");
 		fill_r(px - 8, py - 16, 8, 12, "#8cd9f8"); fill_r(px - 8, py - 16, 4, 4, "#e1f8ff");
 	}
-	px_text("CORRAL AISLAMIENTO", xx, yy - r - 28, "#bfeeff", 8, 2);
+	px_text("CORRAL " + string(hab_wild_in(E)) + "/" + string(CORRAL_MAX), xx, yy - r - 28, "#bfeeff", 8, 2);
 }
 
 // ---------- terreno ----------
@@ -174,7 +170,7 @@ function hab_grass_draw(R) {
 	if (sg != G.stamp) {
 		var n = floor(R * 2 / GRASS_CELL) + 1;
 		G.stamp = sg; G.n = n; G.heap = []; G.at = array_create(n * n, 9000000000000); G.block = array_create(n * n, false); G.cells = []; G.young = 0; G.grown = 0;
-		hab_grass_block(G, R, ad, 600, 370, 40); hab_grass_block(G, R, h.decors, 48, 48, 0); hab_grass_block(G, R, h.crops, 30, 30, 0);
+		hab_grass_block(G, R, ad, 600, 370, 40); hab_grass_block(G, R, h.decors, 48, 48, 0); hab_grass_block(G, R, h.crops, 40, 40, 9); hab_grass_block(G, R, h.soil, 40, 40, 9); hab_grass_block(G, R, h.water, 40, 40, 9);
 		hab_grass_block(G, R, h.walls, 30, 30, 0); hab_grass_block(G, R, h.enclosures, 0, 0, 0);
 		var sz = ceil(R);
 		if (G.layer != undefined && G.layer.w != sz) { if (surface_exists(G.layer.surf)) surface_free(G.layer.surf); G.layer = undefined; }
@@ -283,7 +279,7 @@ function hab_depth(e, r, hab) {
 }
 function hab_hop_begin(e, foot, hab) { var hp = hopOf(e, hab); cv_save(); cv_translate(e.x, foot - hp.z); cv_scale(hp.sx, hp.sy); cv_translate(-e.x, -foot); }
 function hab_pet_draw(f, i) {
-	cv_save(); cv_translate(0, hab_hover(i + 1) - hopOf(f, 1).z); drawHabitatFauna(f, ST.timeElapsed); cv_restore();
+	hab_pet_cuerpo(f, i + 1);
 	var rl = global.PET_ROLES[$ f.role] ?? global.PET_ROLES.defender, stg = petStage(f.level, f.maxLevel).name, lv = " Nv." + string(f.level) + "/" + string(f.maxLevel);
 	px_text(f.untamed ? "SALVAJE · " + stg + lv + " · INTENTOS " + string(f.tameAttemptsLeft) + "/5" : "[" + rl.tag + "] " + stg + lv, round(f.x), round(f.y - f.size - 12), f.untamed ? "#ff576d" : rl.color, 7, 1);
 	if (f.hp < f.maxHp || f.untamed) {
@@ -304,8 +300,9 @@ function hab_item(q) {
 		case 3: hab_wall_draw(o); break;
 		case 4: hab_food_draw(o); break;
 		case 5: hab_pet_draw(o, q.i); break;
-		case 6: hab_hop_begin(o, o.y + o.size, 2); drawHabitatParasite(o, ST.timeElapsed); cv_restore(); break;
-		case 7: fill_r(round(o.x - 5), round(o.y - 5), 10, 10, "#080e10"); fill_r(round(o.x - 3), round(o.y - 3), 6, 6, o.color); break;
+		case 6: hab_hop_begin(o, o.y + o.size, 2); hab_parasite_draw(o); cv_restore(); break;
+		case 7: hab_bolt_draw(o); break;
+		case 10: nido_dibujar(o); break;
 		case 8: hab_hop_begin(o, o.y + o.radius, 1); drawPolishedPixelCell(o.x, o.y + hab_hover(0), o.radius, ST.custom, o.angle, ST.timeElapsed, { anim: o.anim }); cv_restore(); break;
 		case 9: hab_tree_front(o, q.i); break;
 	}
@@ -338,14 +335,24 @@ function hab_scene(vw, vh) {
 	array_sort(T, function(a, b) { return sign(a.y - b.y); });
 	perf("");
 	fill_r(0, 0, vw, vh, th.bg);
-	cv_save(); cv_translate(round(vw / 2 - cam.x), round(vh / 2 - cam.y));
+	var sk = global.habfx.shake;
+	cv_save(); cv_translate(round(vw / 2 - cam.x + (random(1) - .5) * sk), round(vh / 2 - cam.y + (random(1) - .5) * sk));
 	hab_ground(ti, vx - 4, vy - 4, vw + 8, vh + 8);
 	for (i = 0; i < array_length(T); i++) if (T[i].growth >= 100) hab_zone(T[i], ti);
+	parcelas_dibujar(ti, th, vx, vy, vw, vh);
 	perf("h:suelo");
 	hab_grass_draw(R);
 	perf("h:pasto");
 	for (i = 0; i < array_length(T); i++) if (T[i].growth >= 100) hab_roots(T[i]);
+	// los cultivos son bajos: van en la capa del suelo y nunca tapan a la célula; los que quedan tras un árbol, debajo de él
+	var S1 = [], S2 = [];
+	for (i = 0; i < array_length(h.crops); i++) { o = h.crops[i]; if (hab_seen(o.x, o.y, 100)) array_push(hab_behind_adult(o) ? S1 : S2, o); }
+	var porY = function(a, b) { return sign(a.y - b.y); };
+	array_sort(S1, porY); array_sort(S2, porY);
+	for (i = 0; i < array_length(S1); i++) hab_crop_draw(S1[i]);
 	for (i = 0; i < array_length(T); i++) if (hab_seen(T[i].x, T[i].y - 60, 640)) hab_tree_draw(T[i]);
+	for (i = 0; i < array_length(S2); i++) hab_crop_draw(S2[i]);
+	brotes_dibujar();
 	for (i = 0; i < array_length(ST.habitatBubbles); i++) { o = ST.habitatBubbles[i];
 		cv_alpha(clamp(o.life / o.maxLife, 0, 1) * 0.65); cv_stroke_style("#bce7fb"); cv_line_width(2); cv_stroke_rect(round(o.x - o.size / 2), round(o.y - o.size / 2), o.size, o.size); }
 	cv_alpha(1);
@@ -353,11 +360,12 @@ function hab_scene(vw, vh) {
 	var F = ST.habitatFauna, A = ST.habitatParasites, M = [P], Q = [];
 	for (i = 0; i < array_length(F); i++) array_push(M, F[i]);
 	for (i = 0; i < array_length(A); i++) array_push(M, A[i]);
-	for (i = 0; i < array_length(M); i++) { o = M[i]; if (!hab_behind_adult(o)) { var sr = o[$ "radius"] ?? o.size; hab_oval("rgba(0,4,12,.42)", o.x, o.y + sr * 1.55, sr * 0.8, sr * 0.26); } }
+	habfx_manchas();
+	for (i = 0; i < array_length(M); i++) { o = M[i]; if (!hab_behind_adult(o) && !(o != P && o[$ "untamed"] != undefined && parc_tipo(o.x, o.y + o.size * .35) > 1)) { var sr = o[$ "radius"] ?? o.size; hab_oval("rgba(0,4,12,.42)", o.x, o.y + sr * 1.55, sr * 0.8, sr * 0.26); } }
 	hab_wake(M);
-	for (i = 0; i < array_length(h.decors); i++) { o = h.decors[i]; if (hab_seen(o.x, o.y, 110)) array_push(Q, { k: 0, o: o, y: o.y + 7, half: 34, tall: o.type == "stone" ? 55 : 85 }); }
+	for (i = 0; i < array_length(h.decors); i++) { o = h.decors[i]; if (hab_seen(o.x, o.y, 140)) { var dh = global.DECOR_HEIGHT[$ o.type]; array_push(Q, { k: 0, o: o, y: o.y + 7, half: 34, tall: is_array(dh) ? dh[0] : 85 }); } }
+	if (h[$ "nido"] != undefined && hab_seen(h.nido.x, h.nido.y, 220)) array_push(Q, { k: 10, o: h.nido, y: h.nido.y - 20, half: 0, tall: 0 });
 	for (i = 0; i < array_length(h.enclosures); i++) { o = h.enclosures[i]; if (hab_seen(o.x, o.y, o.radius + 50)) array_push(Q, { k: 1, o: o, y: o.y - 20, half: 0, tall: 0 }); }
-	for (i = 0; i < array_length(h.crops); i++) { o = h.crops[i]; if (hab_seen(o.x, o.y, 80)) array_push(Q, { k: 2, o: o, y: o.y + 12, half: 0, tall: 0 }); }
 	for (i = 0; i < array_length(h.walls); i++) { o = h.walls[i]; if (hab_seen(o.x, o.y, 50)) array_push(Q, { k: 3, o: o, y: o.y + 7, half: 19, tall: 34 }); }
 	for (i = 0; i < array_length(ST.habitatFood); i++) { o = ST.habitatFood[i]; if (hab_seen(o.x, o.y, 20)) array_push(Q, { k: 4, o: o, y: o.y + 6, half: 0, tall: 0 }); }
 	for (i = 0; i < array_length(F); i++) { o = F[i]; var dz = hab_depth(o, o.size, 1); if (hab_seen(o.x, o.y, 200)) array_push(Q, { k: 5, o: o, i: i, y: dz, half: 0, tall: 0 }); }
@@ -376,6 +384,7 @@ function hab_scene(vw, vh) {
 		cv_alpha(1); perf("h:pieza " + string(q.k)); }
 	for (i = 0; i < array_length(T); i++) if (T[i].growth >= 100 && hab_seen(T[i].x, T[i].y - 300, 420)) hab_spores(T[i]);
 	hab_air(vx, vy, vw, vh, th);
+	habfx_dibujar(); hab_life_draw(vw, vh);
 	perf("h:aire");
 	hab_vision(P, vx, vy, vw, vh);
 	hab_border(R, MARGEN_HUD + 60, th.rim);
@@ -385,9 +394,9 @@ function hab_scene(vw, vh) {
 	// fantasma de colocación
 	var tool = ST.habitatTool;
 	if (tool != "interact" && tool != "grass") {
-		var wx = hab_wx(ST.mouse.x), wy = hab_wy(ST.mouse.y), gr = tool == "place_enclosure" ? global.HABITAT_ENCLOSURE_DEF.radius : 24;
+		var wx = hab_wx(ST.mouse.x), wy = hab_wy(ST.mouse.y), gr = (tool == "place_enclosure" || tool == "place_nest") ? global.HABITAT_ENCLOSURE_DEF.radius : 24;
 		cv_stroke_style((tool != "erase" && habDist(wx, wy) <= R - gr - 12) ? "#4ddb8f" : "#ff576d"); cv_line_width(3); cv_line_dash([8, 6]);
-		cv_begin(); if (tool == "place_enclosure") cv_arc(wx, wy, gr, 0, TAU); else cv_rect(habSnap(wx) - 20, habSnap(wy) - 20, 40, 40);
+		cv_begin(); if (tool == "place_enclosure" || tool == "place_nest") cv_arc(wx, wy, gr, 0, TAU); else cv_rect(habSnap(wx) - 20, habSnap(wy) - 20, 40, 40);
 		cv_stroke(); cv_line_dash([]);
 	}
 	cv_restore();

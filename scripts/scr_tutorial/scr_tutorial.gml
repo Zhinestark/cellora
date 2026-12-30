@@ -41,7 +41,7 @@ function tut_pasos() {
 			start: function(T, p) { T.base.dash = T.ev.dash; }, prog: function(T, p) { return T.ev.dash - T.base.dash; } },
 		{ t: "TU PODER", hint: "Toca el botón que brilla", keys: ["ESPACIO"], gate: "skill", hl: "act:skill",
 			start: function(T, p) { T.base.skill = T.ev.skill; }, prog: function(T, p) { return T.ev.skill > T.base.skill ? 1 : 0; } },
-		{ t: "MEJÓRATE", hint: "Toca una mejora", keys: ["V"], gate: "lvl", hl: "skl",
+		{ t: "MEJÓRATE", hint: "Toca la mejora que brilla", keys: ["B"], gate: "lvl", hl: "skl",
 			start: function(T, p) { if (ST.run.skillPoints <= 0) { ST.run.xp = max(ST.run.xp, ST.run.need - 1); gainXp(p, 1, p.role); } T.base.sp = ST.run.skillPoints; },
 			prog: function(T, p) { return ST.run.skillPoints < T.base.sp ? 1 : 0; } },
 		// el paso propio de cada rol: cada uno aprende su trabajo
@@ -220,7 +220,7 @@ function tut_prueba_paso() {
 		case "¡DISPARA!": case "¡UN INVASOR!": V = tut_vivos(s.t == "¡DISPARA!" ? T.mobs : T.inv); for (i = 0; i < array_length(V); i++) damageMob(V[i], 40, p); break;
 		case "ACELERA": triggerDash(p); break;
 		case "TU PODER": activateRacialSkill(p); break;
-		case "MEJÓRATE": runBuySkill("st_hp"); break;
+		case "MEJÓRATE": mob_compra(plan_mejor()); break;
 		case "ALMACÉN": case "TORRE": var ty = s.t == "TORRE" ? "turret" : "warehouse";
 			if (P.n mod 20 == 0) { if (ST.placingOrganType == undefined) selectOrganToPlace(ty); var an = P.n / 20 * 0.9; here(p, cos(an) * 190, sin(an) * 190); placeOrganAt(p); } break;
 		case "BALIZA": case "NODO": if (P.n mod 20 == 0) { if (ST.placingRoleTool == undefined) pressRoleToolButton(p); here(p, 90, -60 - P.n mod 100); placeRoleToolAt(p); } break;

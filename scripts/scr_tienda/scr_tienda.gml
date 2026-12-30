@@ -558,14 +558,14 @@ function pack_card(X, Y, W, H, rc, spr, big, sub, label, style, tag, act) {
 	cr_btn(X + 8, Y + H - 40, W - 16, 30, label, style, act, 11);
 }
 
-function shop_draw(X, Y, W, H) {
-	cr_text("★ TIENDA", X + 4, Y + 18, "#ffd45e", 16, "left", "middle");
-	cr_btn(X + W - 104, Y + 3, 100, 30, "♥ DONAR", "pink", "shop:donate", 11);
-	var sy = Y + 44, sh = H - 44, sc = ui_scroll_get("shop");
+/// COFRES (ofertas, los tuyos y los de cada categoría) o, con banco, NÚCLEOS Y ADN
+function shop_draw(X, Y, W, H, banco = false) {
+	var key = banco ? "bank" : "shop", sy = Y, sh = H, sc = ui_scroll_get(key), pH = 168;
 	ui_clip_begin(X - 2, sy, W + 4, sh);
 	var yy = sy - sc, cw = W - 14, gap = 12, cardW = floor((cw - 3 * gap) / 4), cardH = 232;
 	var s0 = shopState();
 	global.shop_secs = [];   // secciones dibujadas y su altura, para el recorrido
+	if (!banco) {
 	// 1. Ofertas diarias
 	shop_section(X, yy, cw, "OFERTAS DIARIAS", "#f3c349", "RENUEVA EN " + shop_fmt(shop_ms_to_midnight())); yy += 38;
 	chest_card(X, yy, cardW, cardH, "habitat", 0, "free", 0);
@@ -599,34 +599,30 @@ function shop_draw(X, Y, W, H) {
 	yy += 38;
 	for (var r = 0; r < 3; r++) chest_card(X + r * (c3 + gap), yy, c3, cardH, global.shopCat, global.SHOP_TIERS[r], "buy", 0);
 	yy += cardH + 18;
-	// 4. Taller
-	shop_section(X, yy, cw, "TALLER", "#8cd9f8", "CANJEA TUS REPETIDOS"); yy += 38;
-	var pH = 168;
-	pack_card(X, yy, cardW, pH, "#b092f7", "spr_ico_palette", string(sget(PF, "cosmeticShards", 0)), "FRAG. COSMÉTICOS", "CANJEAR SKIN", "violet", "", "shop:redeem");
-	pack_card(X + cardW + gap, yy, cardW, pH, "#8cd9f8", "spr_ico_cog", string(sget(PF, "techComponents", 0)), "COMP. TECNOLÓGICOS", "FABRICAR INY · " + string(global.PARTS_PER_INY), "gold", "", "shop:craft");
-	yy += pH + 18;
-	// 5. ADN
+	} else {
+	// 4. ADN
 	shop_section(X, yy, cw, "ADN", "#4ddb8f", global.SHOP_CONFIG.testMode ? "CANJE O COMPRA · MODO PRUEBA" : "CANJE O COMPRA"); yy += 38;
 	for (var a = 0; a < array_length(global.ADN_PACKS); a++) { var p = global.ADN_PACKS[a];
 		pack_card(X + a * (cardW + gap), yy, cardW, pH, "#4ddb8f", "spr_cur_dna", "+" + string(p.dna), "ADN", "◆ " + string(p.gems), "violet", p.tag, "shop:adn:" + string(a)); }
 	for (var ac = 0; ac < array_length(global.ADN_CASH_PACKS); ac++) { var cp = global.ADN_CASH_PACKS[ac];
 		pack_card(X + (ac + array_length(global.ADN_PACKS)) * (cardW + gap), yy, cardW, pH, "#4ddb8f", "spr_cur_dna", "+" + string(cp.dna), "ADN", global.SHOP_CONFIG.testMode ? cp.price : "NO DISPONIBLE", "gold", cp.tag, "shop:dnacash:" + string(ac)); }
 	yy += pH + 18;
-	// 6. Núcleos
+	// 5. Núcleos
 	shop_section(X, yy, cw, "NÚCLEOS", "#8cd9f8", global.SHOP_CONFIG.testMode ? "COMPRA DE NÚCLEOS · MODO PRUEBA" : "COMPRA DE NÚCLEOS"); yy += 38;
 	for (var g = 0; g < array_length(global.GEM_PACKS); g++) { var gp = global.GEM_PACKS[g];
 		pack_card(X + g * (cardW + gap), yy, cardW, pH, "#8cd9f8", "spr_cur_gem", string(gp.gems), "NÚCLEOS", global.SHOP_CONFIG.testMode ? gp.price : "NO DISPONIBLE", "gold", gp.tag, "shop:gems:" + string(g)); }
 	yy += pH + 18;
-	// 7. Donar
+	// 6. Donar
 	shop_section(X, yy, cw, "APOYA EL JUEGO", "#ff8fa9", ""); yy += 38;
 	cr_card(X, yy, cw, 70);
 	cr_text("♥", X + 34, yy + 35, "#ff7ab8", 26, "center", "middle");
 	cr_para("¿Te gusta CELLORA? Con tu donación seguimos creando criaturas, mapas y mejoras.", X + 62, yy + 22, "#efe6ff", 8, cw - 200, "crs", 13);
 	cr_btn(X + cw - 124, yy + 18, 110, 32, "♥ DONAR", "pink", "shop:donate", 11);
 	yy += 84;
-	for (var q = 0, SS = global.shop_secs, sn = array_length(SS); q < sn; q++) ui_mark("sec_" + string(q), X + 4, SS[q][1] + 4, cw - 8, (q + 1 < sn ? SS[q + 1][1] - 18 : yy - 14) - SS[q][1] - 4, "shop");
+	}
+	for (var q = 0, SS = global.shop_secs, sn = array_length(SS); q < sn; q++) ui_mark("sec_" + string(q), X + 4, SS[q][1] + 4, cw - 8, (q + 1 < sn ? SS[q + 1][1] - 18 : yy - 14) - SS[q][1] - 4, key);
 	ui_clip_end();
-	ui_scroll_update("shop", X, sy, W, sh, yy - (sy - sc));
+	ui_scroll_update(key, X, sy, W, sh, yy - (sy - sc));
 	var unused = s0;
 }
 

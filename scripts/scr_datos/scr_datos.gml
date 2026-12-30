@@ -134,6 +134,21 @@ function petPower(df, role, level, matchLvl = 0, domesticVariant = false) {
 	var baseAtk = max(1, db != undefined ? db.atk : sget(df, "baseAtk", 12));
 	return { hp: round(baseHp * pot * pg * tg), atk: round(baseAtk * pot * pg * tg) };
 }
+/// Fuerza real de una especie salvaje o parásita. 100% = pura sangre bien alimentada; mal alimentada, 50%.
+/// Doméstica degradada: 30% si nació en el hábitat y 20% si es de tienda, sin bajar del doméstico básico de su rol.
+function petStrength(df, role, level, domesticVariant, kinLost, bred) {
+	if ((global.WILD_FULL[$ df.id] ?? 0) == 0) return petPower(df, role, level, 0, domesticVariant);
+	var mx = global.FAUNA_CLASS.domestic.maxLevel, top = petMax(df, true), pure = petPower(df, role, top, 0, false), C = global.HABITAT_FAUNA_CATALOG;
+	var bas = { hp: 0, atk: 0 }, any = false;
+	for (var ps = 0; ps < 2 && !any; ps++) for (var i = 0; i < array_length(C); i++) { var c = C[i];
+		if (global.FAUNA_CLASS_BY_ID[$ c.id] != "domestic" || (ps == 0 && c.role != role)) continue;
+		var q = petPower(c, c.role, mx); any = true; bas.hp = max(bas.hp, q.hp); bas.atk = max(bas.atk, q.atk); }
+	// misma curva para puras y degradadas según el tramo de vida recorrido: el orden se mantiene en cada etapa
+	var m = domesticVariant ? mx : top, rise = .035 * (mx - 1), growth = (1 + rise * (clamp(level, 1, m) - 1) / (m - 1)) / (1 + rise), K = ["hp", "atk"], out = {};
+	for (var k = 0; k < 2; k++) { var n = K[k], full = pure[$ n] * max(1, bas[$ n] * 2.5 / pure[$ n]);   // una pura vale al menos 2,5 veces el básico
+		out[$ n] = round((domesticVariant ? max(full * (bred ? .3 : .2), bas[$ n] * (bred ? 1.15 : 1.05)) : full * (kinLost ? .5 : 1)) * growth); }
+	return out;
+}
 function petSize(df, kin) {
 	if (!is_struct(df)) return 12;
 	var full = global.WILD_FULL[$ df.id];
@@ -143,7 +158,8 @@ function petSize(df, kin) {
 }
 function petVisualSize(df, kin, level, maxLevel, domesticVariant = false) {
 	var nb = petSize(df, kin);
-	var base = domesticVariant ? min(16, max(12, round(nb * 0.72))) : nb;
+	// degradada salvaje o parásita: 75% del tamaño de una pura mal alimentada
+	var base = !domesticVariant ? nb : ((global.WILD_FULL[$ df.id] ?? 0) != 0 ? round(petSize(df, 0) * .75) : min(16, max(12, round(nb * 0.72))));
 	var stg = petStage(level, maxLevel).id;
 	var f = stg == "larva" ? 0.8 : (stg == "young" ? 0.9 : 1);
 	return max(8, round(base * f));

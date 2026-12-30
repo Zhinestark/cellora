@@ -115,7 +115,7 @@ function esc_cluster(m, G, xx, yy, n, spread) {
 /// Huella sólida: bloques de la base medidos sobre el dibujo (precalculados en SCENERY[].seg)
 function esc_foot_of(m, o) {
 	if (o.t != "h" && o.t != "b" && !(o.t == "v" && m.theme == "fumarolas")) return undefined;   // hierba y anémonas: blandas
-	var P = [], sg = o.sp.seg, my = -1000000, low = o.t != "h" && o.sp.h <= 88, tp = clamp(o.h * .48, 40, 116);
+	var P = [], sg = o.sp.seg, my = -1000000, low = o.t != "h" && o.sp.h <= 88, tp = clamp(o.h * .7, 44, 116);
 	for (var i = 0; i < array_length(sg); i++) { var s = sg[i];
 		var rx = s[1] * ESC_S * .94, ry = max(4, min(rx * .55, s[3] * ESC_S * .5));
 		var f = { x: o.x + (o.flip ? -s[0] : s[0]) * ESC_S, y: o.y - s[2] * ESC_S - ry, rx: rx, ry: ry, low: low, top: low ? tp : 0 };
@@ -198,7 +198,7 @@ function esc_build() {
 		var ph = o.sp.h;
 		if ((o.t == "b" && ph <= 88) || (o.t == "v" && ph <= (o.foot != undefined ? 88 : 70))) {
 			var ry = clamp(o.h * .12, 10, 22);
-			o.hop = { x: o.x, y: o.by - ry, rx: o.w * .4, ry: ry, top: clamp(o.h * .48, 40, 116) };
+			o.hop = { x: o.x, y: o.by - ry, rx: o.w * .4, ry: ry, top: clamp(o.h * .7, 44, 116) };
 			esc_box_add(m.hops, fgw, ESC_FINO, o.x - o.hop.rx - 100, o.hop.y - ry - 70, o.x + o.hop.rx + 100, o.hop.y + ry + 70, o.hop);
 		}
 		esc_cell_add(m.grid, gw, floor(o.x / ESC_SPAN), floor(o.y / ESC_SPAN), o);
