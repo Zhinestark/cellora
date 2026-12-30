@@ -114,9 +114,14 @@ function selftest_paso() {
 		if (f == shots[i][0]) screen_save("selftest_lab_" + shots[i][1] + ".png");
 	}
 	if (f == 200) { PF.dna += 2000; PF.gems += 400; global.lab.tab = "shop"; openChest("cosmetic", 2, "buy"); }
-	if (f == 260) screen_save("selftest_chest_open.png");
-	if (f == 420) screen_save("selftest_chest_cards.png");
-	if (f == 430) { reveal_action("skip"); reveal_action("done"); shop_action(["shop", "info", "habitat", "3"]); }
+	if (f == 255) screen_save("selftest_chest_open.png");
+	if (f == 260) reveal_action("abrir");
+	if (f == 340) { if (global.reveal.p == "charge") reveal_action("bg"); }
+	if (f == 350) screen_save("selftest_chest_burst.png");
+	if (f == 405) screen_save("selftest_chest_item.png");
+	if (f == 408) reveal_action("skip");
+	if (f == 428) screen_save("selftest_chest_cards.png");
+	if (f == 430) { reveal_action("done"); shop_action(["shop", "info", "habitat", "3"]); }
 	if (f == 450) screen_save("selftest_modal.png");
 	if (f == 460) { lab_modal_close(); global.lab.tab = "char"; ST.inspectRace = "fungus"; lab_modal("rolestats", { w: 520 }); }
 	if (f == 480) screen_save("selftest_rolestats.png");

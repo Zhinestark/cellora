@@ -72,7 +72,7 @@ function mob_action(P) {
 			var inn = M.pick;
 			if (inn == "" || build_nivel(L, v) == 0 || build_nivel(L, inn) > 0 || build_es_hab(v) != build_es_hab(inn)) break;
 			for (i = 0; i < array_length(L); i++) array_push(N, [L[i][0] == v ? inn : L[i][0], L[i][1]]);
-			plan_pon(N); pushToast(org_nombre(v) + " > " + org_nombre(inn));
+			plan_pon(N); pushToast(tr(org_nombre(v)) + " > " + tr(org_nombre(inn)));
 			break;
 	}
 }
@@ -88,9 +88,9 @@ function mob_draw(p, vw, vh) {
 	array_push(O, undefined);
 	var m = n + 1, porFila = max(3, floor((min(640, vw * (chico ? .56 : .9)) - 8) / (sw + gap))), filas = ceil(m / porFila), Y = global.hud_dock_top - 8 - filas * (sh + 8), k0 = 0, x0 = vw, x1 = 0;
 	// texto: nombre de la build, avance y consejo
-	global.tr_off++;
 	var s = tr(run.build.n) + " " + string(van) + "/" + string(tot) + (hecho ? " · " + tr("BUILD COMPLETA") : ""), tip = "";
 	if (pts > 0) { tip = " · " + string(pts) + " P"; if (mejor != "") tip += " > " + (global.IS_TOUCH ? "" : "[B] ") + tr(org_nombre(mejor)); }
+	global.tr_off++;
 	cv_font("lilita", chico ? 11 : 13); var w1 = cv_measure_text(s), w2 = tip != "" ? cv_measure_text(tip) : 0, tw = w1 + w2 + 20, th = chico ? 18 : 22, ty = Y - th - 8, tx = round(vw / 2 - tw / 2);
 	fill_r(tx, ty, tw, th, pts > 0 ? "#ffd45e" : "#4b3a8a"); fill_r(tx + 2, ty + 2, tw - 4, th - 4, "#150d25");
 	ui_text(s, tx + 10, ty + th / 2, "#ffffff", chico ? 11 : 13, "left", "lilita", "middle"); if (tip != "") ui_text(tip, tx + 10 + w1, ty + th / 2, "#ffd45e", chico ? 11 : 13, "left", "lilita", "middle");

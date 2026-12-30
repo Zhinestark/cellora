@@ -2,9 +2,9 @@
   "$GMSprite":"v2",
   "%Name":"spr_po_bio_abismo",
   "bboxMode":0,
-  "bbox_bottom":575,
+  "bbox_bottom":767,
   "bbox_left":0,
-  "bbox_right":255,
+  "bbox_right":1279,
   "bbox_top":0,
   "collisionKind":1,
   "collisionTolerance":0,
@@ -12,14 +12,14 @@
   "edgeFiltering":false,
   "For3D":false,
   "frames":[
-    {"$GMSpriteFrame":"v1","%Name":"57dbd820-3c11-4e5b-a812-b4ba0dc74da7","name":"57dbd820-3c11-4e5b-a812-b4ba0dc74da7","resourceType":"GMSpriteFrame","resourceVersion":"2.0",},
+    {"$GMSpriteFrame":"v1","%Name":"cff32ea2-7be1-49a3-9b2f-2d1d03ea52fe","name":"cff32ea2-7be1-49a3-9b2f-2d1d03ea52fe","resourceType":"GMSpriteFrame","resourceVersion":"2.0",},
   ],
   "gridX":0,
   "gridY":0,
-  "height":576,
+  "height":768,
   "HTile":false,
   "layers":[
-    {"$GMImageLayer":"","%Name":"4e1fed9c-1003-414b-9d9d-c7cbafb59175","blendMode":0,"displayName":"default","isLocked":false,"name":"4e1fed9c-1003-414b-9d9d-c7cbafb59175","opacity":100.0,"resourceType":"GMImageLayer","resourceVersion":"2.0","visible":true,},
+    {"$GMImageLayer":"","%Name":"a98f3523-e047-40ed-836d-efda111f311e","blendMode":0,"displayName":"default","isLocked":false,"name":"a98f3523-e047-40ed-836d-efda111f311e","opacity":100.0,"resourceType":"GMImageLayer","resourceVersion":"2.0","visible":true,},
   ],
   "name":"spr_po_bio_abismo",
   "nineSlice":null,
@@ -59,8 +59,8 @@
     "tracks":[
       {"$GMSpriteFramesTrack":"","builtinName":0,"events":[],"inheritsTrackColour":true,"interpolation":1,"isCreationTrack":false,"keyframes":{"$KeyframeStore<SpriteFrameKeyframe>":"","Keyframes":[
             {"$Keyframe<SpriteFrameKeyframe>":"","Channels":{
-                "0":{"$SpriteFrameKeyframe":"","Id":{"name":"57dbd820-3c11-4e5b-a812-b4ba0dc74da7","path":"sprites/spr_po_bio_abismo/spr_po_bio_abismo.yy",},"resourceType":"SpriteFrameKeyframe","resourceVersion":"2.0",},
-              },"Disabled":false,"id":"11f8c288-aca8-43ec-b566-b99cb2482812","IsCreationKey":false,"Key":0.0,"Length":1.0,"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"2.0","Stretch":false,},
+                "0":{"$SpriteFrameKeyframe":"","Id":{"name":"cff32ea2-7be1-49a3-9b2f-2d1d03ea52fe","path":"sprites/spr_po_bio_abismo/spr_po_bio_abismo.yy",},"resourceType":"SpriteFrameKeyframe","resourceVersion":"2.0",},
+              },"Disabled":false,"id":"8973c05a-b6b5-4bf2-90a8-db44bb91a635","IsCreationKey":false,"Key":0.0,"Length":1.0,"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"2.0","Stretch":false,},
           ],"resourceType":"KeyframeStore<SpriteFrameKeyframe>","resourceVersion":"2.0",},"modifiers":[],"name":"frames","resourceType":"GMSpriteFramesTrack","resourceVersion":"2.0","spriteId":null,"trackColour":0,"tracks":[],"traits":0,},
     ],
     "visibleRange":null,
@@ -76,5 +76,5 @@
   },
   "type":0,
   "VTile":false,
-  "width":256,
+  "width":1280,
 }

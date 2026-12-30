@@ -90,6 +90,10 @@ function cr_text_raw(s, xx, yy, col, px, align, base, font) {
 	cv_fill_text(s, xx - o, yy - o); cv_fill_text(s, xx + o, yy - o); cv_fill_text(s, xx - o, yy + o); cv_fill_text(s, xx + o, yy + o);
 	cv_fill_style(col); cv_fill_text(s, xx, yy);
 }
+/// Igual que cr_plain, para textos ya traducidos por trozos (los argumentos se calculan antes de apagar el traductor)
+function cr_crudo(str, xx, yy, col, px, align = "left", base = "top", font = "crs", maxw = 0) {
+	global.tr_off++; cr_plain(str, xx, yy, col, px, align, base, font, maxw); global.tr_off--;
+}
 /// Texto plano (sin contorno); corta con "..." si pasa de maxw.
 function cr_plain(str, xx, yy, col, px, align = "left", base = "top", font = "crs", maxw = 0) {
 	var s = tr(txt_clean(str));

@@ -66,6 +66,7 @@ function ficha_borrador(b, conservar) {
 	F.draft = { rol: F.o, id: conservar ? b.id : "", n: b == undefined ? "Mi build" : string_copy(conservar ? b.n : b.n + " (mía)", 1, 20), lv: L };
 	F.dtab = F.o; global.ui_scroll[$ "ficha"] = 0;
 }
+global.ficha = undefined;
 function ficha_action(P) {
 	var F = global.ficha, v = array_length(P) > 2 ? P[2] : "", reinicia = true;
 	if (P[1] == "abrir") { ficha_abrir(); return; }
@@ -186,13 +187,13 @@ function ficha_chip(X, yy, s) { cv_font("lilita", 13); var w = cv_measure_text(t
 function ficha_panel(F, X, yy, W) {
 	var R = global.RACES[$ F.c], Q = global.ROLES[$ F.o], b = build_equipada(F.o), i;
 	if (F.tab == 0) {
-		var x2 = ficha_chip(X, yy, "Rol " + tr(global.FIC_NOM[$ F.o])); global.tr_off++; ficha_chip(x2, yy, tr("Build") + " " + tr(b.n)); global.tr_off--;
+		var x2 = ficha_chip(X, yy, "Rol " + tr(global.FIC_NOM[$ F.o])); var ct = tr("Build") + " " + tr(b.n); global.tr_off++; ficha_chip(x2, yy, ct); global.tr_off--;
 		return ficha_stats(F, X, yy + 34, W, true);
 	}
 	if (F.tab == 1) {
 		yy = ficha_stats(F, X, yy, W, F.wb);
 		ui_btn(X, yy, W, 38, "fic:wb"); cr_rrect(X, yy, W, 38, 9, "#2f626a"); cr_rrect(X + 2, yy + 2, W - 4, 34, 7, "#143139");
-		global.tr_off++; cr_plain(tr("Aplicar build") + " " + tr(b.n), X + 12, yy + 19, "#ffffff", 14, "left", "middle", "lilita", W - 76); global.tr_off--;
+		cr_crudo(tr("Aplicar build") + " " + tr(b.n), X + 12, yy + 19, "#ffffff", 14, "left", "middle", "lilita", W - 76);
 		cr_rrect(X + W - 56, yy + 8, 44, 22, 11, F.wb ? "#4ddb8f" : "#08161a"); cr_rrect(X + W - (F.wb ? 32 : 54), yy + 10, 18, 18, 9, "#ffffff");
 		return yy + 46;
 	}

@@ -342,16 +342,24 @@ function shop_pay(ptype, cost) {
 	if (PF.gems < cost) { sfx_play("lose"); pushToast("Te faltan " + string(cost - PF.gems) + " núcleos."); return false; }
 	PF.gems -= cost; return true;
 }
+/// Enseña el cofre cerrado; no se gasta nada hasta pulsar ABRIR COFRE
 function openChest(category, ri, mode) {
 	if (global.reveal != undefined) return;
-	var s = shopState();
-	if (mode == "free") { if (epoch_ms() < s.freeAt) return; s.freeAt = epoch_ms() + global.SHOP_CONFIG.freeChestHours * 3600000; }
-	else if (mode == "stock") { if (!chest_consume(category, ri)) return; }
-	else { var t = global.CH_TIERS[ri]; if (!shop_pay(t.ptype, t.cost)) return; }
+	if (mode == "free" && epoch_ms() < shopState().freeAt) return;
+	if (mode == "buy") { var t = global.CH_TIERS[ri], hay = t.ptype == "dna" ? PF.dna : PF.gems; if (hay < t.cost) { shop_pay(t.ptype, t.cost); return; } }
+	if (mode == "stock" && chest_stock(category, ri) < 1) return;
+	reveal_start({ ri: ri, cat: category, mode: mode, name: "COFRE " + string_upper(global.CHEST_LBL[ri]) + " · " + chest_cat(category).label }, [], "");
+}
+function chest_stock(category, ri) { var a = PF.chests[$ category]; return is_array(a) ? a[ri] : 0; }
+/// Paga (o gasta) el cofre y saca sus premios; undefined si ya no se puede
+function chest_pagar(category, ri, mode) {
+	if (mode == "free") { var s = shopState(); if (epoch_ms() < s.freeAt) return undefined; s.freeAt = epoch_ms() + global.SHOP_CONFIG.freeChestHours * 3600000; }
+	else if (mode == "stock") { if (!chest_consume(category, ri)) return undefined; }
+	else { var t = global.CH_TIERS[ri]; if (!shop_pay(t.ptype, t.cost)) return undefined; }
 	var drops = rollChest(category, ri);
 	addLabXp(mode == "free" ? 5 : 12);
 	saveProfile();
-	reveal_start({ ri: ri, cat: category, name: "COFRE " + string_upper(global.CHEST_LBL[ri]) + " · " + chest_cat(category).label }, drops, "");
+	return drops;
 }
 function buyDeal(i) {
 	if (global.reveal != undefined) return;
@@ -453,13 +461,13 @@ function reward_icon(e, cx, cy, S) {
 			break;
 		case "racecard": lab_mini_cell(cx, cy, S, lookOf(e.race)); break;
 		case "treeseed": hab_item_art("seed", cx, cy, S * 0.75); break;
-		case "crop": cv_draw_sprite(pixIconSprite(e.item.id, e.item.color, e.item.accent), 0, cx - S / 2, cy - S / 2, S, S); break;
+		case "crop": var ks = max(1, floor(S / 40)); com_parte(spr_com_semilla, comida_idx(e.item.id), ((current_time div 120) mod 12) * 40, 0, 40, 40, round(cx - 20 * ks), round(cy - 27 * ks), ks); break;
 		case "decor": decor_icon_draw(e.item, cx, cy, S); break;
 		case "theme": theme_icon_draw(e.item, cx - S / 2, cy - S / 2, S); break;
 		case "infector": cv_draw_sprite(pixIconSprite("infector", e.item.color, mixHex(e.item.color, "#ffffff", 0.55)), 0, cx - S / 2, cy - S / 2, S, S); break;
 		case "enclosure": cv_draw_sprite(pixIconSprite("enclosure", e.item.color, mixHex(e.item.color, "#ffffff", 0.55)), 0, cx - S / 2, cy - S / 2, S, S); break;
-		case "egg": pet_portrait(e.item.species, cx, cy, S, false); break;
-		case "domegg": pet_portrait(e.item.id, cx, cy, S, true); break;
+		case "egg": huevo_dibujar(e.item.species, false, cx, cy, max(20, floor(S * .9 / 20) * 20), e.item.color, e.item.color); break;
+		case "domegg": huevo_dibujar(e.item.id, true, cx, cy, max(20, floor(S * .9 / 20) * 20), e.item.color, e.item.accent); break;
 		case "techparts": hab_item_art("chip", cx, cy, S * 0.75); break;
 		case "dna": lab_spr("spr_cur_dna", cx - S * 0.33, cy - S * 0.33, S * 0.66, lab_cur_frame()); break;
 	}
@@ -739,118 +747,153 @@ function shop_action(parts) {
 }
 
 // =====================================================================================
-// Pantalla de apertura / recompensas (showReveal del original)
+// Apertura de cofres: cae con rebote, carga, estalla, enseña los premios uno por uno y acaba con un resumen
 // =====================================================================================
 function reveal_start(chest, drops, title) {
-	global.reveal = { chest: chest, drops: drops, title: title != "" ? title : chest.name, t0: current_time, tapSkip: 0,
-		started: false, finished: false, startAt: 0, fast: false, shown: 0, sfx1: false, sfx2: false, cardAt: [] };
-	if (chest == undefined) reveal_begin(false);
+	global.reveal = { chest: chest, drops: reveal_junta(drops), title: title != "" ? title : chest.name, p: "drop", pt: 0, tm: 0, ms: current_time, i: -1, y: -view_h(), vy: 0, sq: 0, sv: 0, baja: 0, tiembla: 0, flash: 0, h: 0, hv: 0, P: [], ri: chest != undefined ? chest.ri : 0, sel: -1, cy: 0, soltado: false };
+	if (chest == undefined) reveal_sig();
 }
-function reveal_t() { var R = global.reveal; return (current_time - R.t0) / 1000 + R.tapSkip; }
-function reveal_begin(fast) {
-	var R = global.reveal;
-	if (R.started) return;
-	R.started = true; R.fast = fast; R.startAt = reveal_t();
-	R.cardAt = [];
-	for (var i = 0; i < array_length(R.drops); i++) array_push(R.cardAt, R.startAt + (fast ? 0.04 : (R.chest != undefined ? 0.2 : 0.15)) + i * (fast ? 0.07 : 0.26));
+function reveal_fase(p) { var R = global.reveal; R.p = p; R.pt = 0; }
+/// Junta los premios repetidos de un mismo cofre
+function reveal_junta(D) {
+	var O = [];
+	for (var i = 0; i < array_length(D); i++) {
+		var d = D[i], o = undefined, c = d.e[$ "id"];
+		if (c != undefined) for (var j = 0; j < array_length(O); j++) if (O[j].e[$ "id"] == c) { o = O[j]; break; }
+		if (o == undefined) { array_push(O, d); continue; }
+		o.qty += d.qty; o.ri = max(o.ri, d.ri); o.isNew = o.isNew || d.isNew; if (d.dupText != "") o.dupText = d.dupText;
+		if (d.bar != undefined) o.bar = { from: o.bar != undefined ? o.bar.from : d.bar.from, to: d.bar.to, need: d.bar.need };
+	}
+	return O;
 }
-function reveal_skip_all() {
-	var R = global.reveal;
-	if (R.finished) return;
-	if (!R.started) reveal_begin(true);
-	var t = reveal_t();
-	for (var i = 0; i < array_length(R.cardAt); i++) R.cardAt[i] = min(R.cardAt[i], t);
+/// Para qué sirve un premio
+function reveal_texto(d) {
+	var e = d.e, it = e[$ "item"];
+	switch (e.kind) {
+		case "cosmetic": return "Junta sus fragmentos para llevarlo puesto.";
+		case "racecard": return "Junta cartas para desbloquear al personaje y subirlo de nivel.";
+		case "treeseed": return "Tres semillas completan un Árbol.";
+		case "crop": var q = gal_quien(it.id); return q != "" ? q : "Siémbrala en tu hábitat.";
+		case "theme": return "Cambia el suelo de tu hábitat. Es solo visual.";
+		case "techparts": return "Con ellos fabricas Inyectores Mutágenos en el Taller.";
+		case "dna": return "Sirve para comprar y para subir de nivel a tus personajes.";
+		case "domegg": return "Ponlo a incubar en tu hábitat.";
+	}
+	return it != undefined ? (it[$ "desc"] ?? "") : "";
 }
+function reveal_chispas(n, xx, yy, col, fuerza, g = 1500, ab = 1) {
+	var P = global.reveal.P; if (global.IS_TOUCH) n = ceil(n / 2);
+	repeat (n) { var a = -pi / 2 + random_range(-.5, .5) * pi * ab, v = fuerza * random_range(.35, 1); array_push(P, { x: xx, y: yy, vx: cos(a) * v, vy: sin(a) * v, g: g, s: 3 + irandom(2) * 2, c: random(1) < .3 ? "#ffffff" : col, v: random_range(1, 2) }); }
+}
+function reveal_suelo(vh) { return vh * (vh < 520 ? .57 : .64); }
+/// Abre el cofre que se está enseñando
+function reveal_carga() {
+	var R = global.reveal; if (R.p != "drop") return;
+	var D = chest_pagar(R.chest.cat, R.chest.ri, R.chest.mode);
+	if (D == undefined || array_length(D) == 0) { global.reveal = undefined; return; }
+	R.drops = reveal_junta(D); R.y = 0; R.vy = 0; reveal_fase("charge");
+}
+function reveal_estalla() {
+	var R = global.reveal, mx = 0, vw = view_w(), fl = reveal_suelo(view_h()); for (var i = 0; i < array_length(R.drops); i++) mx = max(mx, R.drops[i].ri);
+	reveal_fase("burst"); R.flash = .85; R.tiembla = 26; R.sv = -5; reveal_chispas(130, vw / 2, fl - 110, RCOL(mx), 900); sfx_play("chestOpen");
+}
+function reveal_sig() {
+	var R = global.reveal; R.i++;
+	if (R.i >= array_length(R.drops)) { reveal_resumen(); return; }
+	var d = R.drops[R.i]; reveal_fase("item"); R.ri = d.ri; R.h = 0; R.hv = 0;
+	reveal_chispas(18 + d.ri * 22, view_w() / 2, view_h() * .45, RCOL(d.ri), 420 + d.ri * 130);
+	if (d.ri == 3) { R.tiembla = 14; R.flash = .4; }
+	sfx_play("cardReveal", [d.ri, d.isNew]);
+}
+function reveal_resumen() { var R = global.reveal; if (array_length(R.drops) < 2) { reveal_cierra(); return; } reveal_fase("sum"); R.sel = -1; }
+function reveal_cierra() { global.reveal = undefined; saveProfile(); }
 function reveal_action(a) {
 	var R = global.reveal;
 	if (R == undefined) return;
-	if (a == "skip") reveal_skip_all();
-	else if (a == "done") { global.reveal = undefined; saveProfile(); }
-	else if (a == "bg") {
-		if (R.finished) { global.reveal = undefined; saveProfile(); }
-		else if (R.chest != undefined && !R.started) R.tapSkip = max(R.tapSkip, 1.25 - 0.25 - (current_time - R.t0) / 1000);
-		else reveal_skip_all();
+	switch (a) {
+		case "abrir": reveal_carga(); break;
+		case "skip": if (R.p == "drop") reveal_carga(); if (global.reveal != undefined && R.p != "sum") reveal_resumen(); break;
+		case "sig": if (R.p == "item") reveal_sig(); break;
+		case "otro": var C = R.chest; reveal_cierra(); openChest(C.cat, C.ri, "stock"); if (global.reveal != undefined) reveal_carga(); break;
+		case "done": reveal_cierra(); break;
+		case "esc": if (R.p == "drop" || R.p == "sum") reveal_cierra(); else reveal_resumen(); break;
+		case "none": break;
+		case "bg":
+			if (R.p == "drop") { if (R.tm > .5) reveal_carga(); }
+			else if (R.p == "charge") reveal_estalla();
+			else if (R.p == "item" && R.pt > .25) reveal_sig();
+			break;
+		default: if (string_copy(a, 1, 1) == "p") { R.sel = real(string_delete(a, 1, 1)); sfx_play("tab"); }
 	}
 }
 function reveal_draw(vw, vh) {
-	var R = global.reveal, t = reveal_t();
-	var col = R.chest != undefined ? RCOL(R.chest.ri) : "#f3c349";
-	cv_alpha(0.92); fill_r(0, 0, vw, vh, "#07030f"); cv_alpha(1);
-	var g = cv_radial(vw / 2, vh * 0.3, 10, vw / 2, vh * 0.3, vh * 0.7).add(0, hex_rgba(col, 0.28)).add(1, hex_rgba(col, 0));
-	cv_fill_style(g); cv_fill_rect(0, 0, vw, vh);
+	var R = global.reveal, dr = min(.25, (current_time - R.ms) / 1000), dt = min(.033, dr), i, d, fl = reveal_suelo(vh), sc = max(4, round(min(vw, vh) / 85)), mx = vw / 2, C = R.chest;
+	R.ms = current_time; R.pt += dr; R.tm += dr;
+	// física del cofre: gravedad y rebote, y un muelle para aplastarlo y estirarlo
+	R.vy += 2600 * dt; R.y += R.vy * dt;
+	if (R.y > 0) { if (R.vy > 220 && C != undefined) { R.sq = min(.32, R.vy / 4200); reveal_chispas(14, mx, fl, "#8f7ab8", 320, 900, .9); if (!R.soltado) { R.soltado = true; sfx_play("chestDrop"); } } R.y = 0; R.vy = R.vy > 220 ? -R.vy * .34 : 0; }
+	R.sv += (-420 * R.sq - 13 * R.sv) * dt; R.sq += R.sv * dt;
+	var carga = R.p == "charge" ? min(1, R.pt / 1.25) : 0;
+	if (R.p == "charge") {
+		if (random(1) < carga * .8) { var a = random(TAU), r = 170 + random(90); array_push(R.P, { x: mx + cos(a) * r, y: fl - 90 + sin(a) * r, vx: -cos(a) * r * 2, vy: -sin(a) * r * 2, g: 0, s: 5, c: RCOL(R.ri), v: .5 }); }
+		if (R.pt >= 1.25) reveal_estalla();
+	} else if (R.p == "burst" && R.pt > .85) reveal_sig();
+	if (global.reveal == undefined) return;
+	var item = R.p == "item", suma = R.p == "sum", tinte = RCOL(suma ? 3 : R.ri);
+	R.baja += ((item || suma ? 1 : 0) - R.baja) * min(1, dt * 6); R.tiembla *= power(.004, dt);
+	var S = vh < 460 ? 100 : (vh < 800 ? 140 : 190), hy = max(56 + S / 2, vh * (vh < 460 ? .36 : .4)), cy = item ? hy : fl - sc * 11;
+	cv_alpha(.95); fill_r(0, 0, vw, vh, "#07030f"); cv_alpha(1);
 	ui_btn(0, 0, vw, vh, "rev:bg");
-	cr_text(R.title, vw / 2, 40, "#ffffff", 22, "center", "middle");
-	var stageY = R.started ? vh * 0.24 : vh * 0.42;
-	if (R.chest != undefined) {
-		var T = { drop: 0.4, shake: 1.25, open: 0.7, reveal: 0.9 };
-		var raw = clamp((t - T.shake) / T.open, 0, 1);
-		var opn = R.started ? 1 : (raw < 0.5 ? 2 * raw * raw : 1 - power(-2 * raw + 2, 2) / 2);
-		var k = 1;
-		var dropY = (!R.started && t < T.drop) ? -(1 - easeOutBounce(t / T.drop)) * 190 : 0;
-		var amp = (!R.started && t > T.drop && t < T.shake) ? power((t - T.drop) / (T.shake - T.drop), 2) * 7 : 0;
-		var hop = (!R.started && t > T.shake && t < T.shake + 0.3) ? sin((t - T.shake) / 0.3 * pi) * 9 : 0;
-		var cxp = vw / 2 + sin(t * 52) * amp, cyp = stageY + 10 + dropY - hop;
-		var meta = global.CHEST_META[$ R.chest.cat + ":" + string(R.chest.ri)];
-		var fi = min(meta.n - 1, floor(opn * meta.n));
-		var sc = R.started ? 7 : 10;
-		cv_save(); cv_translate(cxp, cyp); cv_rotate(sin(t * 38) * amp * 0.012); cv_translate(-cxp, -cyp);
-		chest_draw(cxp, cyp, sc, R.chest.cat, R.chest.ri, fi);
+	cv_save(); cv_translate(random_range(-.5, .5) * R.tiembla, random_range(-.5, .5) * R.tiembla);
+	cv_fill_style(cv_radial(mx, cy, 0, mx, cy, max(vw, vh) * .6).add(0, hex_rgba(tinte, R.p == "drop" ? .2 : .4)).add(1, hex_rgba(tinte, 0))); cv_fill_rect(0, 0, vw, vh);
+	for (i = 0; i < 2; i++) { var ra = min(vw, vh) * (i == 0 ? .27 : .34) * (1 + carga * .12), np = floor(ra * TAU / 14); cv_alpha(.45); for (var q = 0; q < np; q++) { var g = q / np * TAU + R.tm * (i == 0 ? 24 : -16) / ra; fill_r(mx + cos(g) * ra - 1, cy + sin(g) * ra - 1, 2, 2, tinte); } cv_alpha(1); }
+	if (item) { cv_fill_style(cv_linear(0, cy - 90, 0, cy + 90).add(0, hex_rgba(tinte, 0)).add(.5, hex_rgba(tinte, .25)).add(1, hex_rgba(tinte, 0))); cv_fill_rect(0, cy - 90, vw, 180); }
+	if (R.p == "burst") for (i = 0; i < 12; i++) { var an = i * pi / 6 + R.tm * .25; cv_fill_style(hex_rgba(tinte, .27)); cv_begin(); cv_move(mx, cy); cv_line(mx + cos(an - .07) * vw, cy + sin(an - .07) * vw); cv_line(mx + cos(an + .07) * vw, cy + sin(an + .07) * vw); cv_close(); cv_fill(); }
+	if (C != undefined && !suma && !item) {
+		var M = global.CHEST_META[$ C.cat + ":" + string(C.ri)], spr = lab_ui_sprite("spr_chest_" + C.cat + "_" + string(C.ri)), kk = max(2, round(sc * 16 / M.ch)), fr = R.p == "burst" ? min(M.n - 1, floor(R.pt / .07)) : 0;
+		cv_fill_style("rgba(0,0,0,.4)"); cv_begin(); cv_ellipse(mx, fl, M.w * kk * max(.08, .6 + R.y / 900), kk * 1.6, 0, 0, TAU); cv_fill();
+		cv_save(); cv_translate(mx, fl + R.y - carga * carga * 18); cv_rotate(sin(R.pt * (18 + carga * 34)) * carga * .17 + (R.p == "drop" && R.y == 0 ? sin(R.tm * 2) * .025 : 0)); cv_scale(1 + R.sq + carga * .08, 1 - R.sq + carga * .08);
+		if (spr >= 0) cv_draw_sprite(spr, fr, -M.w * kk / 2, -M.h * kk, M.w * kk, M.h * kk);
 		cv_restore();
-		if (!R.sfx1 && t > 0.3) { R.sfx1 = true; sfx_play("chestDrop"); }
-		if (!R.sfx2 && t > T.shake + 0.12) { R.sfx2 = true; sfx_play("chestOpen"); }
-		if (!R.started && t > T.shake + T.reveal) reveal_begin(false);
-		if (!R.started) cr_plain("TOCA PARA ABRIR", vw / 2, vh * 0.42 + 150, "#efe6ff", 10, "center", "middle", "crs");
 	}
-	// cartas
-	if (R.started) {
-		var n = array_length(R.drops), cw = 132, chh = 190, gap = 12;
-		var perRow = max(1, min(n, floor((vw - 40 + gap) / (cw + gap))));
-		var top = R.chest != undefined ? vh * 0.24 + 110 : vh * 0.3;
-		cr_plain("OBTUVISTE:", vw / 2, top - 14, "#ffd45e", 10, "center", "middle", "crs");
-		var shownNow = 0;
-		for (var i = 0; i < n; i++) {
-			if (t < R.cardAt[i]) continue;
-			shownNow++;
-			if (i >= R.shown) { R.shown = i + 1; var d0 = R.drops[i]; sfx_play("cardReveal", [d0.ri, d0.isNew]); }
-			var row = i div perRow, inRow = min(perRow, n - row * perRow), col = i mod perRow;
-			var x0 = vw / 2 - (inRow * cw + (inRow - 1) * gap) / 2 + col * (cw + gap), y0 = top + row * (chh + gap);
-			var age = t - R.cardAt[i], pop = clamp(age / 0.22, 0, 1);
-			var shake = (R.drops[i].ri == 3 && age < 0.52) ? sin(age * 48) * 4 : 0;
-			cv_alpha(pop);
-			reveal_card(x0 + shake, y0 + (1 - pop) * 16, cw, chh, R.drops[i], age);
-			cv_alpha(1);
-		}
-		if (!R.finished && shownNow >= n && t > R.cardAt[n - 1] + 0.25) R.finished = true;
+	for (i = array_length(R.P) - 1; i >= 0; i--) { var p = R.P[i]; p.v -= dt; if (p.v <= 0) { array_delete(R.P, i, 1); continue; } p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.g > 0 && p.y > fl && p.vy > 0) { p.y = fl; p.vy *= -.45; p.vx *= .7; } cv_alpha(min(1, p.v)); fill_r(p.x, p.y, p.s, p.s, p.c); }
+	cv_alpha(1); cv_restore();
+	var by = vh - 56, n = array_length(R.drops);
+	if (R.p == "drop") {
+		cr_text(R.title, mx, max(26, vh * .08), "#ffffff", 22, "center", "middle");
+		cr_plain(global.CH_DROPS[$ C.cat][C.ri] == 1 ? "1 premio" : string(global.CH_DROPS[$ C.cat][C.ri]) + " premios", mx, max(26, vh * .08) + 26, tinte, 13, "center", "middle", "lilita");
+		cr_btn(mx - 176, by, 160, 40, "MÁS TARDE", "dark", "rev:done", 14); cr_btn(mx - 4, by, 180, 40, "ABRIR COFRE", "gold", "rev:abrir", 15);
+	} else if (item) {
+		R.hv += (-190 * (R.h - 1) - 15 * R.hv) * dt; R.h += R.hv * dt; d = R.drops[R.i];
+		var es = max(.05, R.h), py = hy + (1 - R.h) * vh * .3 + sin(R.pt * 2.2) * 3;
+		cr_text("RECIBISTE", mx, 26, "#ffd45e", 16, "center", "middle");
+		cv_save(); cv_translate(mx, py); cv_scale(es * max(.08, abs(cos((1 - min(1, R.h)) * 9.42))), es); reward_icon(d.e, 0, 0, S); cv_restore();
+		var ty = hy + S / 2 + 18;
+		cr_crudo(tr(string_upper(global.RAR_LBL[d.ri])) + " · " + tr(string(R.i + 1) + " de " + string(n)), mx, ty, tinte, 12, "center", "middle", "lilita");
+		cr_text(d.name, mx, ty + 22, "#ffffff", 22, "center", "middle");
+		cr_plain(d.sub, mx, ty + 43, "#a586d3", 11, "center", "middle", "lilita", vw - 40);
+		if (d.isNew) cr_text((d.e.kind == "cosmetic" || d.e.kind == "racecard") ? "¡DESBLOQUEADO!" : "¡NUEVO!", mx, ty + 64, "#7dffc4", 17, "center", "middle"); else cr_text("×" + string(d.qty), mx, ty + 64, "#ffd45e", 18, "center", "middle");
+		var y2 = ty + 84;
+		if (d.bar != undefined) { var b = d.bar, pr = clamp((R.pt - .35) / .35, 0, 1), cu = lerp(b.from, b.to, pr); cr_rrect(mx - 100, y2, 200, 16, 5, CR_OL); if (cu > 0) cr_rrect(mx - 98, y2 + 2, max(6, 196 * clamp(cu / b.need, 0, 1)), 12, 4, cu >= b.need ? "#4ddb8f" : tinte); cr_plain(string(round(cu)) + "/" + string(b.need), mx, y2 + 8, "#ffffff", 11, "center", "middle", "lilita"); y2 += 24; }
+		if (y2 + 14 < by - 20) cr_plain(d.dupText != "" ? d.dupText : reveal_texto(d), mx, y2 + 8, d.dupText != "" ? "#ffd45e" : "#d9ccf5", 12, "center", "middle", "lilita", vw - 40);
+		for (i = 0; i < R.i; i++) { var ax = 16 + i * 42; cr_rrect(ax, by + 2, 38, 38, 6, RCOL(R.drops[i].ri)); cr_rrect(ax + 2, by + 4, 34, 34, 5, "#1c0f38"); reward_icon(R.drops[i].e, ax + 19, by + 21, 28); }
+		cr_btn(mx - 90, by, 180, 40, n == 1 ? "CONTINUAR" : (R.i < n - 1 ? "SIGUIENTE" : "VER RESUMEN"), "mint", "rev:sig", 15);
+	} else if (suma) {
+		cr_text("RECIBISTE", mx, 26, "#ffd45e", 16, "center", "middle");
+		var cw = 124, ch = 138, cols = max(1, min(n, floor((vw - 28) / (cw + 10)))), fi = ceil(n / cols), y0 = max(48, vh * .44 - fi * (ch + 10) / 2);
+		for (i = 0; i < n; i++) { d = R.drops[i]; var f = i div cols, nf = min(cols, n - f * cols), xx = round(mx - (nf * (cw + 10) - 10) / 2 + (i mod cols) * (cw + 10)), yy = round(y0 + f * (ch + 10)), pa = clamp((R.pt - i * .09) / .2, 0, 1); if (pa <= 0) continue;
+			ui_btn(xx, yy, cw, ch, "rev:p" + string(i)); cv_alpha(pa);
+			cr_rrect(xx, yy, cw, ch, 9, R.sel == i ? "#ffffff" : RCOL(d.ri)); cr_rrect(xx + 2, yy + 2, cw - 4, ch - 4, 7, "#432580", "#2b1559"); cv_alpha(1);
+			reward_icon(d.e, xx + cw / 2, yy + 48, 68);
+			cr_plain(d.name, xx + cw / 2, yy + 98, "#ffffff", 12, "center", "middle", "lilita", cw - 10);
+			cr_plain(d.isNew ? "¡NUEVO!" : "×" + string(d.qty), xx + cw / 2, yy + 118, d.isNew ? "#7dffc4" : "#ffd45e", 13, "center", "middle", "lilita"); }
+		var tx = "Toca un premio para ver qué es.";
+		if (R.sel >= 0 && R.sel < n) { d = R.drops[R.sel]; tx = tr(d.name) + ": " + tr(d.dupText != "" ? d.dupText : reveal_texto(d)); } else tx = tr(tx);
+		cr_crudo(tx, mx, min(by - 18, y0 + fi * (ch + 10) + 14), "#d9ccf5", 13, "center", "middle", "lilita", vw - 40);
+		var ot = C != undefined ? chest_stock(C.cat, C.ri) : 0;
+		if (ot > 0) { cr_btn(mx - 196, by, 180, 40, "CONTINUAR", "dark", "rev:done", 15); cr_btn(mx - 4, by, 200, 40, "ABRIR OTRO (" + string(ot) + ")", "gold", "rev:otro", 15); }
+		else cr_btn(mx - 90, by, 180, 40, "CONTINUAR", "mint", "rev:done", 15);
 	}
-	var bw = 150, by = vh - 64;
-	if (!R.finished) cr_btn(vw / 2 - bw / 2, by, bw, 38, "SALTAR", "dark", "rev:skip", 13);
-	else cr_btn(vw / 2 - bw / 2, by, bw, 38, "RECOGER", "mint", "rev:done", 14);
-}
-function easeOutBounce(xv) {
-	var n = 7.5625, d = 2.75;
-	if (xv < 1 / d) return n * xv * xv;
-	if (xv < 2 / d) { xv -= 1.5 / d; return n * xv * xv + 0.75; }
-	if (xv < 2.5 / d) { xv -= 2.25 / d; return n * xv * xv + 0.9375; }
-	xv -= 2.625 / d; return n * xv * xv + 0.984375;
-}
-function reveal_card(X, Y, W, H, d, age) {
-	var rc = RCOL(d.ri);
-	cr_rrect(X, Y, W, H, 10, CR_OL);
-	cr_rrect(X + 3, Y + 3, W - 6, H - 6, 8, "#432580", "#2b1559");
-	cr_rstroke(X + 3, Y + 3, W - 6, H - 6, 8, rc, 3);
-	cr_rrect(X + 3, Y + 3, W - 6, 20, 8, rc); fill_r(X + 3, Y + 14, W - 6, 9, rc);
-	cr_text(string_upper(global.RAR_LBL[d.ri]), X + W / 2, Y + 13, "#ffffff", 11, "center", "middle");
-	reward_icon(d.e, X + W / 2, Y + 64, 64);
-	cr_rrect(X + W - 32, Y + 28, 26, 16, 3, CR_OL); cr_plain("x" + string(d.qty), X + W - 19, Y + 36, "#ffffff", 8, "center", "middle", "crs");
-	cr_plain(d.name, X + W / 2, Y + 112, "#ffffff", 11, "center", "middle", "lilita", W - 10);
-	cr_plain(d.sub, X + W / 2, Y + 127, "#a586d3", 6, "center", "middle", "crs", W - 10);
-	if (d.bar != undefined) {
-		var b = d.bar, pr = clamp((age - 0.35) / 0.35, 0, 1);
-		var cur = lerp(b.from, b.to, pr), full = (age > 0.7 ? b.to : b.from) >= b.need;
-		fill_r(X + 12, Y + 140, W - 24, 11, CR_OL);
-		fill_r(X + 13, Y + 141, (W - 26) * clamp(cur / b.need, 0, 1), 9, full ? "#4ddb8f" : rc);
-		cr_plain(string(age > 0.7 ? b.to : b.from) + "/" + string(b.need), X + W / 2, Y + 146, "#ffffff", 6, "center", "middle", "crs");
-	}
-	if (d.isNew) cr_text((d.e.kind == "cosmetic" || d.e.kind == "racecard") ? "¡DESBLOQUEADO!" : "¡NUEVO!", X + W / 2, Y + H - 20, "#7dffc4", 11, "center", "middle");
-	else if (d.dupText != "") cr_para(d.dupText, X + 8, Y + H - 30, "#ffd45e", 6, W - 16, "crs", 10, "center");
+	if (n > 1 && !suma) cr_btn(vw - 108, 12, 96, 30, "SALTAR", "dark", "rev:skip", 12);
+	if (R.flash > 0) { cv_alpha(min(1, R.flash)); fill_r(0, 0, vw, vh, "#ffffff"); cv_alpha(1); R.flash -= dt * 3.2; }
 }

@@ -35,7 +35,8 @@ function starter_draw(vw, vh) {
 		var lk = look_copy(global.LOOK_BASE); lk.race = rid; lk.role = ro;
 		drawPolishedPixelCell(cx, Y + 40, 17, lk, 0.35, 0);
 		ui_text(R.name + (arr_includes(T, rid) ? " +" : ""), cx, Y + 74, I.color, 14, "center", "silkb");
-		var by = Y + 98;
+		ui_text(R.species, cx, Y + 90, "#a992d6", 8, "center", "silk");
+		var by = Y + 102;
 		fill_r(X + 10, by, iw, 82, "#1d0e36");
 		ui_text("ROL", cx, by + 6, "#a992d6", 8, "center", "silk");
 		cv_font("silkb", 11); var rw = cv_measure_text(S[i][1]);
@@ -50,7 +51,7 @@ function starter_draw(vw, vh) {
 		by += 110;
 		for (k = 0; k < 3; k++) { ui_text(KL[k], X + 10, by + k * 16, "#cbb8ee", 8, "left", "silk");
 			fill_r(X + 52, by + 2 + k * 16, iw - 42, 7, "#0a0611"); fill_r(X + 52, by + 2 + k * 16, round((iw - 42) * starter_stat(rid, K[k]) / mx[k]), 7, "#7dffc3"); }
-		by += 56; var bw = (iw - 7) / 2;
+		by += 52; var bw = (iw - 7) / 2;
 		px_button(X + 10, by, bw, 34, "ENTRENAR", "#ffd45e", "#281b04", "ini:train:" + rid, true, 7);
 		px_button(X + 17 + bw, by, bw, 34, "ELEGIR", "#7dffc4", "#062113", "ini:pick:" + rid, true, 7);
 	}

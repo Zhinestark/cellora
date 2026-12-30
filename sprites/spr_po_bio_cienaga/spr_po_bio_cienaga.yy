@@ -2,9 +2,9 @@
   "$GMSprite":"v2",
   "%Name":"spr_po_bio_cienaga",
   "bboxMode":0,
-  "bbox_bottom":575,
+  "bbox_bottom":767,
   "bbox_left":0,
-  "bbox_right":255,
+  "bbox_right":1279,
   "bbox_top":0,
   "collisionKind":1,
   "collisionTolerance":0,
@@ -12,14 +12,14 @@
   "edgeFiltering":false,
   "For3D":false,
   "frames":[
-    {"$GMSpriteFrame":"v1","%Name":"a0a0dbb8-3cab-45dd-99e1-6a911f47ef7b","name":"a0a0dbb8-3cab-45dd-99e1-6a911f47ef7b","resourceType":"GMSpriteFrame","resourceVersion":"2.0",},
+    {"$GMSpriteFrame":"v1","%Name":"d72886f9-97ad-4332-b54a-0527b6ce68df","name":"d72886f9-97ad-4332-b54a-0527b6ce68df","resourceType":"GMSpriteFrame","resourceVersion":"2.0",},
   ],
   "gridX":0,
   "gridY":0,
-  "height":576,
+  "height":768,
   "HTile":false,
   "layers":[
-    {"$GMImageLayer":"","%Name":"b5fb70e2-1f03-4aa0-9066-cf61a1db0b91","blendMode":0,"displayName":"default","isLocked":false,"name":"b5fb70e2-1f03-4aa0-9066-cf61a1db0b91","opacity":100.0,"resourceType":"GMImageLayer","resourceVersion":"2.0","visible":true,},
+    {"$GMImageLayer":"","%Name":"a6b2886e-2d27-4dbc-89f4-dbfe0949e725","blendMode":0,"displayName":"default","isLocked":false,"name":"a6b2886e-2d27-4dbc-89f4-dbfe0949e725","opacity":100.0,"resourceType":"GMImageLayer","resourceVersion":"2.0","visible":true,},
   ],
   "name":"spr_po_bio_cienaga",
   "nineSlice":null,
@@ -59,8 +59,8 @@
     "tracks":[
       {"$GMSpriteFramesTrack":"","builtinName":0,"events":[],"inheritsTrackColour":true,"interpolation":1,"isCreationTrack":false,"keyframes":{"$KeyframeStore<SpriteFrameKeyframe>":"","Keyframes":[
             {"$Keyframe<SpriteFrameKeyframe>":"","Channels":{
-                "0":{"$SpriteFrameKeyframe":"","Id":{"name":"a0a0dbb8-3cab-45dd-99e1-6a911f47ef7b","path":"sprites/spr_po_bio_cienaga/spr_po_bio_cienaga.yy",},"resourceType":"SpriteFrameKeyframe","resourceVersion":"2.0",},
-              },"Disabled":false,"id":"18e2c05a-22db-4825-aaa2-a7cb3bfc47c2","IsCreationKey":false,"Key":0.0,"Length":1.0,"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"2.0","Stretch":false,},
+                "0":{"$SpriteFrameKeyframe":"","Id":{"name":"d72886f9-97ad-4332-b54a-0527b6ce68df","path":"sprites/spr_po_bio_cienaga/spr_po_bio_cienaga.yy",},"resourceType":"SpriteFrameKeyframe","resourceVersion":"2.0",},
+              },"Disabled":false,"id":"3e501393-ef17-4c39-b290-b1a4d7690362","IsCreationKey":false,"Key":0.0,"Length":1.0,"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"2.0","Stretch":false,},
           ],"resourceType":"KeyframeStore<SpriteFrameKeyframe>","resourceVersion":"2.0",},"modifiers":[],"name":"frames","resourceType":"GMSpriteFramesTrack","resourceVersion":"2.0","spriteId":null,"trackColour":0,"tracks":[],"traits":0,},
     ],
     "visibleRange":null,
@@ -76,5 +76,5 @@
   },
   "type":0,
   "VTile":false,
-  "width":256,
+  "width":1280,
 }

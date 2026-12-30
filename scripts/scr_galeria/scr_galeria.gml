@@ -2,6 +2,7 @@
 /// Cada artículo es { id, g, key, name, desc, p, cur, cat, r }. g = race | cos | crop | food | theme | grass | block | tree | decor | egg | infector | enclosure.
 /// Se compra con el mismo saldo y va al mismo inventario que usa el hábitat.
 
+global.shop_secs = [];   // el Taller dibuja secciones aunque no se haya abierto la tienda
 global.LAB_HUBS = [
 	{ id: "play", label: "JUGAR", spr: "spr_ui_play", tabs: [["play", "JUGAR"], ["squad", "ESCUADRÓN"]] },
 	{ id: "char", label: "PERSONAJES", spr: "spr_ui_char", tabs: [["races", "PERSONAJES"], ["char", "ROL Y NIVEL"], ["locker", "COSMÉTICOS"], ["coll", "MI COLECCIÓN"], ["craft", "TALLER"]] },
@@ -190,14 +191,14 @@ function gal_carta(it, X, Y, W, H) {
 	ui_clip_end();
 	cr_plain(uso ? "EN USO" : (mio ? "ADQUIRIDO" : (it.g == "cos" ? global.RAR_LBL[rIdx(it.r)] : it.cat)), X + 14, Y + 13, mio ? "#7dffc4" : "#d2c2ea", 10, "left", "top", "lilita", W * .5);
 	if (!uni && hay > 0) { var tx = "x" + string(hay); cv_font("lilita", 12); var bw = cv_measure_text(tx) + 14; cr_rrect(X + W - bw - 10, Y + 10, bw, 20, 6, "#1d9c66"); cr_plain(tx, X + W - 10 - bw / 2, Y + 20, "#ffffff", 12, "center", "middle", "lilita"); }
-	global.tr_off++; cr_plain(tr(it.name) + ((it[$ "n"] ?? 0) > 0 ? " ×" + string(it.n) : ""), X + 12, Y + 124, "#ffffff", 14, "left", "middle", "lilita", W - 24); global.tr_off--;
+	cr_crudo(tr(it.name) + ((it[$ "n"] ?? 0) > 0 ? " ×" + string(it.n) : ""), X + 12, Y + 124, "#ffffff", 14, "left", "middle", "lilita", W - 24);
 	var by = Y + H - 76;
 	if (it.g == "race") {   // color de la membrana: gratis para todos
 		cr_plain(it.desc, X + 12, Y + 140, "#c5b4ec", 11, "left", "middle", "lilita", W - 24);
 		var P = global.EXTRA_PALETTES, n = array_length(P), st = min(20, (W - 24) / n), ac = lookOf(it.key).colorId, ax = X + W / 2 - st * n / 2;
 		for (var i = 0; i < n; i++) { ui_btn(ax + i * st, Y + 150, st, 22, "gal:col:" + it.key + ":" + P[i].id); cr_rrect(ax + i * st + 1, Y + 152, st - 3, st - 3, st / 2, ac == P[i].id ? "#ffffff" : CR_OL); cr_rrect(ax + i * st + 3, Y + 154, st - 7, st - 7, st / 2, P[i].id == "race" ? global.RACE_PALETTES[$ it.key].main : P[i].main); }
 		if (mio) cr_btn(X + 8, by, W - 16, 30, uso ? "EN USO" : "ELEGIR", uso ? "dark" : "mint", "gal:usa:" + it.key, 13, !uso);
-		else { var need = unlockNeed(), have = min(need, raceCardsOf(it.key)); cr_rrect(X + 8, by, W - 16, 30, 8, CR_OL); cr_rrect(X + 10, by + 2, W - 20, 26, 6, "#24133f"); if (have > 0) cr_rrect(X + 10, by + 2, max(8, (W - 20) * have / need), 26, 6, "#5a2bc0"); global.tr_off++; cr_plain(tr("EN COFRES") + " · " + string(have) + "/" + string(need), X + W / 2, by + 15, "#ffd45e", 12, "center", "middle", "lilita", W - 24); global.tr_off--; }
+		else { var need = unlockNeed(), have = min(need, raceCardsOf(it.key)); cr_rrect(X + 8, by, W - 16, 30, 8, CR_OL); cr_rrect(X + 10, by + 2, W - 20, 26, 6, "#24133f"); if (have > 0) cr_rrect(X + 10, by + 2, max(8, (W - 20) * have / need), 26, 6, "#5a2bc0"); cr_crudo(tr("EN COFRES") + " · " + string(have) + "/" + string(need), X + W / 2, by + 15, "#ffd45e", 12, "center", "middle", "lilita", W - 24); }
 	} else {
 		var T = ui_wrap(it.desc + ((it[$ "nota"] ?? "") != "" ? " · " + tr(it.nota) : ""), "lilita", 11, W - 24);
 		for (var q = 0; q < min(2, array_length(T)); q++) cr_plain(T[q], X + 12, Y + 141 + q * 14, "#c5b4ec", 11, "left", "middle", "lilita", W - 24);

@@ -51,20 +51,18 @@ function drawDomestic(type, r, color, accent, hit, t) {
 			if (i == 0) cv_move(k, 0); else cv_quad(cos(m) * r * 1.22, sin(m) * r * 1.22, cos(a) * k, sin(a) * k);
 		}
 		art_end(g, line);
-		artOval("rgba(255,255,255,.3)", line, -r * 0.35, 0, r * 0.36, r * 0.32, 1);
 	}
 	var small = type == "diatom" ? 0.7 : 1;
 	cv_stroke_style("rgba(255,255,255,.7)"); cv_line_width(r * 0.1);
 	cv_begin(); cv_ellipse(-r * 0.05, 0, r * 0.78 * small, r * 0.46 * small, 0, 0, TAU); cv_stroke();
-	artOval(hit ? "#fff" : shadeHex(color, -0.3), "rgba(10,35,42,.6)", -r * 0.42 * small, 0, r * 0.27, r * 0.27, 1);
-	artOval("#ffffff", "#ffffff", -r * 0.36 * small, -r * 0.08, r * 0.09, r * 0.09, 0.5);
 	for (i = 0; i < 3; i++) { a = t * 1.5 + i * 2.1; artOval(hit ? "#fff" : accent, "rgba(10,35,42,.35)", cos(a) * r * 0.2, sin(a) * r * 0.34, r * 0.11, r * 0.11, 0.5); }
 	artStroke("#ffffff", r * 0.13, -r * 0.45, -r * 0.45, r * 0.05, -r * 0.65, r * 0.45, -r * 0.42);
 	for (s = -1; s <= 1; s += 2) {
-		artOval("#11262d", "#11262d", ex, s * ey, r * 0.13, r * 0.15, 1);
-		artOval("#fff", "#fff", ex + r * 0.04, s * ey - r * 0.05, r * 0.045, r * 0.045, 0.5);
+		artOval("#ffffff", "#11262d", ex, s * ey, r * 0.19, r * 0.2, 1);
+		artOval("#11262d", "#11262d", ex + r * 0.05, s * ey, r * 0.11, r * 0.13, 0.5);
+		artOval("#fff", "#fff", ex + r * 0.09, s * ey - r * 0.05, r * 0.04, r * 0.04, 0.3);
 	}
-	fa_arc("#f3c349", max(2, r * 0.13), -r * 0.15, 0, r * 0.52, -0.9, 0.9);   // collar dorado: marca de domesticación
+	fa_arc("#f3c349", max(2, r * 0.13), -r * 0.05, r * 0.46, r * 0.07, 0, TAU);   // medalla de domesticación
 }
 
 function fa_eyes(xx, yy, sp, k = 1) {

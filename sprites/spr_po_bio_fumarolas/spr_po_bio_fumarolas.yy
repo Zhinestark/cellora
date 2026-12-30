@@ -2,9 +2,9 @@
   "$GMSprite":"v2",
   "%Name":"spr_po_bio_fumarolas",
   "bboxMode":0,
-  "bbox_bottom":575,
+  "bbox_bottom":767,
   "bbox_left":0,
-  "bbox_right":255,
+  "bbox_right":1279,
   "bbox_top":0,
   "collisionKind":1,
   "collisionTolerance":0,
@@ -12,14 +12,14 @@
   "edgeFiltering":false,
   "For3D":false,
   "frames":[
-    {"$GMSpriteFrame":"v1","%Name":"babe7673-253d-442a-9252-a4b56277a7b4","name":"babe7673-253d-442a-9252-a4b56277a7b4","resourceType":"GMSpriteFrame","resourceVersion":"2.0",},
+    {"$GMSpriteFrame":"v1","%Name":"7c1e847b-ca09-485e-8d62-bbda47052941","name":"7c1e847b-ca09-485e-8d62-bbda47052941","resourceType":"GMSpriteFrame","resourceVersion":"2.0",},
   ],
   "gridX":0,
   "gridY":0,
-  "height":576,
+  "height":768,
   "HTile":false,
   "layers":[
-    {"$GMImageLayer":"","%Name":"5742e453-8498-4824-9ba5-e549ac6dd1fa","blendMode":0,"displayName":"default","isLocked":false,"name":"5742e453-8498-4824-9ba5-e549ac6dd1fa","opacity":100.0,"resourceType":"GMImageLayer","resourceVersion":"2.0","visible":true,},
+    {"$GMImageLayer":"","%Name":"63281c3c-bc94-4bb6-ac19-18d9ff7f7c2b","blendMode":0,"displayName":"default","isLocked":false,"name":"63281c3c-bc94-4bb6-ac19-18d9ff7f7c2b","opacity":100.0,"resourceType":"GMImageLayer","resourceVersion":"2.0","visible":true,},
   ],
   "name":"spr_po_bio_fumarolas",
   "nineSlice":null,
@@ -59,8 +59,8 @@
     "tracks":[
       {"$GMSpriteFramesTrack":"","builtinName":0,"events":[],"inheritsTrackColour":true,"interpolation":1,"isCreationTrack":false,"keyframes":{"$KeyframeStore<SpriteFrameKeyframe>":"","Keyframes":[
             {"$Keyframe<SpriteFrameKeyframe>":"","Channels":{
-                "0":{"$SpriteFrameKeyframe":"","Id":{"name":"babe7673-253d-442a-9252-a4b56277a7b4","path":"sprites/spr_po_bio_fumarolas/spr_po_bio_fumarolas.yy",},"resourceType":"SpriteFrameKeyframe","resourceVersion":"2.0",},
-              },"Disabled":false,"id":"54721793-d3a2-4d72-8fd1-804d75ffce61","IsCreationKey":false,"Key":0.0,"Length":1.0,"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"2.0","Stretch":false,},
+                "0":{"$SpriteFrameKeyframe":"","Id":{"name":"7c1e847b-ca09-485e-8d62-bbda47052941","path":"sprites/spr_po_bio_fumarolas/spr_po_bio_fumarolas.yy",},"resourceType":"SpriteFrameKeyframe","resourceVersion":"2.0",},
+              },"Disabled":false,"id":"f94e405d-55e1-472e-97e6-12d6c982f8bf","IsCreationKey":false,"Key":0.0,"Length":1.0,"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"2.0","Stretch":false,},
           ],"resourceType":"KeyframeStore<SpriteFrameKeyframe>","resourceVersion":"2.0",},"modifiers":[],"name":"frames","resourceType":"GMSpriteFramesTrack","resourceVersion":"2.0","spriteId":null,"trackColour":0,"tracks":[],"traits":0,},
     ],
     "visibleRange":null,
@@ -76,5 +76,5 @@
   },
   "type":0,
   "VTile":false,
-  "width":256,
+  "width":1280,
 }

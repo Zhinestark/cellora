@@ -30,7 +30,7 @@ function hab_adapt(p, k) {
 	p.adapt = adapt_limpia(p.adapt); p.adapt[$ k]++;
 	hab_pet_stats(p, getFaunaDef(p.type)); syncHabitatFaunaToProfile(); sfx_play("win");
 	hab_heart(p.x, p.y - 26, string_upper(P[i][2]), "#7dffc4", 1.4);
-	pushToast(p.name + ": " + P[i][2] + " mejorada, +3% de " + P[i][1] + ".");
+	pushToast(p.name + (k == "memb" ? " adaptó su membrana: +3% de vida." : (k == "enzi" ? " adaptó sus lisosomas: +3% de ataque." : " adaptó sus flagelos: +3% de velocidad.")));
 }
 /// Efectos de las decoraciones cercanas: algas (ánimo), roca (cura) y cristal (cultivos)
 function decor_efectos(dt) {

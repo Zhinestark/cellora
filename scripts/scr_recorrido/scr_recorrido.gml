@@ -158,7 +158,8 @@ function tour_mostrar() {
 	tour_deshacer();
 	T.ok = false; T.gate = false; T.act = undefined; T.cur = undefined; T.placed = false; T.peek = false; T.text = s.say; T.goal = s[$ "goal"] ?? ""; T.demo = false;
 	T.hl = s.hl; T.place = true; T.wait = 0.16; T.ops = [];
-	if (T.kind == "lab") { global.lab.tab = s[$ "tab"] ?? "play"; global.lab.modal = undefined; global.lab.diffOpen = false; }
+	if (T.kind == "lab") { global.lab.tab = s[$ "tab"] ?? "play"; global.lab.modal = undefined; global.lab.diffOpen = false;
+		if (s[$ "goal"] != undefined && s[$ "tab"] != undefined) global.ui_scroll[$ s.tab] = 0; }   // "tu turno": lo que hay que tocar está arriba del panel
 	if (s[$ "poll"] != undefined) T.base = [ST.habitatPlayer.x, ST.habitatPlayer.y];
 	if (s[$ "goal"] == undefined && s[$ "demo"] != undefined) T.ops = array_concat([], s.demo);
 }
@@ -167,7 +168,7 @@ function tour_exito() {
 	if (T.ok) return;
 	T.ok = true; sfx_play("levelUp"); T.goal = "✓ ¡MUY BIEN!";
 	if (s[$ "ok"] != undefined) T.text = s.ok;
-	if (array_length(s[$ "ok_hl"] ?? []) > 0) { T.hl = s.ok_hl; T.place = true; }
+	if (array_length(s[$ "ok_hl"] ?? []) > 0) { T.hl = s.ok_hl; T.place = true; tour_ver(T.hl[0]); }
 }
 /// Avisa de cada botón pulsado (por el jugador o por el cursor de la visita)
 function tour_pulsado(act) {
@@ -257,6 +258,16 @@ function lab_tour_action(parts) {
 function tour_tr(t) {
 	if (global.lang == "es") return t;
 	var out = "", seg = "", n = string_length(t);
+	// la frase entera primero (el resaltado va donde le toca en cada idioma); si no está, trozo a trozo
+	if (global.tr_dic != undefined) {
+		var K = tr_up(t), e = global.tr_dic[$ K];
+		if (e != undefined) return e[0];
+		var num = string_digits(t);
+		if (string_length(num) > 0 && string_length(num) < 4 && string_pos(num, K) > 0) {
+			e = global.tr_dic[$ string_replace(K, num, "#")];
+			if (e != undefined) return string_replace(e[0], "#", num);
+		}
+	}
 	for (var i = 1; i <= n; i++) {
 		var c = string_char_at(t, i), q = c == "[" ? string_pos_ext("]", t, i) : 0;
 		if (c == "*" || q > 0) { out += tr(seg); seg = ""; if (q > 0) { out += "[" + tr(string_copy(t, i + 1, q - i - 1)) + "]"; i = q; } else out += c; }
