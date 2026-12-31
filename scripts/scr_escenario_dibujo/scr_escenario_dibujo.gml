@@ -87,7 +87,7 @@ function esc_bake(m, ci, cj) {
 		draw_set_alpha(.5); draw_ellipse_color(sx - o2.w * .1, sy - o2.w / 30, sx + o2.w * .1, sy + o2.w / 30, sh, sh, false); draw_set_alpha(1);
 	}
 	gpu_set_blendmode(bm_normal);
-	surface_reset_target();
+	lienzo_soltar();
 	matrix_set(matrix_world, wm);
 	return sf;
 }
@@ -355,7 +355,7 @@ function drawSceneryFront() {
 			gpu_set_blendmode_ext(bm_zero, bm_zero);
 			draw_sprite_part_ext(spr_esc_ruido, 0, 1002, 1002, 1, 1, ax + (rx - wx) / ESC_S, ay + (ry - wy) / ESC_S, rw / ESC_S, rh / ESC_S, c_white, 1); }
 		gpu_set_blendmode(bm_normal);
-		surface_reset_target();
+		lienzo_soltar();
 		matrix_set(matrix_world, wm);
 		draw_surface_ext(global.esc_tmp, wx - ax * ESC_S, wy - ay * ESC_S, ESC_S, ESC_S, 0, c_white, al);
 	}

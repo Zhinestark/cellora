@@ -343,7 +343,7 @@ function cup_capa(D, F, delante, t) {
 	draw_sprite_stretched(spr_esc_ruido, 0, 0, 0, w, h);
 	shader_reset();
 	gpu_set_blendenable(true);
-	surface_reset_target();
+	lienzo_soltar();
 	matrix_set(matrix_world, wm);
 	D.box[delante] = [bx * CUP_PX, by * CUP_PX];
 }

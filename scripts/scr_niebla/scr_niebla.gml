@@ -124,20 +124,20 @@ function fog_build_surface() {
 		surface_set_target(global.fogSurfExp);
 		draw_clear_alpha(c_black, 1);
 		for (var yy = 0; yy < G; yy++) for (var xx = 0; xx < G; xx++) if (global.fogExp[# xx, yy] == 1) draw_point_color(xx, yy, c_white);
-		surface_reset_target();
+		lienzo_soltar();
 		global.fogExpRebuild = false;
 		global.fogExpCircles = [];
 	}
 	if (array_length(global.fogExpCircles) > 0) {
 		surface_set_target(global.fogSurfExp);
 		fog_draw_circles(global.fogExpCircles);
-		surface_reset_target();
+		lienzo_soltar();
 		global.fogExpCircles = [];
 	}
 	surface_set_target(global.fogSurfVis);
 	draw_clear_alpha(c_black, 1);
 	fog_draw_circles(global.fogCircles);
-	surface_reset_target();
+	lienzo_soltar();
 	surface_set_target(global.fogSurfOut);
 	draw_clear_alpha(c_black, 0);
 	shader_set(sh_niebla);
@@ -146,7 +146,7 @@ function fog_build_surface() {
 	draw_surface(global.fogSurfExp, 0, 0);
 	gpu_set_blendenable(true);
 	shader_reset();
-	surface_reset_target();
+	lienzo_soltar();
 	matrix_set(matrix_world, wm);
 }
 function fog_draw_circles(arr) {

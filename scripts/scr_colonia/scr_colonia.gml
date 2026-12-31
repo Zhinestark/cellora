@@ -91,7 +91,7 @@ function suelo_hornear(S, A) {
 		for (i = 0; i < n; i++) { var a = (i + esc_h2(k, i, 5) * .6) / n * TAU, q = .95 + esc_h2(k, i, 6) * .3;
 			draw_sprite_part(pz, 0, floor(esc_h2(k, i, 7) * np) * 16, 16, 16, 16, round(cx + cos(a) * rx * q) - 8, round(cy + sin(a) * ry * q) - 8); } }
 	gpu_set_blendmode(bm_normal);
-	surface_reset_target();
+	lienzo_soltar();
 	matrix_set(matrix_world, wm);
 }
 /// Piedras que tapan el borde de abajo: justo después de cada obra o nido, para que quede hundido en el suelo

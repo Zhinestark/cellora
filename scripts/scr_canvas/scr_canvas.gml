@@ -882,27 +882,36 @@ function cv_text_dy(str) {
 /// Crea un lienzo fuera de pantalla
 function cv_canvas(w, h) { return { surf: -1, w: max(1, ceil(w)), h: max(1, ceil(h)) }; }
 function cv_canvas_ok(cvs) {
-	if (!surface_exists(cvs.surf)) { cvs.surf = surface_create(cvs.w, cvs.h); surface_set_target(cvs.surf); draw_clear_alpha(c_black, 0); surface_reset_target(); return false; }
+	if (!surface_exists(cvs.surf)) { cvs.surf = surface_create(cvs.w, cvs.h); surface_set_target(cvs.surf); draw_clear_alpha(c_black, 0); lienzo_soltar(); return false; }
 	return true;
 }
-/// Empieza a dibujar en un lienzo: guarda el contexto yy empieza con transformación identidad
 /// Lienzo con más (o menos) píxeles que unidades: dentro se dibuja con las medidas de siempre
 function cv_canvas_k(w, h, k) { var C = cv_canvas(w * k, h * k); C.k = k; return C; }
+/// Deja de dibujar en una superficie. Usar siempre esta y no surface_reset_target: en Android, al volver a un lienzo con escala (cv_canvas_k)
+/// GameMaker olvida esa escala, y lo que se dibujaba después salía más pequeño y hacia la izquierda.
+global.cv_vista = undefined;   // vista del lienzo con escala en el que se está dibujando
+function lienzo_soltar() {
+	surface_reset_target();
+	if (global.cv_vista != undefined) matrix_set(matrix_view, global.cv_vista);
+}
+/// Empieza a dibujar en un lienzo: guarda el contexto y empieza con transformación identidad
 function cv_target_push(cvs, clear = false) {
 	cv_canvas_ok(cvs);
-	array_push(global.cv_targets, { st: global.cv, stack: global.cv_stack, path: global.cv_path, closed: global.cv_closed, cur: global.cv_cur });
+	array_push(global.cv_targets, { st: global.cv, stack: global.cv_stack, path: global.cv_path, closed: global.cv_closed, cur: global.cv_cur, vista: global.cv_vista });
 	global.cv = cv_state_new();
 	global.cv_stack = []; global.cv_path = []; global.cv_closed = []; global.cv_cur = -1;
 	surface_set_target(cvs.surf);
 	if (clear) draw_clear_alpha(c_black, 0);
 	var k = cvs[$ "k"] ?? 1;
-	if (k != 1) matrix_set(matrix_view, matrix_multiply(matrix_build(0, 0, 0, 0, 0, 0, k, k, 1), matrix_get(matrix_view)));
+	global.cv_vista = undefined;
+	if (k != 1) { global.cv_vista = matrix_multiply(matrix_build(0, 0, 0, 0, 0, 0, k, k, 1), matrix_get(matrix_view)); matrix_set(matrix_view, global.cv_vista); }
 	cv_target_blend();
 	cv_apply_matrix();
 }
 function cv_target_pop() {
-	surface_reset_target();
 	var t = array_pop(global.cv_targets);
+	global.cv_vista = t.vista;
+	lienzo_soltar();
 	global.cv = t.st; global.cv_stack = t.stack; global.cv_path = t.path; global.cv_closed = t.closed; global.cv_cur = t.cur;
 	cv_target_blend();
 	cv_apply_matrix();

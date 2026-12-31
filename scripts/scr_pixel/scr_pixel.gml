@@ -34,7 +34,7 @@ function atlas_hueco(N) {
 	if (pg == undefined) {
 		var sf = surface_create(ATLAS_PAGE, ATLAS_PAGE), n = ATLAS_PAGE div c, F = array_create(n * n);
 		for (var q = 0; q < n * n; q++) F[q] = n * n - 1 - q;
-		surface_set_target(sf); draw_clear_alpha(c_black, 0); surface_reset_target();
+		surface_set_target(sf); draw_clear_alpha(c_black, 0); lienzo_soltar();
 		pg = { surf: sf, c: c, n: n, free: F };
 		array_push(A, pg);
 	}
@@ -51,7 +51,7 @@ function atlas_copiar(e, cvs, pix) {
 	draw_surface_part(cvs.surf, 0, 0, e.n, e.n, e.sx, e.sy);
 	if (pix) shader_reset();
 	matrix_set(matrix_world, mw);
-	surface_reset_target();
+	lienzo_soltar();
 	cv_target_blend();
 }
 function atlas_pintar(e, xx, yy, k) {
