@@ -30,6 +30,7 @@ function portada_iniciar() {
 	P.h = []; for (i = 0; i < 1600; i++) P.h[i] = random(1);   // azar fijo de la escena
 	P.motas = []; for (i = 0; i < 90; i++) P.motas[i] = [random(1), random(1), 30 + random(90), 2 * (1 + irandom(2)), random(1)];
 	portada_medir();
+	tex_cargar("Portada");
 }
 function po_h(i, j) { return global.portada.h[(i * 25 + j) mod 1600]; }
 /// Alto fijo de 1024 y ancho según la pantalla; en pantallas casi cuadradas crece el alto
@@ -64,7 +65,7 @@ function portada_paso() {
 	if (tt >= PO_LIT) {
 		P.on = false; P.fin = now;
 		foreach_canvas_free([P.cv, P.esc, P.aro, P.suelo]);
-		if (global.IS_TOUCH) draw_texture_flush();   // las tiras de la portada ya no hacen falta en la memoria del móvil
+		tex_soltar("Portada");
 	}
 }
 function foreach_canvas_free(L) { for (var i = 0; i < array_length(L); i++) if (L[i] != undefined && surface_exists(L[i].surf)) { surface_free(L[i].surf); L[i].surf = -1; } }

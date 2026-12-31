@@ -71,8 +71,8 @@
   "swatchColours":null,
   "swfPrecision":0.5,
   "textureGroupId":{
-    "name":"Default",
-    "path":"texturegroups/Default",
+    "name":"Portada",
+    "path":"texturegroups/Portada",
   },
   "type":0,
   "VTile":false,

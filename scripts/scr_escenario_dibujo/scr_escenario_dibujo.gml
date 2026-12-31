@@ -93,16 +93,24 @@ function esc_bake(m, ci, cj) {
 }
 function esc_draw_ground(m, v) {
 	m.tick++;
-	for (var j = floor(max(0, v.y0) / ESC_SPAN); j <= floor(min(m.W - 1, v.y1) / ESC_SPAN); j++)
-		for (var i = floor(max(0, v.x0) / ESC_SPAN); i <= floor(min(m.W - 1, v.x1) / ESC_SPAN); i++) {
+	var i0 = floor(max(0, v.x0) / ESC_SPAN), i1 = floor(min(m.W - 1, v.x1) / ESC_SPAN), j0 = floor(max(0, v.y0) / ESC_SPAN), j1 = floor(min(m.W - 1, v.y1) / ESC_SPAN), libre = true;
+	for (var j = j0; j <= j1; j++)
+		for (var i = i0; i <= i1; i++) {
 			var k = i * m.gw + j;
-			if (m.chunks[k] == -1 || !surface_exists(m.chunks[k])) { if (m.chunks[k] == -1) m.chN++; m.chunks[k] = esc_bake(m, i, j); }
+			if (m.chunks[k] == -1 || !surface_exists(m.chunks[k])) { libre = false; if (m.chunks[k] == -1) m.chN++; m.chunks[k] = esc_bake(m, i, j); }
 			m.chTick[k] = m.tick;
 			var w = min(ESC_SPAN, m.W - i * ESC_SPAN) / ESC_S, h = min(ESC_SPAN, m.W - j * ESC_SPAN) / ESC_S;
 			gpu_set_blendenable(false);
 			draw_surface_part_ext(m.chunks[k], 0, 0, w, h, i * ESC_SPAN, j * ESC_SPAN, ESC_S, ESC_S, c_white, 1);
 			gpu_set_blendenable(true);
 		}
+	// el borde de alrededor se prepara antes de verse, un trozo por fotograma: así no sale una fila entera de golpe
+	i1 = min(i1 + 1, floor((m.W - 1) / ESC_SPAN)); j1 = min(j1 + 1, floor((m.W - 1) / ESC_SPAN));
+	for (var a = max(0, i0 - 1); a <= i1; a++) for (var b = max(0, j0 - 1); b <= j1; b++) {
+		var kb = a * m.gw + b, hay = m.chunks[kb] != -1 && surface_exists(m.chunks[kb]);
+		if (!hay) { if (!libre) continue; if (m.chunks[kb] == -1) m.chN++; m.chunks[kb] = esc_bake(m, a, b); libre = false; }
+		m.chTick[kb] = m.tick;
+	}
 	if (m.chN > ESC_MAX_CH) {                             // suelta los trozos que hace más que no se ven
 		for (var q = 0; q < array_length(m.chunks); q++) if (m.chunks[q] != -1 && m.tick - m.chTick[q] > 120) { if (surface_exists(m.chunks[q])) surface_free(m.chunks[q]); m.chunks[q] = -1; m.chN--; }
 	}
@@ -232,10 +240,11 @@ function esc_draw_items(m, t) {
 	for (i = 0; i < 8; i++) pu[i * 4] = -10;
 	for (i = 0; i < array_length(m.vis) && n < 8; i++) if (m.vis[i].push > .01) { pu[n * 4] = m.vis[i].i; pu[n * 4 + 1] = m.vis[i].push; n++; }
 	var tex = sprite_get_texture(m.spr, 0), uv = sprite_get_uvs(m.spr, 0), tw = texture_get_texel_width(tex), th = texture_get_texel_height(tex);
+	static uP = shader_get_uniform(sh_piezas, "u_push"), uU = shader_get_uniform(sh_piezas, "u_uv"), uT = shader_get_uniform(sh_piezas, "u_t");
 	shader_set(sh_piezas);
-	shader_set_uniform_f_array(shader_get_uniform(sh_piezas, "u_push"), pu);
-	shader_set_uniform_f(shader_get_uniform(sh_piezas, "u_uv"), uv[0] - uv[4] * tw, uv[1] - uv[5] * th, tw, th);
-	shader_set_uniform_f(shader_get_uniform(sh_piezas, "u_t"), t);
+	shader_set_uniform_f_array(uP, pu);
+	shader_set_uniform_f(uU, uv[0] - uv[4] * tw, uv[1] - uv[5] * th, tw, th);
+	shader_set_uniform_f(uT, t);
 	vertex_submit(m.vb, pr_trianglelist, tex);
 	shader_reset();
 }

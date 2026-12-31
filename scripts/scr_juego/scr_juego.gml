@@ -1,11 +1,13 @@
 /// scr_juego — arranque, bucle y dibujo principal
 function juego_iniciar() {
 	randomize();
+	surface_depth_disable(true);             // el juego es 2D: sin búfer de profundidad cada superficie ocupa la mitad
 	cv_init();
 	gpu_set_texfilter(false);
 	datos_cargar();
 	for (var j = 1; j <= parameter_count(); j++) if (parameter_string(j) == "-movil") { global.IS_TOUCH = true; global.tac.emu = true; window_set_size(1200, 540); }
 	if (global.IS_TOUCH && !global.tac.emu) application_surface_enable(false);   // todo se dibuja en la capa GUI: esa copia de pantalla entera sobraba
+	else application_surface_draw_enable(false);
 	estado_crear();
 	global.profile = loadProfile();
 	pixel_init();

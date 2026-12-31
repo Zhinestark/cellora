@@ -79,7 +79,7 @@ function tac_pantalla() {
 		if (K != global.GUI_K) {
 			var ks = ds_map_keys_to_array(global.cv_fonts);
 			for (var i = 0; i < array_length(ks); i++) if (font_exists(global.cv_fonts[? ks[i]])) font_delete(global.cv_fonts[? ks[i]]);
-			ds_map_clear(global.cv_fonts); global.cv.font = -1;
+			ds_map_clear(global.cv_fonts); ds_map_clear(global.txt_lineas); global.cv.font = -1;
 			global.GUI_K = K;
 		}
 		display_set_gui_maximise(K, K, 0, 0);   // toda la pantalla, sin franjas negras

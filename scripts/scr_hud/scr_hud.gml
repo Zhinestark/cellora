@@ -12,12 +12,20 @@ global.MARKER_NAMES = { support: "APOYO", collect: "BIO", danger: "PELIGRO", ral
 /// Quita los caracteres que las fuentes pixel no tienen (emojis y selectores de variante)
 function txt_clean(s) {
 	s = string(s);
-	var out = "", n = string_length(s);
+	if (string_byte_length(s) == string_length(s)) return string_trim(s);   // solo ASCII: nada que quitar
+	var ya = global.txt_limpio[? s];
+	if (ya != undefined) return ya;
+	var ent = s, out = "", n = string_length(s);
 	for (var i = 1; i <= n; i++) { var ch = string_char_at(s, i), o = ord(ch);
 		if (o > 0xFFFF || (o >= 0xFE00 && o <= 0xFE0F) || (o >= 0xD800 && o <= 0xDFFF) || o == 0x200D) continue;
 		out += ch; }
-	return string_trim(out);
+	out = string_trim(out);
+	if (ds_map_size(global.txt_limpio) > 3000) ds_map_clear(global.txt_limpio);
+	global.txt_limpio[? ent] = out;
+	return out;
 }
+global.txt_limpio = ds_map_create();
+global.txt_lineas = ds_map_create();   // párrafos ya partidos; se vacía al cambiar de idioma o de tamaño de pantalla
 function ui_btn(xx, yy, w, h, act, enabled = true) {
 	var K = global.ui_k;
 	if (K != 1) { xx *= K; yy *= K; w *= K; h *= K; }
@@ -51,6 +59,8 @@ function ui_text_sh(str, xx, yy, col, px = 8, align = "left", font = "ps2p") {
 }
 function ui_wrap(str, font, px, maxw) {
 	cv_font(font, px);
+	var clave = font + string(px) + "|" + string(maxw) + (global.tr_off > 0 ? "|x|" : "|t|") + (global.fb_lista ? "l" : "") + string(str), ya = global.txt_lineas[? clave];
+	if (ya != undefined) return array_concat(ya, []);
 	str = tr(txt_clean(str)); global.tr_off++;
 	var words = tr_trozos(str), lines = [], cur = "", sep = "";
 	if (words == undefined) { words = string_split(str, " "); sep = " "; }
@@ -61,6 +71,8 @@ function ui_wrap(str, font, px, maxw) {
 	if (cur != "") array_push(lines, cur);
 	global.tr_off--;
 	for (var k = 0; k < array_length(lines); k++) tr_hecho(lines[k]);
+	if (ds_map_size(global.txt_lineas) > 1500) ds_map_clear(global.txt_lineas);
+	global.txt_lineas[? clave] = array_concat(lines, []);
 	return lines;
 }
 function ui_bar(xx, yy, w, h, frac, col) {
@@ -633,6 +645,7 @@ function returnToLab() {
 	global.hud_cfg_open = false; global.build_open = false;
 	simulateAwayHabitatRaid(away);
 	saveProfile();
+	tex_soltar("Partida");
 }
 
 // ---------- acciones de botones ----------

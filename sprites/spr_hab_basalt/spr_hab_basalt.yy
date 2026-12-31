@@ -115,8 +115,8 @@
   "swatchColours":null,
   "swfPrecision":0.5,
   "textureGroupId":{
-    "name":"Default",
-    "path":"texturegroups/Default",
+    "name":"Habitat",
+    "path":"texturegroups/Habitat",
   },
   "type":0,
   "VTile":false,

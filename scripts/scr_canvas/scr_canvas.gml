@@ -256,12 +256,19 @@ function cv_grad_eval(g, px, py) {
 
 // ---------- Transformaciones ----------
 function cv_save() { array_push(global.cv_stack, cv_state_copy(global.cv)); }
+/// Cambiar la matriz obliga a la GPU a cerrar el lote de dibujo: si entre save y restore no se movió nada, no se toca
 function cv_restore() {
-	if (array_length(global.cv_stack) > 0) { array_push(global.cv_pool, global.cv); global.cv = array_pop(global.cv_stack); cv_apply_matrix(); }
+	if (array_length(global.cv_stack) == 0) return;
+	var a = global.cv.m, b;
+	array_push(global.cv_pool, global.cv); global.cv = array_pop(global.cv_stack);
+	b = global.cv.m;
+	if (!array_equals(a, b)) cv_apply_matrix();
 }
+global.cv_mat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];   // siempre la misma: crear una por llamada daba trabajo al recolector de memoria
 function cv_apply_matrix() {
-	var m = global.cv.m;
-	matrix_set(matrix_world, [m[0], m[1], 0, 0, m[2], m[3], 0, 0, 0, 0, 1, 0, m[4], m[5], 0, 1]);
+	var m = global.cv.m, A = global.cv_mat;
+	A[@ 0] = m[0]; A[@ 1] = m[1]; A[@ 4] = m[2]; A[@ 5] = m[3]; A[@ 12] = m[4]; A[@ 13] = m[5];
+	matrix_set(matrix_world, A);
 }
 function cv_translate(tx, ty) {
 	var m = global.cv.m;
@@ -302,7 +309,7 @@ function cv_scale_factor() { var m = global.cv.m; return sqrt(abs(m[0] * m[3] - 
 // ---------- Rutas ----------
 /// Un círculo o elipse completo y solo en la ruta se guarda como figura (cv_prim) y se pinta de una vez, sin generar sus puntos.
 global.cv_prim = undefined;
-function cv_begin() { global.cv_path = []; global.cv_closed = []; global.cv_cur = -1; global.cv_prim = undefined; }
+function cv_begin() { if (global.cv_cur >= 0) { global.cv_path = []; global.cv_closed = []; global.cv_cur = -1; } global.cv_prim = undefined; }
 function cv_prim_flush() {
 	var P = global.cv_prim;
 	global.cv_prim = undefined;
@@ -885,7 +892,7 @@ function cv_target_push(cvs, clear = false) {
 	cv_canvas_ok(cvs);
 	array_push(global.cv_targets, { st: global.cv, stack: global.cv_stack, path: global.cv_path, closed: global.cv_closed, cur: global.cv_cur });
 	global.cv = cv_state_new();
-	global.cv_stack = [];
+	global.cv_stack = []; global.cv_path = []; global.cv_closed = []; global.cv_cur = -1;
 	surface_set_target(cvs.surf);
 	if (clear) draw_clear_alpha(c_black, 0);
 	var k = cvs[$ "k"] ?? 1;

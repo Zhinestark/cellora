@@ -71,8 +71,9 @@ function stampPixel(key, r, angle, time, fn, data, fine = false, ox = 0, oy = 0)
 		global.PIXEL_REC[? recKey] = rec;
 	} else e = rec.e[idx];
 	if (e == undefined) {
-		var hechas = global.PIXEL_BUDGET;
-		if (hechas >= ((global.IS_TOUCH || global.state.habitatMode) ? 2 : 3)) e = rec.last;   // por hoy basta: vale la última que haya
+		var hechas = global.PIXEL_BUDGET, cupo = (global.IS_TOUCH || global.state.habitatMode) ? 2 : 3;
+		if (get_timer() - global.t_ini > 9000) cupo = 1;   // fotograma ya cargado: el resto espera al siguiente
+		if (hechas >= cupo) e = rec.last;   // por hoy basta: vale la última que haya
 		if (e == undefined && global.state.mode == "playing" && hechas >= (global.IS_TOUCH ? 4 : 6)) return;
 		if (e == undefined) {
 			global.PIXEL_BUDGET++;
@@ -83,7 +84,7 @@ function stampPixel(key, r, angle, time, fn, data, fine = false, ox = 0, oy = 0)
 			cv_rotate(stp / 24 * TAU);
 			fn(frame * 0.131, data);
 			cv_target_pop();
-			if (array_length(global.PIXEL_ALL) >= (global.IS_TOUCH ? 600 : 3000)) pixel_evict(global.IS_TOUCH ? 150 : 400);
+			if (array_length(global.PIXEL_ALL) >= (global.IS_TOUCH ? 1000 : 3000)) pixel_evict(global.IS_TOUCH ? 200 : 400);
 			e = atlas_hueco(N);
 			atlas_copiar(e, A, true);
 			e.rec = rec; e.idx = idx;
@@ -97,16 +98,21 @@ function stampPixel(key, r, angle, time, fn, data, fine = false, ox = 0, oy = 0)
 }
 
 function pixel_evict(drop) {
-	var L = global.PIXEL_ALL;
-	array_sort(L, function(a, b) { return a.u - b.u; });
-	drop = min(drop, array_length(L));
-	for (var i = 0; i < drop; i++) {
-		var e = L[i], R = e.rec;
+	var L = global.PIXEL_ALL, n = array_length(L), U = array_create(n), K = [], i;
+	drop = min(drop, n);
+	if (drop <= 0) return;
+	for (i = 0; i < n; i++) U[i] = L[i].u;
+	array_sort(U, true);                    // solo números: ordenar las estampas con una función daba un tirón
+	var tope = U[drop - 1];
+	for (i = 0; i < n; i++) {
+		var e = L[i];
+		if (e.u > tope) { array_push(K, e); continue; }
+		var R = e.rec;
 		R.e[e.idx] = undefined; R.num--;
 		if (R.last == e) R.last = undefined;
 		array_push(e.pg.free, e.k);
 	}
-	array_delete(L, 0, drop);
+	global.PIXEL_ALL = K;
 }
 
 // ---------- ayudas de arte vectorial (artShape, artPoly, artOval, artStroke) ----------

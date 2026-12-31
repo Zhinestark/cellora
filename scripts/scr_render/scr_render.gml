@@ -24,6 +24,7 @@ function fill_r(xx, yy, w, h, col) { cv_fill_style(col); cv_fill_rect(xx, yy, w,
 function drawPixelGridBackground(camX, camY, w, h) {
 	var th = mapTheme();
 	fill_r(0, 0, w, h, th.bg);
+	if (esc_current() != undefined) return;   // el suelo del escenario tapa la cuadrícula
 	var stp = 64;
 	var sx = -((camX - w / 2) mod stp), sy = -((camY - h / 2) mod stp);
 	cv_stroke_style(th.grid); cv_line_width(2);

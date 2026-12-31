@@ -84,17 +84,21 @@ function createAgent(opts) {
 	};
 }
 
-/// Sube a la GPU, de una vez y al empezar, las texturas de la partida: si no, cada una daba un tirón al salir su primera obra o criatura
-function texturas_partida() {
-	var L = [];
-	for (var i = 0; i < 5000 && sprite_exists(i); i++) if (string_copy(sprite_get_name(i), 1, 7) != "spr_po_") array_push(L, i);
-	sprite_prefetch_multi(L);
+/// Crea al empezar las letras que usa la partida: abrir una fuente a mitad de juego paraba la imagen unos 10 ms
+function fuentes_partida() {
+	var F = [["ps2p", [6, 7, 8, 9, 10, 11, 12, 14]], ["silkb", [8, 10, 11, 12]], ["silk", [10]], ["lilita", [9, 11, 12, 13, 26]]], T = "", t = get_timer();
+	for (var c = 32; c < 127; c++) T += chr(c);
+	T += "ÁÉÍÓÚÑÜáéíóúñü¡¿·×";
+	for (var i = 0; i < array_length(F); i++) for (var j = 0; j < array_length(F[i][1]); j++) { draw_set_font(cv_get_font(F[i][0], F[i][1][j])); string_width(T); }
+	if (global.selftest >= 0) show_debug_message("FUENTES ms=" + string((get_timer() - t) / 1000));
 }
 function startMatch() {
-	texturas_partida();
 	rollMinionLooks();
 	if (ST.habitatMode) habitat_toggle(false);
 	hab_flush();
+	tex_soltar("Habitat");
+	tex_cargar("Partida");
+	fuentes_partida();
 	global.aud.starting = true;
 	ST.mode = "playing";
 	ST.timeElapsed = 0; ST.evoCountdown = 75;

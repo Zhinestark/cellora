@@ -23,7 +23,7 @@ function idioma_iniciar() {
 }
 function idioma_poner(l, guardar = true) {
 	global.lang = l; global.tr_dic = undefined;
-	ds_map_clear(global.tr_cache); ds_map_clear(global.tr_plant); ds_map_clear(global.fb_cache);
+	ds_map_clear(global.tr_cache); ds_map_clear(global.tr_plant); ds_map_clear(global.fb_cache); ds_map_clear(global.txt_lineas);
 	if (l != "es") {
 		var raw = archivo_leer_texto("idiomas/" + l + ".json");
 		if (raw == "") global.lang = "es"; else global.tr_dic = json_parse(raw);
@@ -58,7 +58,7 @@ function tr(str) {
 	if (global.tr_dic == undefined || global.tr_off > 0) return str;
 	var c = global.tr_cache[? str];
 	if (c != undefined) return c;
-	if (ds_map_size(global.tr_cache) > 6000) ds_map_clear(global.tr_cache);
+	if (ds_map_size(global.tr_cache) > 6000) { ds_map_clear(global.tr_cache); ds_map_clear(global.txt_lineas); }   // las líneas ya traducidas están apuntadas en tr_cache
 	var s = string_replace_all(str, "−", "-"), n = string_length(s), i, o, let = false, T = "", N = [], num = false;
 	for (i = 1; i <= n; i++) {
 		o = string_ord_at(s, i);

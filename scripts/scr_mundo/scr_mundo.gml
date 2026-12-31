@@ -1592,7 +1592,7 @@ function updateEntities(dt) {
 		var bx0 = b.x, hit = b.life <= 0 || b.x < 10 || b.y < 10 || b.x > W - 10 || b.y > W - 10;
 		if (!hit && cup_bala(b, bpx, bpy)) { spawnParticles(b.x, b.y, b.color, 3, 70); hit = true; }
 		if (!hit) for (var q = 0; q < array_length(ag); q++) { var t = ag[q];
-			if (t.team != b.team && t.respawnTimer <= 0 && dist(b.x, b.y, t.x, t.y) <= t.radius + b.radius) {
+			if (t.team != b.team && t.respawnTimer <= 0 && abs(t.x - b.x) <= t.radius + b.radius && dist(b.x, b.y, t.x, t.y) <= t.radius + b.radius) {
 				var att = agent_by_id(b.ownerId);
 				damageAgent(t, b.dmg, att);
 				if (att != undefined && att.role == "hunter") t.markTimer = global.ROLE_TUNING.hunter.markTime + 0.6 * runLv(att, "hn_prey");
@@ -1627,10 +1627,10 @@ function updateEntities(dt) {
 				if (vmob.hp > 0 && dist(b.x, b.y, vmob.x, vmob.y) <= vmob.radius + b.radius) { damageMob(vmob, b.dmg, undefined); spawnParticles(b.x, b.y, b.color, 5, 90); hit = true; }
 				break; }
 		}
-		if (!hit && b.team == "ally") {
-			var cfs = contamFoes("ally");
+		if (!hit && b.team == "ally" && is_array(sget(ST, "contaminados", undefined))) {   // sin contamFoes: crearía una lista por bala
+			var cfs = ST.contaminados;
 			for (var cq = 0; cq < array_length(cfs); cq++) { var cc = cfs[cq];
-				if (dist(b.x, b.y, cc.x, cc.y) <= cc.radius * 1.2 + b.radius) { damageContaminado(cc, b.dmg, agent_by_id(b.ownerId)); spawnParticles(b.x, b.y, "#ff5ad0", 6, 95); hit = true; break; } }
+				if (!cc.dead && abs(cc.x - b.x) <= cc.radius * 1.2 + b.radius && dist(b.x, b.y, cc.x, cc.y) <= cc.radius * 1.2 + b.radius) { damageContaminado(cc, b.dmg, agent_by_id(b.ownerId)); spawnParticles(b.x, b.y, "#ff5ad0", 6, 95); hit = true; break; } }
 		}
 		if (!hit && b.team != "neutral_mob") for (var mq = 0, _q63 = ST.mobs; mq < array_length(_q63); mq++) { var m = _q63[mq];
 			if (abs(m.x - bx0) <= m.radius + b.radius && m.hp > 0 && dist(b.x, b.y, m.x, m.y) <= m.radius + b.radius) {
