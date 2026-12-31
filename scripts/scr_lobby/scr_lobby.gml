@@ -705,6 +705,8 @@ function lab_claim_quest(i) {
 // =====================================================================================
 // Ventanas emergentes (cr-modal)
 // =====================================================================================
+#macro URL_PRIVACIDAD "https://zhinestark.xyz/privacy_cellora.html"
+global.CREDITOS = [["CREACIÓN Y DISEÑO ORIGINAL", "Juan Angel Gomez Medrano"], ["ADAPTACIÓN A ANDROID, PULIDO, PRUEBAS Y PUBLICACIÓN", "Starky Omar Torres Escobedo"]];
 function lab_modal(kind, data = {}) { global.lab.modal = { kind: kind, data: data }; global.lab.diffOpen = false; sfx_play("menuOpen"); }
 function lab_modal_close() { global.lab.modal = undefined; sfx_play("menuClose"); }
 function lab_modal_draw(vw, vh) {
@@ -741,9 +743,20 @@ function lab_modal_body(Mo, X, Y, W, measure) {
 					for (var li = 0; li < array_length(global.LANGS); li++) { var LG = global.LANGS[li];
 						px_button(X + (li mod 3) * (W + 6) / 3, yy + 150 + (li div 3) * 36, (W - 12) / 3, 30, LG[1], LG[0] == global.lang ? "#7dffc4" : "#321b55", LG[0] == global.lang ? "#08110c" : "#f9f7fd", "lab:idioma:" + LG[0], true, 8); }
 					global.fb_lista = false; global.tr_off--; }
-				cr_btn(X, yy + (ab ? 338 : 154), W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
+				if (!ab) cr_btn(X, yy + 150, W, 40, "CRÉDITOS", "violet", "lab:creditos", 12);   // con la lista de idiomas abierta no cabe en móvil
+				cr_btn(X, yy + (ab ? 338 : 204), W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
 			}
-			return sget(global.lab, "idiomas", false) ? 374 : 190;
+			return sget(global.lab, "idiomas", false) ? 374 : 240;
+		case "creditos":
+			if (!measure) {
+				for (var ci = 0; ci < array_length(global.CREDITOS); ci++) { var CR = global.CREDITOS[ci];
+					cr_box(X, yy, W, 72, "#24113f");
+					cr_para(CR[0], X + 14, yy + 12, "#8cd9f8", 11, W - 28, "lilita", 13);
+					cr_crudo(CR[1], X + 14, yy + 53, "#ffffff", 16, "left", "middle", "lilita", W - 28); yy += 80; }
+				cr_btn(X, yy + 4, W, 40, "POLÍTICA DE PRIVACIDAD", "violet", "lab:privacidad", 12);
+				cr_btn(X, yy + 54, W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
+			}
+			return array_length(global.CREDITOS) * 80 + 90;
 		case "ver": return gal_previa(Mo, X, Y, W, measure);
 		case "rolestats":
 			if (!measure) {
@@ -863,6 +876,8 @@ function lobby_action(parts) {
 		case "tour": L.modal = undefined; lab_tour_start(true); break;
 		case "tutorial": L.modal = undefined; tutorial_start(); break;
 		case "guide": L.modal = undefined; guide_open(); break;
+		case "creditos": lab_modal("creditos", { title: "CRÉDITOS", w: 440 }); break;
+		case "privacidad": sfx_play("click"); if (global.selftest < 0) url_open(URL_PRIVACIDAD); break;   // las pruebas no abren el navegador
 		case "idiomas": L.idiomas = !sget(L, "idiomas", false); sfx_play("tab"); break;
 		case "idioma": idioma_poner(parts[2]); sfx_play("tab"); break;
 	}
