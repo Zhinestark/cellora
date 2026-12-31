@@ -125,6 +125,9 @@ function selftest_paso() {
 	if (f == 428) screen_save("selftest_chest_cards.png");
 	if (f == 430) { reveal_action("done"); shop_action(["shop", "info", "habitat", "3"]); }
 	if (f == 450) screen_save("selftest_modal.png");
+	if (f == 452) { lab_modal_close(); lab_modal("more"); }
+	if (f == 455) { screen_save("selftest_mas.png"); ui_action("lab:creditos"); ui_action("lab:privacidad"); }
+	if (f == 459) screen_save("selftest_creditos.png");
 	if (f == 460) { lab_modal_close(); global.lab.tab = "char"; ST.inspectRace = "fungus"; lab_modal("rolestats", { w: 520 }); }
 	if (f == 480) screen_save("selftest_rolestats.png");
 	if (f == 490) { lab_modal_close(); global.lab.tab = "play"; ST.custom.role = "engineer"; ST.inspectRace = ST.custom.race; startMatch(); ST.autoFire = true; }
