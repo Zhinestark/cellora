@@ -80,9 +80,9 @@ function guard_perfil(txt) {
 /// Aparta una partida dañada sin borrarla (las 30 últimas)
 function guard_cuarentena(txt, motivo) {
 	if (txt == "") return;
-	var I = guard_indice("cuarentena/indice.json"), id = string(epoch_ms()) + "_" + string(array_length(I));
-	archivo_guardar_texto(global.guard.dir + "cuarentena/" + id + ".json", txt);
-	array_push(I, { id: id, t: guard_fecha(), motivo: motivo });
+	var I = guard_indice("cuarentena/indice.json"), clave = string(epoch_ms()) + "_" + string(array_length(I));
+	archivo_guardar_texto(global.guard.dir + "cuarentena/" + clave + ".json", txt);
+	array_push(I, { id: clave, t: guard_fecha(), motivo: motivo });
 	while (array_length(I) > 30) { guard_borra("cuarentena/" + I[0].id + ".json"); array_delete(I, 0, 1); }
 	guard_pon_indice("cuarentena/indice.json", I);
 	guard_log("cuarentena", motivo);
@@ -154,9 +154,9 @@ function guard_copia(motivo) {
 	if (G.ult == "") return false;
 	var I = guard_indice("copias/indice.json"), n = array_length(I), dia = string_copy(guard_fecha(), 1, 10);
 	if (motivo == "auto") { G.auto = current_time; if (n > 0 && I[n - 1][$ "suma"] == G.firma) return true; }
-	var id = string(epoch_ms()) + "_" + motivo + "_" + string(n);
-	archivo_guardar_texto(G.dir + "copias/" + id + ".json", G.ult);
-	array_push(I, { id: id, dia: dia, motivo: motivo, version: GM_version, suma: G.firma });
+	var clave = string(epoch_ms()) + "_" + motivo + "_" + string(n);
+	archivo_guardar_texto(G.dir + "copias/" + clave + ".json", G.ult);
+	array_push(I, { id: clave, dia: dia, motivo: motivo, version: GM_version, suma: G.firma });
 	guard_pon_indice("copias/indice.json", guard_rota(I));
 	return true;
 }
