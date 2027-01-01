@@ -209,7 +209,15 @@ function cr_bar(xx, yy, w, h, frac, col, bg = "#140828") {
 global.ui_scroll = {};
 global.ui_clip = undefined;
 global.ui_clip_stack = [];
-function ui_scissor(xx, yy, w, h) { var k = global.GUI_K; gpu_set_scissor(max(0, floor(xx * k)), max(0, floor(yy * k)), max(1, ceil(w * k)), max(1, ceil(h * k))); }
+/// Recorte en píxeles del destino. En el PC la interfaz se ve a escala y centrada en la ventana: el recorte lleva la misma escala y el mismo margen.
+function ui_scissor(xx, yy, w, h) {
+	var k = global.GUI_K, mx = 0, my = 0, ww = window_get_width(), wh = window_get_height();
+	if (!global.IS_TOUCH && array_length(global.cv_targets) == 0 && ww > 0 && wh > 0) { var gw = display_get_gui_width(), gh = display_get_gui_height(); k = min(ww / gw, wh / gh); mx = (ww - gw * k) / 2; my = (wh - gh * k) / 2; }
+	var x1 = max(0, floor(mx + xx * k)), y1 = max(0, floor(my + yy * k));
+	gpu_set_scissor(x1, y1, max(1, ceil(mx + (xx + w) * k) - x1), max(1, ceil(my + (yy + h) * k) - y1));
+}
+/// Vuelve al recorte en uso o, si no hay, a la pantalla entera
+function ui_scissor_vuelve() { var C = global.ui_clip; if (C == undefined) ui_scissor(0, 0, display_get_gui_width(), display_get_gui_height()); else ui_scissor(C[0], C[1], C[2], C[3]); }
 function ui_clip_begin(xx, yy, w, h) {
 	var C = global.ui_clip;
 	if (C != undefined) {
@@ -223,15 +231,14 @@ function ui_clip_begin(xx, yy, w, h) {
 function ui_clip_end() {
 	var P = array_length(global.ui_clip_stack) > 0 ? array_pop(global.ui_clip_stack) : undefined;
 	global.ui_clip = P;
-	if (P == undefined) ui_scissor(0, 0, display_get_gui_width(), display_get_gui_height());
-	else ui_scissor(P[0], P[1], P[2], P[3]);
+	ui_scissor_vuelve();
 }
 /// Panel desplazable: devuelve el desplazamiento actual (px). Aplica la rueda del ratón si el cursor está encima.
 function ui_scroll_get(key) {
 	if (!variable_global_exists("ui_scroll")) global.ui_scroll = {};
 	return global.ui_scroll[$ key] ?? 0;
 }
-function ui_scroll_update(key, xx, yy, w, h, contentH, inModal = false, col = "#b46cff", an = 6) {
+function ui_scroll_update(key, xx, yy, w, h, contentH, inModal = false, col = "rgba(214,190,140,0.38)", an = 3) {
 	if (!variable_global_exists("ui_scroll")) global.ui_scroll = {};
 	var s = global.ui_scroll[$ key] ?? 0;
 	var M = ST.mouse;
@@ -245,7 +252,6 @@ function ui_scroll_update(key, xx, yy, w, h, contentH, inModal = false, col = "#
 	// barra de desplazamiento
 	if (contentH > h + 1) {
 		var th = max(30, h * h / contentH), ty = yy + (h - th) * (s / max(1, contentH - h));
-		cr_rrect(xx + w - an - 1, yy, an, h, an / 2, "rgba(10,4,22,0.6)");
 		cr_rrect(xx + w - an - 1, ty, an, th, an / 2, col);
 	}
 	return s;

@@ -234,7 +234,7 @@ function lab_tab_play(X, Y, W, H) {
 	reset_btn_draw(rx + rw - 130, Y, 130, 34);
 	Y += 34 + ui_scroll_get("jugar");
 	ui_clip_end();
-	ui_scroll_update("jugar", rx - 6, y0 - 10, rw + 12, H + 24, Y - y0 + 22, false, "rgba(214,190,140,0.5)", 3);
+	ui_scroll_update("jugar", rx - 6, y0 - 10, rw + 12, H + 24, Y - y0 + 22);
 }
 /// Lista que se abre en la columna de JUGAR (dos por fila, con la explicación debajo). Devuelve la altura usada.
 function lab_opciones(X, Y, W, que) {

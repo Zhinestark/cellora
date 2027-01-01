@@ -126,7 +126,7 @@ function hab_pet_cuerpo(f, i) {
 		ui_scissor(sx - r * 5, h == 0 ? sy : sy - r * 6, r * 10, h == 0 ? r * 5 : r * 6);
 		cv_save(); cv_alpha(a0 * (h == 0 ? 1 - .72 * m.w : 1)); cv_translate(f.x, f.y + snk + air); cv_rotate(tilt); cv_translate(-f.x, -f.y); drawHabitatFauna(f, tm, true); cv_restore();
 	}
-	gpu_set_scissor(0, 0, surface_get_width(application_surface), surface_get_height(application_surface));
+	ui_scissor_vuelve();
 	cv_fill_style(cv_rgba(g[0], g[1], g[2], .85 * m.w));
 	for (q = -3; q <= 3; q++) cv_fill_rect(round(f.x + q * r * .36 - 2), round(agy + sin(tm * 7 + q * 1.9) * 1.5 - 1), max(3, round(r * .26)), 3);
 	if (m.v > .15) for (var s = -1; s <= 1; s += 2) for (q = 0; q < 2; q++) { var u = (tm * 2.6 + q * .5 + (s > 0 ? .25 : 0)) mod 1;

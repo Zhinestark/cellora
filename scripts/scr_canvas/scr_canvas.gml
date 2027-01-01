@@ -894,6 +894,7 @@ global.cv_vista = undefined;   // vista del lienzo con escala en el que se está
 function lienzo_soltar() {
 	surface_reset_target();
 	if (global.cv_vista != undefined) matrix_set(matrix_view, global.cv_vista);
+	if (global.ui_clip != undefined && array_length(global.cv_targets) == 0) ui_scissor_vuelve();   // cambiar de lienzo suelta el recorte
 }
 /// Empieza a dibujar en un lienzo: guarda el contexto y empieza con transformación identidad
 function cv_target_push(cvs, clear = false) {

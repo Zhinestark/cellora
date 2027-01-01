@@ -189,7 +189,7 @@ function hub_tabs(X, Y, W, tabs, actual) {
 }
 /// Empieza una página que se desliza; devuelve la y donde se dibuja
 function pag_abre(key, X, Y, W, H) { ui_clip_begin(X - 14, Y, W + 28, H); return Y - ui_scroll_get(key); }
-function pag_cierra(key, X, Y, W, H, fin) { ui_clip_end(); ui_scroll_update(key, X, Y, W + 14, H, fin - (Y - ui_scroll_get(key)) + 14, false, "rgba(214,190,140,0.5)", 3); }
+function pag_cierra(key, X, Y, W, H, fin) { ui_clip_end(); ui_scroll_update(key, X, Y, W + 14, H, fin - (Y - ui_scroll_get(key)) + 14); }
 /// Título, explicación y etiqueta de la derecha. Devuelve la altura usada
 function pag_cab(X, Y, W, titulo, sub, tag = "") {
 	cr_plain(titulo, X + 1, Y + 27, "#e8edf2", 20, "left", "middle", "silkb", W);

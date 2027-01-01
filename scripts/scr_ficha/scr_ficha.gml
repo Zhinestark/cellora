@@ -122,7 +122,7 @@ function fic_boton(xx, yy, w, h, s, act, sel = false, act_ok = true, px = 13) {
 	if (w <= 0) { cv_font("silk", px); w = ceil(cv_measure_text(tr(s))) + 28; }
 	var hov = ui_btn(xx, yy, w, h, act, act_ok);
 	cv_alpha(act_ok ? 1 : .45);
-	fic_caja(xx, yy, w, h, 8, sel ? "#ffab5e" : "#2f626a", hov && act_ok ? "#245560" : "#1b4048");
+	fic_caja(xx, yy, w, h, 3, sel ? "#ffab5e" : "#2f626a", hov && act_ok ? "#245560" : "#1b4048");
 	fic_txt(s, xx + w / 2, yy + h / 2, sel ? "#ffab5e" : "#ffffff", px, "center", false, w - 10);
 	cv_alpha(1);
 	return w;
@@ -142,33 +142,34 @@ function ficha_draw(vw, vh) {
 	cr_plain(R.name, 17, 31, "#000000", 24, "left", "middle", "silkb"); cr_plain(R.name, 17, 28, "#ffffff", 24, "left", "middle", "silkb");
 	var sub = tr(R.species) + " · " + tr(global.FIC_NOM[$ F.o]) + (ficha_sin(sy) ? " · ★ " + tr("sinergia") : "");
 	cr_crudo(sub, 17, 57, "#000000", 12, "left", "middle", "silkb"); cr_crudo(sub, 17, 54, "#ffc08a", 12, "left", "middle", "silkb");
-	cv_font("silk", 13); var bw = ceil(cv_measure_text(tr("VOLVER ×"))) + 32, hv = ui_btn(vw - 16 - bw, 17, bw, 40, "fic:x");
-	fic_caja(vw - 16 - bw, 17, bw, 40, 10, hv ? "#4b8d96" : "#2f626a", "#143139"); fic_txt("VOLVER ×", vw - 16 - bw / 2, 37, "#ffffff", 13, "center");
+	cv_font("silk", 13); var vt = string_replace(tr("VOLVER ×"), " ×", ""), bw = ceil(cv_measure_text(vt)) + 51, hv = ui_btn(vw - 16 - bw, 17, bw, 40, "fic:x");
+	fic_caja(vw - 16 - bw, 17, bw, 40, 3, hv ? "#4b8d96" : "#2f626a", "#143139"); cr_crudo(vt, vw - bw, 37, "#ffffff", 13, "left", "middle", "silk");
+	cv_stroke_style("#ffffff"); cv_line_width(1.3); for (i = -1; i < 2; i += 2) { cv_begin(); cv_move(vw - 37.5 - 5, 37 - 5 * i); cv_line(vw - 37.5 + 5, 37 + 5 * i); cv_stroke(); }
 	var Y = 74, H = vh - Y - 14, K = lab_race_all(), n = array_length(K), ch = 66;
 	// personajes
-	ui_clip_begin(8, Y - 4, 100, H + 4);
+	ui_clip_begin(14, Y, 84, H);
 	var y0 = Y - ui_scroll_get("fic_razas");
 	for (i = 0; i < n; i++) { var yy = y0 + i * (ch + 6), on = K[i] == F.c;
 		if (yy > Y + H || yy < Y - ch) continue;
 		ui_btn(14, yy, 84, ch, "fic:c:" + K[i]);
-		if (on) for (var b = 1; b < 7; b++) cr_rrect(14 - b, yy - b, 84 + b * 2, ch + b * 2, 10 + b, "rgba(255,171,94,0.07)");
-		fic_caja(14, yy, 84, ch, 10, on ? "#ffab5e" : "#2f626a", "#143139");
-		if (on) for (var q = 0; q < 6; q++) cr_rstroke(16 + q, yy + 2 + q, 80 - q * 2, ch - 4 - q * 2, max(2, 8 - q), "rgba(255,171,94," + string_format(.16 - q * .025, 1, 3) + ")", 1);
-		cv_save(); cv_translate(56, yy + 25); cv_scale(.6875, .6875); drawPolishedPixelCell(0, 0, 20, lookOf(K[i]), 0, current_time / 1000 + i * .37, {}); cv_restore();
+		if (on) for (var b = 1; b < 7; b++) cr_rrect(14 - b, yy - b, 84 + b * 2, ch + b * 2, 3 + b, "rgba(255,171,94,0.07)");
+		fic_caja(14, yy, 84, ch, 3, on ? "#ffab5e" : "#2f626a", "#143139");
+		if (on) for (var q = 0; q < 6; q++) cr_rstroke(16 + q, yy + 2 + q, 80 - q * 2, ch - 4 - q * 2, max(1, 3 - q), "rgba(255,171,94," + string_format(.16 - q * .025, 1, 3) + ")", 1);
+		ui_clip_begin(34, yy + 3, 44, 44); cv_save(); cv_translate(56, yy + 25); cv_scale(.6875, .6875); drawPolishedPixelCell(0, 0, 20, lookOf(K[i]), 0, current_time / 1000 + i * .37, {}); cv_restore(); ui_clip_end();
 		fic_txt(global.RACES[$ K[i]].name, 56, yy + ch - 9, "#ffffff", 8, "center", false, 76); }
 	ui_clip_end();
-	ui_scroll_update("fic_razas", 14, Y, 90, H, n * (ch + 6) - 6, true, "#3f6f76", 3);
+	ui_scroll_update("fic_razas", 14, Y, 88, H, n * (ch + 6) - 6, true);
 	// centro: vista animada y roles
-	var px = 112, fr = (vw - 140) / 2.15, cw = floor(fr * 1.15), rh = 38, pw = min(cw, floor((H - 51) * 16 / 9)), ph = floor(pw * 9 / 16), py = Y + floor((H - ph - rh - 13) / 2);
+	var px = 112, fr = (vw - 140) / 2.15, cw = floor(fr * 1.15), rh = 38, pw = min(cw, floor((H - 57) * 16 / 9)), ph = floor(pw * 9 / 16), py = Y + floor((H - ph - rh - 19) / 2);
 	px += floor((cw - pw) / 2);
 	for (i = 1; i < 6; i++) cr_rrect(px - i * 4, py + 14 - i * 4, pw + i * 8, ph + i * 8, 4 + i * 4, "rgba(0,0,0,0.10)");
 	fill_r(px, py, pw, ph, "#3b4b50");
 	ui_btn(px, py, pw, ph, "fic:play");
 	ficha_escena(F, px + 1, py + 1, (pw - 2) / 480);
-	fill_r(px, py + ph, pw, 3, "rgba(255,255,255,0.11)"); if (F.tab == 2) fill_r(px, py + ph, pw * F.t / ficha_dura(), 3, col);
-	var rw = (pw - 18) / 4, ry = py + ph + 13;
+	fill_r(px, py + ph + 6, pw, 3, "rgba(255,255,255,0.11)"); if (F.tab == 2) fill_r(px, py + ph + 6, pw * F.t / ficha_dura(), 3, col);
+	var rw = (pw - 18) / 4, ry = py + ph + 19;
 	for (i = 0; i < 4; i++) { var ro = global.FIC_ROLES[i], rx = px + i * (rw + 6), ron = F.o == ro, rhv = ui_btn(rx, ry, rw, rh, "fic:o:" + ro);
-		cr_rrect(rx, ry, rw, rh, 10, ron ? "#ffab5e" : "#2f4247"); cr_rrect(rx, ry, rw, rh - 3, 10, ron ? "#1f4b52" : (rhv ? "#173842" : "#0f272e"));
+		cr_rrect(rx, ry, rw, rh, 3, ron ? "#ffab5e" : "#2f4247"); cr_rrect(rx, ry, rw, rh - 3, 3, ron ? "#1f4b52" : (rhv ? "#173842" : "#0f272e"));
 		cr_crudo((ficha_sin(raceSynergy(F.c, ro)) ? "★ " : "") + tr(global.FIC_NOM[$ ro]), rx + rw / 2, ry + rh / 2 - 1, "#ffffff", min(11, rw / 9.6), "center", "middle", "silk", rw - 4); }
 	// panel derecho, con las pestañas dentro
 	var X = 126 + cw, W = vw - X - 14, TB = ["Resumen", "Estadísticas", "Habilidades", "Builds"], tw = (W - 4) / 4;
@@ -176,14 +177,14 @@ function ficha_draw(vw, vh) {
 	fic_caja(X, Y, W, H, 10, "#2f626a", "#143139");
 	for (i = 0; i < 4; i++) { var tx = X + 2 + i * tw, ton = F.tab == i; ui_btn(tx, Y + 2, tw, 43, "fic:t:" + string(i));
 		if (ton) { var tg = cv_linear(0, Y + 2, 0, Y + 45).add(0, "rgba(255,171,94,0)").add(1, "rgba(255,171,94,0.14)"); cv_fill_style(tg); cv_fill_rect(tx, Y + 2, tw, 41); }
-		fill_r(tx, Y + 43, tw, 2, ton ? "#ffab5e" : "rgba(255,255,255,0.10)");
+		var tl = ton ? "#ffab5e" : "rgba(255,255,255,0.10)"; fill_r(tx + 1.5, Y + 43, tw - 3, 2, tl); fill_r(tx, Y + 42, 1.5, 2, tl); fill_r(tx + tw - 1.5, Y + 42, 1.5, 2, tl);   // cada pestaña redondea su borde
 		fic_txt(TB[i], tx + tw / 2, Y + 22, ton ? "#ffffff" : "#9cc4c2", min(11, tw / 8.1), "center", false, tw - 2); }
 	var by = Y + 45, bh = H - 47;
 	ui_clip_begin(X + 2, by, W - 4, bh);
 	F.cy = by;
 	var iy = by + 14 - ui_scroll_get("ficha"), fin = ficha_panel(F, X + 16, iy, W - 32);
 	ui_clip_end();
-	ui_scroll_update("ficha", X + 2, by, W - 4, bh, fin - iy + 28, true, "#3f6f76", 3);
+	ui_scroll_update("ficha", X + 2, by, W - 4, bh, fin - iy + 28, true);
 }
 function ficha_dura() { return (global.ficha.tab == 2 && global.ficha.a == 1 && global.ficha.o == "engineer") ? 19 : 5; }
 function ficha_sin(sy) { return sy != undefined && variable_struct_names_count(sy) > 0; }
@@ -228,7 +229,7 @@ function ficha_chip(X, yy, s) { cv_font("silk", 11); var w = ceil(cv_measure_tex
 /// Tarjeta para elegir entre la habilidad del personaje y la del rol
 function ficha_ab(X, yy, w, nom, sub, on, act) {
 	var hov = ui_btn(X, yy, w, 58, act);
-	fic_caja(X, yy, w, 58, 10, on ? "#ffab5e" : "#2f626a", on ? "#1f4b52" : (hov ? "#173842" : "#0f272e"));
+	fic_caja(X, yy, w, 58, 3, on ? "#ffab5e" : "#2f626a", on ? "#1f4b52" : (hov ? "#173842" : "#0f272e"));
 	fic_txt(nom, X + 12, yy + 22, "#ffffff", 13, "left", false, w - 20); fic_txt(sub, X + 12, yy + 39, "#9cc4c2", 10, "left", false, w - 20);
 }
 function ficha_panel(F, X, yy, W) {
@@ -263,12 +264,16 @@ function ficha_panel(F, X, yy, W) {
 		ficha_chip(X, yy, "Rol " + tr(global.FIC_NOM[$ F.o])); yy += 36;
 		yy = ficha_p(X, yy, T[1], W) + 6;
 		if (F.o == "engineer") { var O = global.FICHA_OBRAS; for (i = 0; i < array_length(O); i++) {
-			var L = ui_wrap(O[i][3], "silk", 11, W - 124), nl = array_length(L), h = max(72, 16 + 19.5 * (nl + 1)), ty = yy + h / 2 - 19.5 * (nl + 1) / 2;
+			var L = ui_wrap(O[i][3], "silk", 11, W - 120), nl = array_length(L), ct = "· " + tr(O[i][2]), wt = W - 120;
+			cv_font("silkb", 13); var nx = cv_measure_text(tr(O[i][1])) + 8; cv_font("silk", 13);
+			var P = string_split(ct, " "), c1 = "", np = array_length(P), c = 0; while (c < np && nx + cv_measure_text(c1 + P[c]) <= wt) c1 += P[c++] + " ";   // lo que no cabe junto al nombre baja de línea
+			var c2 = ""; while (c < np) c2 += P[c++] + " ";
+			var hx = c2 == "" ? 0 : 19.5, h = max(72, 16 + 19.5 * (nl + 1) + hx), ty = yy + h / 2 - (19.5 * (nl + 1) + hx) / 2;
 			cr_rrect(X, yy, W, h, 8, "#0f272e");
 			ui_clip_begin(X, yy, W, h); ficha_obra(O[i][0], X + 52, yy + h / 2 + (O[i][0] == "dome" ? 0 : 13), .54); ui_clip_end();
-			fic_txt(O[i][1], X + 112, ty + 10, "#ffffff", 13, "left", true); cv_font("silkb", 13); var nx = cv_measure_text(tr(O[i][1]));
-			cr_crudo("· " + tr(O[i][2]), X + 120 + nx, ty + 10, "#ffffff", 13, "left", "middle", "silk", W - 126 - nx);
-			for (var j = 0; j < nl; j++) fic_txt(L[j], X + 112, ty + 29.5 + j * 19.5, "#9cc4c2", 11);
+			fic_txt(O[i][1], X + 112, ty + 10, "#ffffff", 13, "left", true);
+			cr_crudo(c1, X + 112 + nx, ty + 10, "#ffffff", 13, "left", "middle", "silk"); cr_crudo(c2, X + 112, ty + 29.5, "#ffffff", 13, "left", "middle", "silk");
+			for (var j = 0; j < nl; j++) fic_txt(L[j], X + 112, ty + 29.5 + hx + j * 19.5, "#9cc4c2", 11);
 			yy += h + 6; } }
 		yy = ficha_mu(X, yy, T[2], W);
 	}
@@ -292,7 +297,7 @@ function ficha_lista(lv, X, yy, W, pinta = true) {
 function ficha_builds(F, X, yy, W) {
 	var M = build_mias(F.o), L = global.BUILDS_LISTAS[$ F.o], eq = build_equipada(F.o).id, i, tt = tr("Mis builds") + " · " + tr(global.FIC_NOM[$ F.o]);
 	global.tr_off++; yy = ficha_t(X, yy, tt, W); global.tr_off--;
-	if (array_length(M) == 0) yy = ficha_mu(X, yy, "Todavía no has creado ninguna.", W);
+	if (array_length(M) == 0) yy = ficha_mu(X, yy, "Todavía no has creado ninguna.", W) + 11;
 	for (i = 0; i < array_length(M); i++) yy = ficha_carta_build(F, M[i], true, M[i].id == eq, X, yy, W);
 	fic_boton(X, yy, 0, 37, "+ Crear la mía", "fic:new", true); yy += 51;
 	yy = ficha_t(X, yy, "Builds listas", W) + 2;
@@ -333,7 +338,7 @@ function ficha_editor(F, X, yy, W) {
 	for (i = 0; i < 3; i++) { cv_font("silk", 13); bw = ceil(cv_measure_text(tr(BT[i][0]))) + 28; if (px > X && px + bw > X + W) { px = X; yy += 43; }
 		fic_boton(px, yy, bw, 37, BT[i][0], "fic:" + BT[i][1], i == 0, i > 0 || array_length(D.lv) > 0); px += bw + 8; }
 	// los puntos libres se quedan a la vista al bajar
-	yp = max(yp, F.cy); fic_caja(X, yp, W, 39, 8, "#ffab5e", "#1b4048"); fic_txt("Puntos libres: " + string(left) + " de " + string(BUILD_MAX), X + 10, yp + 20, left > 0 ? "#ffffff" : "#7dffc4", 13);
+	yp = max(yp, F.cy); ui_btn(X, yp, W, 39, "mod:none"); fic_caja(X, yp, W, 39, 8, "#ffab5e", "#1b4048"); fic_txt("Puntos libres: " + string(left) + " de " + string(BUILD_MAX), X + 10, yp + 20, left > 0 ? "#ffffff" : "#7dffc4", 13);
 	return yy + 37;
 }
 function ficha_punto(D, sid, left, nh, X, yy, W) {
@@ -362,12 +367,14 @@ function ficha_obra(tipo, xx, yy, k) {   // (xx, yy) = base de la obra
 		case "warehouse": bl(spr_ing_wla, c8 * 64, 512, 64, 64, xx - 64 * k, yy - 80 * k, k); break;
 		case "colony": bl(spr_ing_s_abismo, 0, 0, 64, 48, xx - 64 * k, yy - 48 * k, k); bl(spr_ing_cra, c8 * 64, 0, 64, 48, xx - 64 * k, yy - 48 * k, k); bl(spr_ing_cra, c8 * 64, 48, 64, 48, xx - 64 * k, yy - 48 * k, k); break;
 		case "colony2": bl(spr_ing_ca_a, c8 * 160, 0, 160, 96, xx - 104 * k, yy - 76 * k, k * .62); break;
-		case "dome": var r = 56 * k, a, q;   // (xx, yy) = centro del cristal
-			cv_fill_style("rgba(170,235,255,.10)"); cv_begin(); cv_arc(xx, yy, r, 0, TAU); cv_fill();
-			for (a = 0; a < 90; a++) { q = a / 90 * TAU; fill_r(xx + cos(q) * r - 1, yy + sin(q) * r - 1, a < 45 ? 2 : 1.5, a < 45 ? 2 : 1.5, "rgba(170,235,255,.85)"); }
-			for (a = 0; a < 40; a++) { q = pi + a / 39 * pi; fill_r(xx + cos(q) * r, yy + sin(q) * r * .5, 1, 1, "rgba(170,235,255,.6)"); }
-			for (a = 0; a < 10; a++) { q = 3.6 + a * .07; fill_r(xx + cos(q) * r * .86, yy + sin(q) * r * .86, 2, 2, "rgba(255,255,255,.8)"); }
-			for (a = 0; a < 5; a++) { q = frac(t * .12 + a / 5); cv_stroke_style("rgba(170,235,255," + string_format(.9 * sin(q * pi), 1, 2) + ")"); cv_line_width(1); cv_begin(); cv_arc(xx + cos(a * 2.4) * r * .8 * cos(q * 1.5), yy + r * .4 - r * 1.3 * q, 2 + a mod 2, 0, TAU); cv_stroke(); }
+		case "dome": if (global.fic_cup == undefined) { global.fic_cup = { team: "ally", sf: [-1, -1], box: [[0, 0], [0, 0]], n: 0, t0: 0, caida: undefined, sec: [] };   // (xx, yy) = centro; la misma cúpula de la partida, en pequeño
+				for (var q = 0; q < CUP_N; q++) array_push(global.fic_cup.sec, { hp: 1, broke: undefined, mend: undefined, ht: -9, hx: 0, hy: 0 }); }
+			var D = global.fic_cup, F = { x: 0, y: 0, rx: 168, up: 114, down: 134, top: 200 };
+			for (var e = 0; e < 2; e++) if (!surface_exists(D.sf[e])) cup_capa(D, F, e, 0);
+			cv_save(); cv_translate(xx, yy + 9 * k); cv_scale(k / CUP_PX, k / CUP_PX);
+			gpu_set_blendmode_ext(bm_one, bm_inv_src_alpha); gpu_set_texfilter(true);
+			for (e = 0; e < 2; e++) draw_surface_ext(D.sf[e], D.box[e][0], D.box[e][1], CUP_PX, CUP_PX, 0, c_white, 1);
+			gpu_set_texfilter(false); cv_target_blend(); cup_adornos(D, F, t); cv_restore();
 			break;
 	}
 }
@@ -462,6 +469,7 @@ function ficha_demo(F, t, L) {
 }
 // Ingeniero: 19 segundos de base completa (mundo de 1200 x 675 a escala .4). La Madre está en (600, 390).
 global.fic_ing = undefined;
+global.fic_cup = undefined;   // la cúpula pequeña de la lista de obras
 function fic_ing_paso(t) { static S = ["1 · LEVANTA TUS OBRAS", "2 · AMPLÍA LA COLONIA", "3 · LIBERA EL OJO (TORRE REFORZADA)", "4 · COLOCA LA CÚPULA", "5 · LAS TORRES DEFIENDEN", "6 · ROMPEN UNA ZONA Y ENTRAN", "7 · CAE LA CÚPULA ENTERA"]; return S[t < 2.5 ? 0 : (t < 3.6 ? 1 : (t < 6 ? 2 : (t < 8.6 ? 3 : (t < 10.6 ? 4 : (t < 13.4 ? 5 : 6)))))]; }
 /// Posición en el instante q siguiendo los puntos [t, x, y]
 function fic_ruta(K, q) { var n = array_length(K), i = 0; while (i < n - 1 && q >= K[i + 1][0]) i++; var A = K[i], B = K[min(i + 1, n - 1)], w = i >= n - 1 ? 0 : clamp((q - A[0]) / (B[0] - A[0]), 0, 1); return [A[1] + (B[1] - A[1]) * w, A[2] + (B[2] - A[2]) * w]; }
@@ -494,13 +502,13 @@ function fic_ing_crear() {
 	var A = [{ x: 590, y: 550, r: 84 }, { x: 600, y: 360, r: 50 }, { x: 405, y: 400, r: 44 }, { x: 795, y: 385, r: 50 }];
 	for (i = 0; i < 6; i++) array_push(A, { x: P[i][0], y: P[i][1], r: 30 });
 	for (i = 0; i < 4; i++) { var N = global.SC_NIDOS[i]; array_push(A, { x: 440 + N[0] * 2 + N[2], y: 424 + N[1] * 2 + N[3] * 1.35, r: N[2] }); }
-	G.S = { sf: -1, team: "ally", x: 600, y: 400, rx: 425, up: 185, down: 195, ox: 0, oy: 0 };
+	G.S = { sf: -1, team: "ally", x: 600, y: 400, rx: 425, up: 185, down: 195, ox: 0, oy: 0, sueltas: true };
 	G.S.bocas = suelo_bocas(G.S, [{ x: 475, y: 465 }, { x: 735, y: 455 }], A);
 	for (i = 0; i < array_length(G.S.bocas); i++) { var b = G.S.bocas[i]; array_push(A, { x: b.x, y: b.y + b.nido[3] * .35, r: b.r }); }
 	G.A = A;
 	return G;
 }
-function fic_ing_soltar() { var G = global.fic_ing; if (G == undefined) return; cup_soltar(G.D); if (surface_exists(G.S.sf)) surface_free(G.S.sf); global.fic_ing = undefined; }
+function fic_ing_soltar() { cup_soltar(global.fic_cup); global.fic_cup = undefined; var G = global.fic_ing; if (G == undefined) return; cup_soltar(G.D); if (surface_exists(G.S.sf)) surface_free(G.S.sf); global.fic_ing = undefined; }
 function fic_bolt(x0, y0, x1, y1, w, col) { var xx = x0 + (x1 - x0) * w, yy = y0 + (y1 - y0) * w; fill_r(xx - 13, yy - 13, 26, 26, "#080e10"); fill_r(xx - 10, yy - 10, 20, 20, col); fill_r(xx - 4, yy - 4, 8, 8, "#ffffff"); }
 function fic_chispas(xx, yy, z, col, r) { if (z < 0 || z > .4) return; cv_alpha(1 - z * 2.5); for (var i = 0; i < 8; i++) fill_r(xx + cos(i * .8) * z * r * 4 - 6, yy + sin(i * .8) * z * r * 4 - 6, 12, 12, col); cv_alpha(1); }
 /// Estado de la cúpula en el instante t, repasando los golpes (el vídeo puede volver atrás)
