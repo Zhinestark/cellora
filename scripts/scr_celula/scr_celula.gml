@@ -193,7 +193,7 @@ function drawPolishedPixelCell(xx, yy, radius, custom, aimAngle = 0, time = 0, o
 	stampPixel(isHit ? F.k1 : F.k0, R, aimAngle, time, cell_body_draw, F.d, false, cx, cy, hd);
 
 	// 4-6. Ojos, boca, placas y sombrero: se pintan una vez por combinación y se guardan como sprite
-	var lookX = round(cos(aimAngle) * 1.1), lookY = round(sin(aimAngle) * 1.1);
+	var fr = sget(opts, "frente", false), lookX = fr ? 0 : round(cos(aimAngle) * 1.1), lookY = fr ? 0 : round(sin(aimAngle) * 1.1);   // frente: mira a quien juega
 	var blinking = (anim != undefined) && anim.isBlinking;
 	var fi = (lookX + 1) * 3 + lookY + 1 + (blinking ? 9 : 0), fe = F.faces[fi];
 	if (fe != undefined && fe.v == global.ATLAS_V) atlas_pintar(fe, cx - PC_FACE / 2 * px, cy - PC_FACE / 2 * px, px);

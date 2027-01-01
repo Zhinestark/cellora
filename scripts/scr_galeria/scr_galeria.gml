@@ -120,8 +120,8 @@ function gal_mira(it) {   // aspecto de la célula que enseña un personaje o un
 	if (it.g == "pal") { lk.colorId = it.key; lk.pattern = "solid"; }
 	return lk;
 }
-/// Célula de una tarjeta: mira a los lados, respira y parpadea; con estela, nada hacia la derecha
-function gal_celula(cx, cy, r, lk, estela) {
+/// Célula de una tarjeta: respira y parpadea mirando al frente; la elegida mira al puntero, como en JUGAR. Con estela, nada hacia la derecha
+function gal_celula(cx, cy, r, lk, estela, elegida = false) {
 	var i = cx * .013 + cy * .004 * (r > 40), t = current_time / 1000, x0 = cx, y0 = round((cy + sin(t * 2 + i) * r * .13) / 2) * 2;
 	lk.morph.halo = false;
 	if (estela) {
@@ -129,12 +129,12 @@ function gal_celula(cx, cy, r, lk, estela) {
 		if (T != undefined) for (var k = 0; k < 4; k++) { var p = frac(t * .9 + k / 4); cv_alpha(1 - p * .75); drawTrailShape(T.id, x0 - r - p * r * 2.3, y0 + sin(p * 9 - t * 6) * 4, r * .6 * (1 - p * .35), T.color); }
 		cv_alpha(1);
 	}
-	drawPolishedPixelCell(x0, y0, r, lk, estela ? 0 : sin(t * .7 + i) * 2.5, t + i * .37, { anim: { bobPhase: 0, hitFlash: 0, isBlinking: ((t + i * 1.3) mod 3.4) < .14 } });
+	drawPolishedPixelCell(x0, y0, r, lk, elegida ? -degtorad(point_direction(x0, y0, ST.mouse.x, ST.mouse.y)) : 0, t + i * .37, { frente: !elegida && !estela, anim: { bobPhase: 0, hitFlash: 0, isBlinking: ((t + i * 1.3) mod 3.4) < .14 } });
 }
 function gal_icono(it, cx, cy, S) {
 	var f = (current_time div 120) mod 12, d = gal_def(it), k;
 	switch (it.g) {
-		case "race": case "cos": case "pal": gal_celula(cx, cy, S / 96 * 30, gal_mira(it), it.g == "cos" && it.cat == "trails"); break;
+		case "race": case "cos": case "pal": gal_celula(cx, cy, S / 96 * 30, gal_mira(it), it.g == "cos" && it.cat == "trails", gal_uso(it)); break;
 		case "chest": chest_draw(cx, cy - 4 + sin(current_time / 500 + cx) * 3, 6, it.cat, rIdx(it.r), 0, 1, S * .69); break;
 		case "crop": k = max(1, floor(S / 40)); com_parte(spr_com_semilla, comida_idx(it.key), f * 40, 0, 40, 40, round(cx - 20 * k), round(cy - 27 * k), k); break;
 		case "food": k = max(1, floor(S / 40)); com_parte(spr_com_paquete, comida_idx(it.key), f * 40, 0, 40, 40, round(cx - 20 * k), round(cy - 20 * k), k); break;
@@ -279,10 +279,11 @@ function pag_rejilla(L, X, Y, W, top, bot, alto, pinta) {
 // ---------- tarjeta de un artículo ----------
 function gal_colores(W) { return max(1, floor((W - 21) / 25)); }
 function gal_botones(it) { return 2 + (gal_tengo(it) ? 0 : 1); }
+function gal_uso(it) { return it.g == "race" ? ST.custom.race == it.key : (it.g == "pal" ? ST.custom.colorId == it.key : (it.g == "cos" && lab_is_equipped(it.cat, it.key))); }
 function gal_tengo(it) { return it.g == "pal" || (gal_unico(it) && gal_hay(it) > 0); }
 function gal_alto(it, W) { return pag_alto(it, W) + (it.g == "race" ? ceil(array_length(global.EXTRA_PALETTES) / gal_colores(W)) * 25 + 21 : 0) + (it.p > 0 && !gal_tengo(it) ? 48 : 43) + gal_botones(it) * 41.5 + 7.5; }
 function gal_carta(it, X, Y, W, H) {
-	var hay = it.g == "pal" ? 1 : gal_hay(it), mio = gal_tengo(it), uso = it.g == "race" ? ST.custom.race == it.key : (it.g == "pal" ? ST.custom.colorId == it.key : (it.g == "cos" && lab_is_equipped(it.cat, it.key))), nb = gal_botones(it), b0 = Y + H - 14 - nb * 41.5 + 6.5, w = W - 28, xx = X + 14;
+	var hay = it.g == "pal" ? 1 : gal_hay(it), mio = gal_tengo(it), uso = gal_uso(it), nb = gal_botones(it), b0 = Y + H - 14 - nb * 41.5 + 6.5, w = W - 28, xx = X + 14;
 	pag_marco(X, Y, W, H, 155, "#6a5a86", "#342351", uso ? "#7dffc4" : "#140a24");
 	ui_btn(X + 3, Y + 3, W - 6, 155, "gal:ver:" + it.id);
 	ui_clip_begin(X + 3, Y + 3, W - 6, 155);
@@ -417,7 +418,6 @@ function huerto_planta(k) {   // el cultivo comprado cae, corre y se entierra
 	var H = global.gal.huerto; if (H == undefined || global.lab.tab != "deco") return;
 	var b = huerto_nuevo(k, random_range(20, H.w - 20), random_range(40, 70)); b.e = "cae"; b.z = 75; b.dx = clamp(b.x + (b.x < H.w / 2 ? 1 : -1) * random_range(60, 140), 16, H.w - 16); b.dy = random_range(42, 72);
 	array_push(H.b, b); if (array_length(H.b) > 14) array_delete(H.b, 0, 1);
-	global.ui_scroll[$ "g_deco"] = 0;
 }
 function huerto_toca() {
 	var H = global.gal.huerto; if (H == undefined) return;

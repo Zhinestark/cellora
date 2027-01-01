@@ -42,7 +42,7 @@ function lab_mini_cell(cx, cy, box, look, withTrail = false) {
 		var Q = [[10, 58, 15], [13, 38, 10], [27, 63, 10]];
 		for (var i = 0; i < 3; i++) drawTrailShape(tr.id, cx - box / 2 + Q[i][0] * k, cy - box / 2 + Q[i][1] * k, Q[i][2] * k, tr.color);
 		drawPolishedPixelCell(cx + 9 * k, cy - 6 * k, 16 * k, look, 0.35, t, vivo);
-	} else drawPolishedPixelCell(cx, cy, 22 * k, look, 0.35, t, vivo);
+	} else { vivo.frente = true; drawPolishedPixelCell(cx, cy, 22 * k, look, 0, t, vivo); }
 }
 
 // =====================================================================================
@@ -400,7 +400,7 @@ function lab_tab_squad(X, Y, W, H) {
 	yy = pag_rejilla(L, X, yy, W, Y, Y + H, function(C, W) { return pag_alto(C, W) + 139; }, function(C, X, Y, W, H) {
 		var b = C.b, R = global.ROLES[$ b.role] ?? global.ROLES.scout, y1 = Y + H - 132, k = string(C.i), yo = C.i < 0;
 		pag_marco(X, Y, W, H, 155, "#6a5a86", "#342351", yo ? "#7dffc4" : "#140a24");
-		ui_clip_begin(X + 3, Y + 3, W - 6, 155); gal_celula(X + W / 2, Y + 80, 30, look_copy(lookOf(b.race)), false); ui_clip_end();
+		ui_clip_begin(X + 3, Y + 3, W - 6, 155); gal_celula(X + W / 2, Y + 80, 30, look_copy(lookOf(b.race)), false, yo); ui_clip_end();
 		pag_rotulos(C, X, Y); role_icon_draw(b.role, X + W - 36, Y + 168, 22);
 		pag_boton(X + 14, y1, W - 28, 35, tr("ROL:") + " " + tr(R.name), yo ? "lab:tab:play" : "lab:botrole:" + k); pag_boton(X + 14, y1 + 41.5, W - 28, 35, global.RACES[$ b.race].name, yo ? "lab:tab:races" : "lab:botrace:" + k);
 		if (yo) pag_boton(X + 14, y1 + 83, W - 28, 35, "JUGAR", "lob:play", "oro"); else pag_boton(X + 14, y1 + 83, W - 28, 35, "QUITAR", "lab:botdel:" + k);
