@@ -135,12 +135,19 @@ function nido_recoge(i) {
 	array_push(PF.inventory.eggs, { id: e.id, species: e.species, name: "Cría de " + df.name, isWild: e.wild, domesticVariant: !e.wild && global.RACIAL_POOL[$ e.species] != undefined, bred: true, innate: e.innate });
 	PF.habitat.nidadas[$ e.id] = e.skills; S[i] = 0; saveProfile(); sfx_play("pickup"); pushToast("Huevo recogido. Ábrelo en la pestaña HUEVOS.");
 }
-function corral_fuera(o) {   // nadie ajeno entra en un corral
+/// Nadie ajeno entra en un corral. mascota = true: sale andando, sin saltos, y si el corral está junto al borde lo rodea sin salirse de la placa
+function corral_fuera(o, mascota = false, dt = 0) {
 	var E = PF.habitat.enclosures, n = PF.habitat[$ "nido"], m = array_length(E);
 	for (var i = 0; i <= m; i++) { var e = i < m ? E[i] : n; if (e == undefined) continue;
 		var d = point_distance(e.x, e.y, o.x, o.y), r = e.radius + o.size; if (d >= r) continue;
 		var a = d > .1 ? arctan2(o.y - e.y, o.x - e.x) : random(TAU);
-		o.x = e.x + cos(a) * r; o.y = e.y + sin(a) * r; o.vx = 0; o.vy = 0; }
+		var xx = e.x + cos(a) * r, yy = e.y + sin(a) * r, paso = 1;
+		if (mascota) {
+			var L = global.HABITAT_RADIUS - o.size - 16, k = 1;
+			while (habDist(xx, yy) > L + .5 && k <= 48) { var b = a + ((k & 1) ? 1 : -1) * ceil(k / 2) * TAU / 48; xx = e.x + cos(b) * r; yy = e.y + sin(b) * r; k++; }
+			paso = min(1, 520 * dt / max(.01, point_distance(o.x, o.y, xx, yy)));
+		}
+		o.x += (xx - o.x) * paso; o.y += (yy - o.y) * paso; o.vx = 0; o.vy = 0; }
 }
 /// Tu célula rodea los corrales: la huella es la del dibujo entero
 function corral_choca(P) {
@@ -161,7 +168,7 @@ function nido_paso(dt) {
 		if (p[$ "_nido"] == true) {   // acabó de aparearse: recupera su tamaño
 			var full = petVisualSize(getFaunaDef(p.type), p.kin, p.level, p.maxLevel, p.domesticVariant);
 			p.size += (full - p.size) * min(1, dt * 5); if (abs(full - p.size) < .5) { p.size = full; p._nido = false; } }
-		corral_fuera(p); }
+		corral_fuera(p, true, dt); hab_limit(p, p.size + 16); }
 	for (i = 0; i < array_length(ST.habitatParasites); i++) corral_fuera(ST.habitatParasites[i]);
 	if (n == undefined) return;
 	beat -= dt; var late = beat <= 0; if (late) beat = .6;
