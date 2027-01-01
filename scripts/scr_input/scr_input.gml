@@ -11,7 +11,7 @@ function input_paso() {
 	K.down = keyboard_check(ord("S")) || keyboard_check(vk_down);
 	K.left = keyboard_check(ord("A")) || keyboard_check(vk_left);
 	K.right = keyboard_check(ord("D")) || keyboard_check(vk_right);
-	if (!window_has_focus()) { M.down = false; }
+	if (!window_has_focus()) { M.down = false; global.tac.clic = false; }
 	var typing = ST.mode == "lobby" && global.lab.editName;
 	if (!typing && keyboard_check_pressed(ord("M"))) audio_toggle_mute();
 	if (ST.mode == "lobby" && !typing && !lab_modal_open() && !sget(ST, "habitatMode", false) && keyboard_check_pressed(vk_enter)) { lobby_action(["lob", "play"]); return; }
@@ -23,8 +23,8 @@ function input_paso() {
 	// clic: primero los botones del HUD
 	if (mouse_check_button_pressed(mb_left) && !ping_toca(0, M.x, M.y)) input_clic(M);
 	if (global.sen.dedo >= 0) { if (mouse_check_button(mb_left)) ping_mueve(M.x, M.y); else ping_suelta(M.x, M.y); }
-	if (mouse_check_button_released(mb_left)) M.down = false;
-	if (ST.mode != "playing" || ST.endInfo != undefined) { M.down = false; return; }
+	if (mouse_check_button_released(mb_left)) { M.down = false; global.tac.clic = false; }
+	if (ST.mode != "playing" || ST.endInfo != undefined) { M.down = false; global.tac.clic = false; return; }
 	var p2 = runPlayer();
 	if (p2 == undefined) return;
 	if (mouse_check_button_pressed(mb_right)) triggerDash(p2);
@@ -32,6 +32,7 @@ function input_paso() {
 	if ((global.sen.mapa || global.sen.rueda != undefined) && keyboard_check_pressed(vk_escape)) { ping_cerrar(); return; }
 	if (keyboard_check_pressed(ord("V"))) { mob_abre(); return; }
 	if (global.mob.open && keyboard_check_pressed(vk_escape)) { global.mob.open = false; return; }
+	if (global.hud_cfg_open && keyboard_check_pressed(vk_escape)) { global.hud_cfg_open = false; return; }
 	if (mob_teclas()) return;
 	if (keyboard_check_pressed(vk_space)) activateRacialSkill(p2);
 	else if (keyboard_check_pressed(vk_shift)) triggerDash(p2);
@@ -52,6 +53,7 @@ function input_clic(M) {
 		if (global.sq_open && pre != "sq") global.sq_open = false;
 		if (global.hud_cfg_open && pre != "hcfg" && pre != "hud") global.hud_cfg_open = false;
 	}
+	if (b != undefined && b.act == "tac:fuego") { if (!global.IS_TOUCH) { M.down = true; global.tac.clic = true; } return; }
 	if (b != undefined) { if (b.en) { sfx_play("click"); ui_action(b.act); } }
 	else if (ST.mode == "lobby" && ST.habitatMode) habitat_click(M.x, M.y);
 	else if (ST.mode == "lobby") { lab_name_end(); global.lab.diffOpen = false; global.lab.rolOpen = false; }
@@ -69,8 +71,8 @@ function input_clic(M) {
 #macro TAC_DEDOS 5
 #macro TAC_R 46
 global.tac = { emu: false, falso: undefined, ant: array_create(TAC_DEDOS, false), px: array_create(TAC_DEDOS, 0), py: array_create(TAC_DEDOS, 0),
-	joy: -1, ox: 0, oy: 0, dx: 0, dy: 0, t0: 0, mov: 0, fuego: -1, mundo: -1, lib: -1, hab: false, ddx: 0, ddy: 0, ux: 0, uy: 0,
-	k: 1, ktope: 1, lienzo: undefined, w: 0, h: 0, ft: 0, fn: 0, mal: 0, bien: 0, bajas: 0 };
+	joy: -1, ox: 0, oy: 0, dx: 0, dy: 0, t0: 0, mov: 0, fuego: -1, mundo: -1, lib: -1, hab: false, ddx: 0, ddy: 0, ux: 0, uy: 0, clic: false,   // clic: FUEGO pulsado con el ratón
+	k: 1, hudk: 1, ktope: 1, lienzo: undefined, w: 0, h: 0, ft: 0, fn: 0, mal: 0, bien: 0, bajas: 0 };
 /// Medidas de la interfaz como en el navegador: por densidad y no por píxeles, con al menos 480 de lado corto.
 /// También vigila los fps: por debajo de 40 baja la resolución del mundo y la recupera si vuelve a ir fluido.
 function tac_pantalla() {
@@ -79,6 +81,7 @@ function tac_pantalla() {
 		T.w = W; T.h = H;
 		if (T.emu) surface_resize(application_surface, W, H);
 		var dpi = T.emu ? 240 : display_get_dpi_x(), den = dpi > 60 ? dpi / 160 : 2, corto = min(W, H), g = clamp(corto / den, 480, 800), K = corto / g;
+		T.hudk = clamp(g / (corto / den), 1, 1.34);
 		if (K != global.GUI_K) {
 			var ks = ds_map_keys_to_array(global.cv_fonts);
 			for (var i = 0; i < array_length(ks); i++) if (font_exists(global.cv_fonts[? ks[i]])) font_delete(global.cv_fonts[? ks[i]]);
@@ -170,18 +173,8 @@ function tac_paso(M) {
 	}
 	M.down = juega && (T.fuego >= 0 || T.mundo >= 0);
 }
-/// Palanca y botón FUEGO, encima de la interfaz y al ritmo de la partida
-function tac_draw(vw, vh) {
-	if (ST.mode != "playing" || ST.endInfo != undefined) return;
-	var T = global.tac, cx = vw - 72, cy = vh - 72, on = T.fuego >= 0;
-	ui_btn(cx - 56, cy - 56, 112, 112, "tac:fuego");
-	cv_alpha(0.9);
-	cv_fill_style("#05030a"); cv_circle(cx, cy + 3, 56); cv_fill_style("#5fd9a6"); cv_circle(cx, cy, 56); cv_fill_style(on ? "#17503d" : "#0c241f"); cv_circle(cx, cy, 52);
-	ring_stroke(cx, cy, 20, on ? "#ffffff" : "#7dffc4", 4);   // mira
-	fill_r(cx - 2, cy - 34, 4, 20, on ? "#ffffff" : "#7dffc4"); fill_r(cx - 2, cy + 14, 4, 20, on ? "#ffffff" : "#7dffc4"); fill_r(cx - 34, cy - 2, 20, 4, on ? "#ffffff" : "#7dffc4"); fill_r(cx + 14, cy - 2, 20, 4, on ? "#ffffff" : "#7dffc4");
-	cv_alpha(1);
-	if (T.joy >= 0) tac_draw_palanca();
-}
+/// Palanca, encima de la interfaz y al ritmo de la partida
+function tac_draw() { if (ST.mode == "playing" && ST.endInfo == undefined && global.tac.joy >= 0) tac_draw_palanca(); }
 function tac_draw_palanca() {
 	var T = global.tac;
 	cv_fill_style("rgba(255,255,255,.07)"); cv_circle(T.ox, T.oy, 55);

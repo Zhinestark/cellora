@@ -299,11 +299,10 @@ function draw_contaminado(c) {
 	if (c.anim == "hurt" && f == 0) gpu_set_fog(false, c_white, 0, 0);
 	cv_restore();
 	if (!c.dead) {
-		var w = clamp(c.radius * 2, 44, 160), yy = c.y - c.radius * 1.4 - 12;
-		cv_fill_style("rgba(10,4,16,.75)"); cv_fill_rect(c.x - w / 2 - 2, yy - 2, w + 4, 9);
-		cv_fill_style("#e8359f"); cv_fill_rect(c.x - w / 2, yy, w * c.hp / c.maxHp, 5);
+		var w = round(clamp(c.radius * 2, 44, 160)), yy = c.y - c.radius * 1.4 - 12;
+		barra_vida(c.x, yy + 8, w, c.hp, c.maxHp, "#c8302a");
 		var rns = { hunter: "CAZADOR", harvester: "RECOLECTOR", scout: "EXPLORADOR", engineer: "INGENIERO" }, rn = rns[$ c.role];
-		px_text((rn != undefined ? rn + " · " : "") + "Contaminado", c.x, yy - 7, "#ffc2ee", 8, 0);
+		px_text((rn != undefined ? rn + " · " : "") + "Contaminado", c.x, yy - 21, "#ffc2ee", 8, 0);
 	}
 	cv_restore();
 }

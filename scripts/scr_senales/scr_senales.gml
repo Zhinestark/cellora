@@ -147,9 +147,10 @@ function ping_bordes(vw, vh) {
 	for (var i = 0; i < array_length(L); i++) { var mk = L[i], q = ping_pantalla(mk, vw, vh);
 		if (mk.life <= 0 || q[2]) continue;
 		var xx = clamp(q[0], m, vw - m), yy = clamp(q[1], m, vh - m), col = ping_def(mk.kind).color;
-		if (global.IS_TOUCH && yy > vh - 240) xx = min(xx, vw - 330);   // no quedar bajo los botones
+		if (yy > vh - 270) xx = min(xx, vw - 330);   // no quedar bajo los botones
 		yy = max(yy, 96);
-		if (hud_prefs().radar && xx > R[0] - m && yy < R[1] + R[2] + 110) yy = R[1] + R[2] + 110;   // ni bajo el minimapa
+		if (yy < 170) xx = min(xx, vw - 90);
+		if (R[2] > 0 && xx < R[0] + R[2] + m && yy < R[1] + R[2] + m) yy = R[1] + R[2] + m;   // ni bajo el minimapa
 		cv_save(); cv_alpha(min(1, mk.life / 2));
 		drawPingPin(mk, xx, yy, 26);
 		if (me != undefined) ui_text_sh(string(round(dist(me.x, me.y, mk.x, mk.y) / 50)) + " m", xx, yy + 26, "#ffffff", 11, "center", "silkb");
@@ -169,25 +170,26 @@ function ping_radar(sc) {
 function ping_boton(cx, cy, d, act, kind) {
 	var h = ui_btn(cx - d / 2, cy - d / 2, d, d, act), S = global.sen, mio = S.dedo >= 0 && S.modo == "btn" && S.kind == kind;
 	cv_alpha(kind != "" && current_time - S.ult < PING_ESPERA ? 0.45 : 1);
-	cv_fill_style("#05030a"); cv_circle(cx, cy + 2, d / 2);
-	cv_fill_style(mio || h ? "#ffe39a" : "#8a6d3b"); cv_circle(cx, cy, d / 2);
-	cv_fill_style("#0e0c1c"); cv_circle(cx, cy, d / 2 - 2);
+	ring_stroke(cx, cy + 2, d / 2 - 1, "#05030a", 2);
+	cv_fill_style("rgba(14,12,28,.82)"); cv_circle(cx, cy, d / 2 - 1);
+	ring_stroke(cx, cy, d / 2 - 1, mio || h ? "#ffe39a" : "#8a6d3b", 2);
 	if (kind != "") { var s = round(d * 0.65); cv_draw_sprite(ping_sprite(kind), 0, round(cx - s / 2), round(cy - s / 2), s, s); }
 	cv_alpha(1);
 }
-/// Botones bajo el minimapa: Atacar, Peligro y el resto al desplegar. Devuelve el alto usado
-function ping_barra(X, Y, W) {
-	var S = global.sen;
-	ping_boton(X + 30, Y + 22, 40, "ping:attack", "attack");
-	ping_boton(X + 85, Y + 22, 40, "ping:danger", "danger");
-	ping_boton(X + W - 30, Y + 22, 32, "ping:mas", "");
-	ui_text(S.mas ? "×" : "+", X + W - 30, Y + 22, "#e8d49a", 14, "center", "silkb", "middle");
-	if (!S.mas) return 46;
-	var K = ["support", "rally", "defend", "collect"];
-	for (var i = 0; i < 4; i++) ping_boton(X + 18 + i * 33.5, Y + 62, 32, "ping:" + K[i], K[i]);
-	ping_boton(X + 18 + 4 * 33.5, Y + 62, 32, "ping:borrar", "");
-	ui_text("×", X + 18 + 4 * 33.5, Y + 62, "#ff8a98", 14, "center", "silkb", "middle");
-	return 84;
+/// Columna de la derecha: Atacar, Peligro y el resto al desplegar
+function ping_barra(vw) {
+	var S = global.sen, X = vw - 28;
+	ping_boton(X, 28, 40, "ping:attack", "attack");
+	ping_boton(X, 74, 40, "ping:danger", "danger");
+	ping_boton(X, 115, 30, "ping:mas", "");
+	cv_stroke_style("#e8d49a"); cv_line_width(2); cv_begin();
+	if (S.mas) { cv_move(X - 4, 111); cv_line(X + 4, 119); cv_move(X + 4, 111); cv_line(X - 4, 119); } else { cv_move(X + 2, 111); cv_line(X - 2, 115); cv_line(X + 2, 119); }
+	cv_stroke();
+	if (!S.mas) return;
+	var K = ["support", "rally", "defend", "collect"], x0 = vw - 54 - 20 - 4 * 46;
+	for (var i = 0; i < 4; i++) ping_boton(x0 + i * 46, 120, 40, "ping:" + K[i], K[i]);
+	ping_boton(x0 + 4 * 46, 120, 40, "ping:borrar", "");
+	ui_text("×", x0 + 4 * 46, 120, "#ff8a98", 18, "center", "cifras", "middle");
 }
 /// Mapa grande, rueda y punto de mira: encima de la interfaz y al ritmo de la partida
 function ping_draw(vw, vh) {

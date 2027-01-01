@@ -810,8 +810,8 @@ function readPlayerIntent(a, intent) {
 	var canShoot = ST.placingOrganType == undefined && ST.placingRoleTool == undefined;
 	// Auto-disparo: mientras haya un objetivo a tiro (primero los hostiles; si no hay, los mobs neutrales).
 	wantsFire = canShoot && (ST.mouse.down || (ST.autoFire && findAutoAimTarget(a, global.AIM_ASSIST.acquire) != undefined));
-	// Apunta solo: táctil con AUTO, o auto-disparo (E). En PC, mientras mantienes el clic manda el ratón.
-	var aimsAlone = canShoot && ((global.IS_TOUCH && ST.autoAim) || (ST.autoFire && (global.IS_TOUCH || !ST.mouse.down)));
+	// Apunta solo: táctil con AUTO, botón FUEGO con el ratón o auto-disparo (E). En PC, mientras mantienes el clic manda el ratón.
+	var aimsAlone = canShoot && (global.tac.clic || (global.IS_TOUCH && ST.autoAim) || (ST.autoFire && (global.IS_TOUCH || !ST.mouse.down)));
 	if (!aimsAlone) ST.lockTarget = undefined;
 	if (aimsAlone) {
 		var t = updateAimLock(a);

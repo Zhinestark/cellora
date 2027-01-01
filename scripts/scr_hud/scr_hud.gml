@@ -140,6 +140,8 @@ function hud_prefs() {
 	}
 	return global.hudp;
 }
+/// Escala de la interfaz de partida. En teléfonos bajos la interfaz general se encoge para tener 480 de alto; los mandos no, para que se toquen bien
+function hud_k() { return hud_prefs().scale * (global.IS_TOUCH ? global.tac.hudk : 1); }
 function hud_cfg_action(k) {
 	var H = hud_prefs();
 	switch (k) {
@@ -152,23 +154,34 @@ function hud_cfg_action(k) {
 	}
 	ayuda_guardar("hud", global.hudp);
 }
-function hud_cfg_draw(vw) {
-	var H = hud_prefs(), W = 270, X = vw - 12 - W, Y = 48, HH = 386;
-	hud_caja(X, Y, W, HH, "#0c0616", "#28124a", "#4c2489");
-	ui_btn(X, Y, W, HH + 5, "hud:none", false);
-	ui_text("INTERFAZ", X + 13, Y + 13, "#f3c349", 8.3);
+function hud_cfg_draw(vw, vh) {
+	var H = hud_prefs(), W = 560, HH = 308, X = round(vw / 2 - W / 2), Y = round(vh / 2 - HH / 2), i, hv;
+	ui_btn(0, 0, vw, vh, "hud:cerrar"); fill_r(0, 0, vw, vh, "rgba(4,6,14,.65)");
+	ui_btn(X, Y, W, HH, "hud:none", false);
+	cr_rrect(X, Y, W, HH, 10, "#8a6a2c"); cr_rrect(X + 2, Y + 2, W - 4, HH - 4, 8, "#150f26");
+	ui_text("AJUSTES", X + 16, Y + 27, "#f3c349", 9, "left", "ps2p", "middle");
+	hv = ui_btn(X + 510, Y + 10, 34, 34, "hud:cfg");
+	cr_rrect(X + 510, Y + 10, 34, 34, 8, "#4b3a8a"); cr_rrect(X + 512, Y + 12, 30, 30, 6, hv ? "#321b55" : "#23103f");
+	ui_text("×", X + 527, Y + 27, "#f3c349", 16, "center", "cifras", "middle");
+	fill_r(X + 16, Y + 52, 528, 1, "#5a4720");
 	var L = [["versus", "Barra de Madres"], ["radar", "MINIMAPA"], ["tools", "Órdenes del minimapa"], ["pill", "Texto de objetivo"], ["squad", "Panel de escuadrón"], ["strip", "Estado de compañeros"]];
-	for (var i = 0; i < 6; i++) { var y1 = Y + 30 + i * 37, on = H[$ L[i][0]], hv = ui_btn(X + 13, y1, W - 26, 30, "hcfg:" + L[i][0]);
-		cr_rrect(X + 13, y1 + 6, 18, 18, 3, on ? "#4ddb8f" : (hv ? "#e8e4f0" : "#ffffff"));
-		if (on) cr_glyph("✓", X + 16, y1 + 9, 12, "#0a2415");
-		ui_text(L[i][1], X + 39, y1 + 15, hv ? "#ffffff" : "#d0c1e8", 7.4, "left", "ps2p", "middle"); }
-	ui_text("TAMAÑO", X + 13, Y + 251, "#d0c1e8", 7.4);
+	for (i = 0; i < 6; i++) { var x1 = X + (i < 4 ? 16 : 288), y1 = Y + (i < 4 ? 57 + i * 36 : 203 + (i - 4) * 36), on = H[$ L[i][0]]; hv = ui_btn(x1, y1, 256, 32, "hcfg:" + L[i][0]);
+		cr_rrect(x1, y1 + 7, 18, 18, 3, on ? "#4ddb8f" : (hv ? "#e8e4f0" : "#ffffff"));
+		if (on) cr_glyph("✓", x1 + 3, y1 + 10, 12, "#0a2415");
+		ui_text(L[i][1], x1 + 26, y1 + 16, hv ? "#ffffff" : "#e8e0f7", 9, "left", "ps2p", "middle"); }
+	ui_text("TAMAÑO", X + 16, Y + 202, "#e8e0f7", 9);
 	var SZ = [["S", 0.85], ["M", 1], ["L", 1.2]];
-	for (var s = 0; s < 3; s++) hud_cfg_btn(X + 13 + s * 82.5, Y + 266, 79, SZ[s][0], "hcfg:" + SZ[s][0], H.scale == SZ[s][1]);
-	hud_cfg_btn(X + 13, Y + 305, 120, "COMPACTO", "hcfg:compacto", false);
-	hud_cfg_btn(X + 137, Y + 305, 120, "RESTABLECER", "hcfg:restablecer", false);
-	var N = ui_wrap("Tu vida, carga y habilidades siempre quedan visibles. Esto solo cambia la interfaz, no la partida.", "ps2p", 6.4, W - 26);
-	for (var n = 0; n < array_length(N); n++) ui_text(N[n], X + 13, Y + 344 + n * 9.6, "#8fa3b0", 6.4);
+	for (i = 0; i < 3; i++) hud_cfg_btn(X + 16 + i * 86.5, Y + 218, 83, SZ[i][0], "hcfg:" + SZ[i][0], H.scale == SZ[i][1]);
+	hud_cfg_btn(X + 16, Y + 254, 126, "COMPACTO", "hcfg:compacto", false);
+	hud_cfg_btn(X + 146, Y + 254, 126, "RESTABLECER", "hcfg:restablecer", false);
+	hud_cfg_ancho(X + 288, Y + 57, tr("SONIDO") + ": " + (global.audio_cfg.muted ? "NO" : tr("SÍ")), "hud:mute", "#4b3a8a", "#ffffff");
+	hud_cfg_ancho(X + 288, Y + 101, tr("APUNTADO AUTOMÁTICO") + ": " + (ST.autoAim ? tr("SÍ") : "NO"), "hud:aim", "#4b3a8a", "#ffffff");
+	hud_cfg_ancho(X + 288, Y + 151, tr("SALIR AL LABORATORIO"), "hud:lab", "#ff576d", "#ffb3bd");
+}
+function hud_cfg_ancho(X, Y, t, act, borde, col) {
+	var hv = ui_btn(X, Y, 256, 38, act);
+	cr_rrect(X, Y, 256, 38, 6, borde); cr_rrect(X + 2, Y + 2, 252, 34, 4, hv ? "#321b55" : "#23103f");
+	cr_crudo(t, X + 128, Y + 19, col, 8, "center", "middle", "ps2p", 244);
 }
 function hud_cfg_btn(X, Y, W, t, act, on) {
 	var hv = ui_btn(X, Y, W, 32, act);
@@ -207,9 +220,12 @@ function hud_draw() {
 	ping_bordes(w, h);
 	perf("hud:resto"); cv_draw_canvas(D[0], 0, 0, D[0].w / global.GUI_K, D[0].h / global.GUI_K); cv_draw_canvas(D[1], 0, 0, D[1].w / global.GUI_K, D[1].h / global.GUI_K); perf("hud:estampa");
 	ping_draw(w, h);
-	if (global.IS_TOUCH) tac_draw(w, h);
+	hud_fuego(w, h);
+	if (global.IS_TOUCH) tac_draw();
 	global.hud_fase = (global.hud_fase + 1) mod (global.IS_TOUCH ? 3 : 2);
 }
+/// El objetivo solo sale si importa: reaparición, final o carga alta
+function hud_pill_visible(p) { return hud_prefs().pill && !global.tut.active && (p.respawnTimer > 0 || ST.allyMother.stage == 5 || getCargoRatio(p) > 0.65); }
 function hud_objetivo(p) {
 	var am = ST.allyMother;
 	if (p.respawnTimer > 0) return ["REAPARECIENDO EN " + fmt1(p.respawnTimer) + "S...", "#ff576d", true];
@@ -218,75 +234,197 @@ function hud_objetivo(p) {
 	if (am.stage == 1) return ["GANA: MADRE RIVAL O ETAPA 5 · FALTAN " + string(max(0, ceil(650 - am.biomass))) + " BIO", "#7dffc4", false];
 	return [(am.stage == 2 ? "DEFIENDE O EXPLORA" : "NÚCLEO O ATAQUE") + " · FALTAN " + string(max(0, ceil(global.MOTHER_STAGES[am.stage].reqBio - am.biomass))), "#8cd9f8", false];
 }
-function hud_bar_madre(X, Y, W, frac, col) {
-	fill_r(X, Y, W, 7, "#08040f"); fill_r(X + 2, Y + 2, W - 4, 3, "#060b14");
-	var fw = (W - 4) * clamp(frac, 0, 1);
-	if (fw > 0) { fill_r(X + 2, Y + 2, fw, 3, col); fill_r(X + 2, Y + 2, fw, 1, "rgba(255,255,255,.4)"); }
+// ---------- piezas del HUD (1.9.184) ----------
+/// Pantallas bajas: barra de Madres y avisos en pequeño
+function hud_chico() { return view_h() <= 500 || view_w() <= 600; }
+/// Número con contorno fino, como en la barra de Madres
+function hud_num(t, xx, yy, px) {
+	cv_font("cifras", px); cv_text_align("center"); cv_text_baseline("middle");
+	cv_fill_style("#000000"); cv_fill_text(t, xx + 1, yy + 1); cv_fill_text(t, xx - 1, yy); cv_fill_text(t, xx, yy - 1);
+	cv_fill_style("#ffffff"); cv_fill_text(t, xx, yy);
+}
+/// Borra lo que queda fuera de un círculo dentro de su lienzo (caras recortadas en redondo)
+function cv_borra_fuera(cx, cy, r, R) {
+	gpu_set_blendmode_ext(bm_zero, bm_zero);
+	draw_primitive_begin(pr_trianglestrip);
+	for (var i = 0; i <= 40; i++) { var a = TAU * i / 40, c = cos(a), s = sin(a); draw_vertex_color(cx + c * r, cy + s * r, c_black, 0); draw_vertex_color(cx + c * R, cy + s * R, c_black, 0); }
+	draw_primitive_end();
+	cv_target_blend();
+}
+/// Borra la esquina de un lienzo fuera del arco de radio r con centro (cx, cy). ex, ey: el vértice de la esquina
+function cv_borra_esquina(ex, ey, cx, cy, r, a0) {
+	gpu_set_blendmode_ext(bm_zero, bm_zero);
+	draw_primitive_begin(pr_trianglefan);
+	draw_vertex_color(ex, ey, c_black, 0);
+	for (var i = 0; i <= 10; i++) { var a = a0 + pi / 2 * i / 10; draw_vertex_color(cx + cos(a) * r, cy + sin(a) * r, c_black, 0); }
+	draw_primitive_end();
+	cv_target_blend();
+}
+/// Deja translúcido lo ya pintado en un rectángulo del lienzo
+function cv_atenua(X, Y, W, H, a) {
+	gpu_set_blendmode_ext(bm_zero, bm_src_alpha);
+	draw_primitive_begin(pr_trianglestrip);
+	draw_vertex_color(X, Y, c_black, a); draw_vertex_color(X + W, Y, c_black, a); draw_vertex_color(X, Y + H, c_black, a); draw_vertex_color(X + W, Y + H, c_black, a);
+	draw_primitive_end();
+	cv_target_blend();
+}
+global.hud_caritas = {};
+/// Cara de una célula recortada en redondo (radio rc), repintada unas 8 veces por segundo. r y esc: tamaño del dibujo
+function hud_carita(key, a, cx, cy, S, rc, r, esc, gris = false) {
+	var Q = global.hud_caritas, c = Q[$ key];
+	var kk = global.GUI_K * global.ui_k;
+	if (c != undefined && c.k != kk) { if (surface_exists(c.cv.surf)) surface_free(c.cv.surf); c = undefined; }
+	if (c == undefined) { c = { cv: cv_canvas_k(S, S, kk), t: -999, k: kk }; Q[$ key] = c; }
+	if (!surface_exists(c.cv.surf) || current_time - c.t > 120) {
+		c.t = current_time;
+		cv_target_push(c.cv, true);
+		cv_fill_style(a.team == "enemy" ? "#2a0a10" : "#101a30"); cv_circle(S / 2, S / 2, rc + 1);
+		cv_translate(S / 2, S / 2 + (rc > 12 ? 1.5 : 0)); cv_scale(esc, esc);
+		if (a.team == "enemy") drawUnitLook(a[$ "_look"] ?? global.VIRUS_LOOK_IDS[unitNumber(a.id) mod array_length(global.VIRUS_LOOK_IDS)], 0, 0, r, ST.timeElapsed, a.anim);
+		else if (gris) drawPolishedPixelCell(0, 0, r, a.custom, 0, ST.timeElapsed, { anim: a.anim, isEnemy: false, paletteOverride: { main: "#565656", shade: "#2c2c2c", highlight: "#707070", halo: "#565656", cheek: "#444444" } });
+		else drawPolishedPixelCell(0, 0, r, a.custom, 0, ST.timeElapsed, { anim: a.anim, isEnemy: false });
+		cv_reset_transform();
+		cv_borra_fuera(S / 2, S / 2, rc, S);
+		cv_target_pop();
+	}
+	cv_draw_canvas(c.cv, cx - S / 2, cy - S / 2, S, S);
+}
+global.hud_grises = {};
+/// El mismo icono en blanco y negro (bloqueado). Se hace una vez por icono
+function ico_gris(spr) {
+	var key = string(spr), g = global.hud_grises[$ key];
+	if (g != undefined) return g;
+	var w = sprite_get_width(spr), h = sprite_get_height(spr), s = surface_create(w, h), b = buffer_create(w * h * 4, buffer_fixed, 1);
+	surface_set_target(s); draw_clear_alpha(c_black, 0); gpu_set_blendenable(false); draw_sprite_ext(spr, 0, sprite_get_xoffset(spr), sprite_get_yoffset(spr), 1, 1, 0, c_white, 1); gpu_set_blendenable(true); lienzo_soltar();
+	buffer_get_surface(b, s, 0);
+	for (var i = 0; i < w * h * 4; i += 4) { var v = round(buffer_peek(b, i, buffer_u8) * 0.3 + buffer_peek(b, i + 1, buffer_u8) * 0.59 + buffer_peek(b, i + 2, buffer_u8) * 0.11); for (var j = 0; j < 3; j++) buffer_poke(b, i + j, buffer_u8, v); }
+	buffer_set_surface(b, s, 0); buffer_delete(b);
+	g = sprite_create_from_surface(s, 0, 0, w, h, false, false, 0, 0);
+	surface_free(s);
+	global.hud_grises[$ key] = g;
+	return g;
+}
+
+// ---------- barra de Madres ----------
+global.hud_caras = {};
+/// Retrato vivo de una Madre: respira, flota, parpadea y reacciona al recibir masa o daño
+function hud_cara_madre(m, cx, cy, S) {
+	var ally = m.team == "ally", t = current_time / 1000, ph = ally ? 0 : 1.9, F = global.hud_caras[$ m.team], r = S / 2, i;
+	if (F == undefined || F.hp < 0) { F = { bio: m.biomass, hp: m.hp, eat: -9, hit: -9 }; global.hud_caras[$ m.team] = F; }
+	if (m.biomass > F.bio + 0.5) F.eat = t;
+	if (m.hp < F.hp - 0.5) F.hit = t;
+	F.bio = m.biomass; F.hp = m.hp;
+	cv_fill_style("#0a0706"); cv_circle(cx, cy, r + 2); cv_fill_style("#c29a4b"); cv_circle(cx, cy, r);
+	cv_fill_style(cv_radial(cx, cy, 0, cx, cy, r - 2).add(0, ally ? "#2f9fe0" : "#c8302a").add(1, ally ? "#0b3a57" : "#4a0f12")); cv_circle(cx, cy, r - 2);
+	ring_stroke(cx, cy, r - 3, "#0a0706", 2);
+	var eat = max(0, 1 - (t - F.eat) / 0.5), hit = max(0, 1 - (t - F.hit) / 0.35), k = (S - 4) / 96, x0 = cx - (S - 4) / 2, y0 = cy - (S - 4) / 2, br = sin(t * 2.6 + ph), gulp = sin(eat * pi) * 0.14;
+	var pal = ally ? { main: "#4fc1ee", shade: "#0b7899", highlight: "#bce7fb", halo: "#4fc1ee", cheek: "#0c94bd" } : { main: "#ff576d", shade: "#9f122e", highlight: "#faa7af", halo: "#ff576d", cheek: "#e11d38" };
+	cv_save();
+	cv_translate(x0 + (48 + sin(t * 60) * 4 * hit) * k, y0 + (80 + sin(t * 1.7 + ph) * 2.5) * k);
+	cv_scale(k * (1 + br * 0.05 + gulp), k * (1 - br * 0.05 + gulp * 0.6)); cv_rotate(sin(t * 1.1 + ph) * 0.07);
+	drawPolishedPixelCell(0, -30, 32, { race: "amoeba", skin: m.stage >= 4 ? "crown" : "classic", colorId: "race" }, sin(t * 0.7 + ph) * 1.4, t, { isEnemy: !ally, paletteOverride: pal, anim: { bobPhase: t * 2 + ph, hitFlash: hit * 0.2, isBlinking: frac((t + ph) / 3.4) < 0.04 } });
+	cv_restore();
+	for (i = 0; i < 4; i++) { var q = frac(t * 0.45 + i * 0.27 + ph), sz = (i mod 2 == 1 ? 4 : 3) * k; cv_alpha(sin(q * pi) * 0.8); fill_r(x0 + (16 + i * 21 + sin(t * 3 + i) * 3) * k, y0 + (84 - q * 70) * k, sz, sz, eat > 0 ? "#7ff0b0" : pal.highlight); }
+	cv_alpha(1);
+	var py = cy + r - 13;
+	cr_rrect(cx - 7.5, py, 15, 16, 7.5, "#c29a4b"); cr_rrect(cx - 6.5, py + 1, 13, 14, 6.5, "#120d0a");
+	cv_font("cifras", 10); cv_text_align("center"); cv_text_baseline("middle"); cv_fill_style("#ffffff"); cv_fill_text(string(m.stage), cx, py + 8);
+}
+function hud_bio_madre(m, X, Y, W, H, px) {
+	var tope = m.stage < 5 ? global.MOTHER_STAGES[m.stage].reqBio : 0, f = tope > 0 ? clamp(m.biomass / tope, 0, 1) : 1, w = W - 4, h = H - 4, ally = m.team == "ally", fw = w * f, x0 = X + 2 + (ally ? 0 : w - fw);
+	fill_r(X - 2, Y - 2, W + 4, H + 4, "#0a0706"); fill_r(X, Y, W, H, "#c29a4b"); fill_r(X + 2, Y + 2, w, h, "#160d0b");
+	if (fw > 0) { fill_r(x0, Y + 2, fw, h, ally ? "#2f9fe0" : "#c8302a"); fill_r(x0, Y + 2, fw, h * 0.35, "rgba(255,255,255,.3)"); fill_r(x0, Y + 2 + h * 0.8, fw, h * 0.2, "rgba(0,0,0,.3)"); }
+	for (var i = 12; i < w; i += 13) fill_r(X + 2 + i, Y + 2, 1, h, "rgba(10,7,6,.7)");
+	hud_num(string(floor(m.biomass)) + (tope > 0 ? "/" + string(tope) : ""), X + W / 2, Y + H / 2 + 0.5, px);
+}
+function hud_hex(X, Y, W, H, col) {
+	cv_fill_style(col); cv_begin(); cv_move(X + 10, Y); cv_line(X + W - 10, Y); cv_line(X + W, Y + H / 2); cv_line(X + W - 10, Y + H); cv_line(X + 10, Y + H); cv_line(X, Y + H / 2); cv_close(); cv_fill();
+}
+function hud_versus(vw, k) {
+	var ch = hud_chico(), S = ch ? 36 : 44, bw = ch ? 76 : 104, bh = ch ? 15 : 18, cw = ch ? 58 : 74, ck = ch ? 24 : 30, mg = ch ? 6 : 8, px = ch ? 10 : 12;
+	var tw = 2 * (S + bw - 12 + mg) + cw, RB = rival_barra(vw / k, tw, (vw - 62) / k), tx = RB[0] / RB[1], cy = 4 + S / 2, xc = tx + S + bw - 12 + mg;   // en combate deja el centro a la tarjeta del rival
+	hud_zoom_on(k * RB[1]);
+	hud_bio_madre(ST.allyMother, tx + S - 6, cy - bh / 2, bw, bh, px);
+	hud_bio_madre(ST.enemyMother, xc + cw + mg - 6, cy - bh / 2, bw, bh, px);
+	hud_hex(xc, cy - ck / 2, cw, ck, "#c29a4b"); hud_hex(xc + 2, cy - ck / 2 + 2, cw - 4, ck - 4, "#120d0a");
+	cv_font("cifras", ch ? 12 : 15); cv_text_align("center"); cv_text_baseline("middle"); cv_fill_style("#ffffff");
+	var seg = floor(ST.timeElapsed); cv_fill_text((seg < 600 ? "0" : "") + string(seg div 60) + ":" + (seg mod 60 < 10 ? "0" : "") + string(seg mod 60), xc + cw / 2, cy + 1);
+	hud_cara_madre(ST.allyMother, tx + S / 2, cy, S);
+	hud_cara_madre(ST.enemyMother, tx + tw - S / 2, cy, S);
+	hud_zoom_off();
 }
 function hud_pintar() {
-	var vw = view_w(), vh = view_h(), p = runPlayer(), am = ST.allyMother, em = ST.enemyMother, H = hud_prefs(), k = H.scale;
-	if (am == undefined) return;
-	if (H.versus) {   // barra de Madres
-		var tw = 460, ty = 4, RB = rival_barra(vw / k, tw, (vw - (global.IS_TOUCH ? 228 : 154)) / k), tx = RB[0] / RB[1];   // en combate deja el centro a la tarjeta del rival
-		hud_zoom_on(k * RB[1]);
-		cr_rrect(tx, ty, tw, 25, 8, "#0a1220"); cr_rrect(tx + 2, ty + 2, tw - 4, 21, 6, "#080f1b");
-		ui_text_sh("MADRE ALIADA", tx + 10, ty + 5, "#8cd9f8", 6.4); ui_text_sh("ETAPA " + string(am.stage) + "/5", tx + 194, ty + 5, "#ffd45e", 6.4, "right");
-		hud_bar_madre(tx + 10, ty + 13, 184, am.hp / am.maxHp, "#4fc1ee");
-		ui_text(fmt_time(ST.timeElapsed), tx + tw / 2, ty + 12.5, "#ffffff", 9.6, "center", "ps2p", "middle");
-		ui_text_sh("ETAPA " + string(em.stage) + "/5", tx + 266, ty + 5, "#ffd45e", 6.4); ui_text_sh("MADRE RIVAL", tx + 450, ty + 5, "#ff6b7a", 6.4, "right");
-		hud_bar_madre(tx + 266, ty + 13, 184, em.hp / em.maxHp, "#ff6b7a");
-		hud_zoom_off();
-	}
+	var vw = view_w(), vh = view_h(), p = runPlayer(), H = hud_prefs(), k = hud_k();
+	if (ST.allyMother == undefined) return;
+	if (H.versus) hud_versus(vw, k);
 	hud_zoom_on(k); rival_draw(vw / k); hud_zoom_off();
 	perf("hud:madres"); org_panel_draw();
 	if (p == undefined) return;
-	if (H.pill && !global.tut.active) {   // texto de objetivo
+	if (hud_pill_visible(p)) {   // texto de objetivo: solo cuando importa
 		var O = hud_objetivo(p);
 		cv_font("ps2p", 7.4); var pw = round(cv_measure_text(txt_clean(O[0]))) + 24, px = round(vw / 2 - pw / 2);
-		var oy = max(44, rival_hueco());
+		var oy = max(hud_chico() ? 48 : 58, rival_hueco());
 		fill_r(px, oy, pw, 21, O[2] ? O[1] : "#34195d"); fill_r(px + 2, oy + 2, pw - 4, 17, "#080f1b");
 		ui_text(O[0], vw / 2, oy + 7, O[1], 7.4, "center");
 	}
-	// arriba a la derecha: ajustes de la interfaz, sonido y LAB
-	var bx = vw - 6 - 40;
-	px_button(bx, 4, 40, 38, "LAB", "#46217e", "#f9f7fd", "hud:lab", true, 6.7);
-	bx -= 10 + 29;
-	px_button(bx, 4, 29, 38, "", "#46217e", "#f9f7fd", "hud:mute", true, 7);
-	hud_ico_sonido(bx + 8, 17, global.audio_cfg.muted);
-	bx -= 4 + 53;
-	px_button(bx, 4, 53, 38, "", "#46217e", "#f9f7fd", "hud:cfg", true, 6.7);
-	cr_glyph("⚙", bx + 8, 18, 8, "#f9f7fd"); ui_text("HUD", bx + 22, 22, "#f9f7fd", 6.7, "left", "ps2p", "middle");
-	if (global.IS_TOUCH) { bx -= 4 + 70; px_button(bx, 4, 70, 38, ST.autoAim ? "AUTO ON" : "AUTO OFF", ST.autoAim ? "#7dffc4" : "#46217e", ST.autoAim ? "#062113" : "#f9f7fd", "hud:aim", true, 6); }
-	perf("hud:botones"); if (H.radar && tut_ok("radar")) hud_radar(vw, vh, H); perf("hud:radar");
-	if (H.squad && tut_ok("squad")) hud_squad_panel(p, vh, k);
+	perf("hud:botones");
+	hud_zoom_on(k);
+	var R = [0, 0, 0];
+	if (H.radar && tut_ok("radar")) R = hud_radar();
+	else global.radar_px = [0, 0, 0];
+	if (H.tools && tut_ok("radar")) ping_barra(vw / k);
+	perf("hud:radar");
+	hud_equipo(R[0] > 0 ? R[0] + 6 : 8, R[0] > 0 ? R[1] : 8, H.squad && tut_ok("squad"));
+	hud_zoom_off();
+	if (H.squad && tut_ok("squad")) hud_squad_panel(p, R, k);
 	if (H.strip) hud_strip(p, vw, k);
 	perf("hud:escuadron");
 }
-/// Segunda mitad: vida y habilidades, mejoras, avisos y ajustes
+/// Compañeros junto al minimapa (cara, vida y segundos para volver) y el botón de ajustes. Tocar una cara abre el escuadrón
+function hud_equipo(X, Y, ver) {
+	var n = 0;
+	if (ver) for (var i = 0; i < array_length(ST.agents); i++) { var a = ST.agents[i];
+		if (a.team != "ally" || a.isPlayer) continue;
+		var x0 = X + n * 42, cx = x0 + 19, cy = Y + 18, mal = a.respawnTimer > 0;
+		ui_btn(x0, Y, 38, 44, "sq:toggle");
+		hud_carita("eq" + string(n) + (mal ? "g" : ""), a, cx, cy, 36, 16, 17, 0.75, mal);
+		ring_stroke(cx, cy, 17, mal ? "#525252" : "#4fc1ee", 2);
+		fill_r(x0, Y + 38, 38, 5, "#000000"); fill_r(x0 + 1, Y + 39, 36, 3, "#23080d"); if (!mal) fill_r(x0 + 1, Y + 39, 36 * clamp(a.hp / a.maxHp, 0, 1), 3, "#4ddb8f");
+		if (mal) hud_num(string(ceil(a.respawnTimer)) + "s", cx, Y + 49, 9);
+		n++; }
+	var gx = X + 16, gy = Y + (n > 0 ? 72 : 16), h = ui_btn(gx - 16, gy - 16, 32, 32, "hud:cfg");
+	cv_fill_style(h ? "rgba(40,30,70,.85)" : "rgba(8,15,27,.75)"); cv_circle(gx, gy, 15); ring_stroke(gx, gy, 15, "#8a6a2c", 2);
+	ring_stroke(gx, gy, 4.5, "#f3d27a", 1.8);   // engranaje
+	cv_stroke_style("#f3d27a"); cv_line_width(2);
+	for (var d = 0; d < 8; d++) { var an = d * pi / 4; cv_begin(); cv_move(gx + cos(an) * 4.8, gy + sin(an) * 4.8); cv_line(gx + cos(an) * 7.2, gy + sin(an) * 7.2); cv_stroke(); }
+	cv_fill_style("#f3d27a"); cv_circle(gx, gy, 1.3);
+}
+/// Segunda mitad: mandos, avisos, panel de build y ajustes
 function hud_pintar_abajo() {
-	var vw = view_w(), vh = view_h(), p = runPlayer();
+	var vw = view_w(), vh = view_h(), p = runPlayer(), k = hud_k();
 	if (ST.allyMother == undefined || p == undefined) return;
-	hud_bottom_dock(p, vw, vh); perf("hud:barra");
-	mob_draw(p, vw, vh); perf("hud:mejoras");
+	if (ST.run == undefined || !tut_ok("lvl")) global.mob.open = false;
+	global.hud_tip = undefined;
+	hud_zoom_on(k); hud_mandos(p, vw / k, vh / k); hud_zoom_off(); perf("hud:barra");
 	if (ST.squadPending != undefined) hud_recruit_choice(vw, vh);
 	hud_toasts(vw, hud_avisos_y(p));
 	if (!global.tut.active) hud_map_banner(vw);
 	zona_draw(vw, vh);
-	if (global.hud_cfg_open) hud_cfg_draw(vw);
-	mob_panel(vw, vh);
-}
-function hud_ico_sonido(X, Y, mudo) {
-	var R = ["...X...", "..XX...", "XXXX.X.", "XXXX..X", "XXXX.X.", "..XX...", "...X..."], c = mudo ? "#a58cc8" : "#f9f7fd";
-	for (var j = 0; j < 7; j++) for (var i = 0; i < (mudo ? 4 : 7); i++) if (string_char_at(R[j], i + 1) == "X") fill_r(X + i * 2, Y + j * 1.6, 2, 1.6, c);
-	if (mudo) { fill_r(X + 9, Y + 3, 2, 2, "#ff576d"); fill_r(X + 13, Y + 3, 2, 2, "#ff576d"); fill_r(X + 11, Y + 5, 2, 2, "#ff576d"); fill_r(X + 9, Y + 7, 2, 2, "#ff576d"); fill_r(X + 13, Y + 7, 2, 2, "#ff576d"); }
+	if (global.hud_tip != undefined) hud_consejo(vw);
+	if (global.hud_cfg_open || global.mob.open) hud_fuego_pinta(vw, vh);   // bajo el velo
+	var kt = global.IS_TOUCH ? global.tac.hudk : 1;
+	hud_zoom_on(kt);
+	if (global.hud_cfg_open) hud_cfg_draw(vw / kt, vh / kt);
+	mob_panel(vw / kt, vh / kt);
+	hud_zoom_off();
 }
 /// Con la tarjeta del rival a la vista, todo lo de arriba al centro baja: objetivo, compañeros y avisos, en ese orden
 function hud_franja_y(k) { var h = rival_hueco(); return h > 0 ? max(104, (h + 25) / k) : 104; }
 function hud_avisos_y(p) {
 	var h = rival_hueco(), H = hud_prefs();
-	if (h <= 0) return 58;
+	if (h <= 0) return (hud_chico() ? 48 : 58) + (hud_pill_visible(p) ? 27 : 0);
 	if (H.strip && array_length(squadMinionsFor(p)) > 0) return (hud_franja_y(H.scale) + 21) * H.scale;
-	return max(58, h + (H.pill && !global.tut.active ? 25 : 0));
+	return max(58, h + (hud_pill_visible(p) ? 25 : 0));
 }
 /// Franja de compañeros: función, vida, carga y qué hacen
 function hud_strip(p, vw, k) {
@@ -308,61 +446,6 @@ function hud_strip(p, vw, k) {
 		ui_text(o[2], cx, y0 + 5, "#a586d3", 6.7);
 		xx += o[5] + 6; }
 	hud_zoom_off();
-}
-/// Casilla redondeada de la barra (.slot). st: "" normal, "rol" con el color y la trama del rol, "pase" punteada
-function hud_slot(X, Y, W, H, o) {
-	if (global.tut.active) {   // en el tutorial cada control aparece cuando toca
-		var G = { "act:dash": "dash", "act:skill": "skill", "act:infector": "inf", "act:role": "role", "hud:build": "build" }, gt = G[$ o.act];
-		if (gt != undefined && !tut_ok(gt)) return false;
-		if (o.act == "act:pass") return false;
-		global.hud_rects[$ o.act] = [X, Y, W, H, current_time];
-	}
-	var hov = ui_btn(X, Y, W, H, o.act, true), en = o.en, col = o.col, abierto = o.sel && o.st == "rol";
-	if (o.st == "") {
-		cr_rrect(X, Y + 4, W, H, 10, "#07030d"); cr_rrect(X, Y, W, H, 10, "#0c0616");
-		cr_rrect(X + 3, Y + 3, W - 6, H - 6, 7, o.sel ? "#7dffc4" : (en ? "#532991" : "#291745"));
-		cr_rrect(X + 6, Y + 6, W - 12, H - 12, 5, o.sel ? "#17503d" : (hov && en ? "#2c1650" : "#1f0e38"));
-	} else {
-		cr_rrect(X - 2, Y - 2, W + 4, H + 4, 11, "#0a0611");
-		cr_rrect(X, Y, W, H, 10, abierto ? "#ffffff" : (o.st == "pase" ? "#14102a" : col));
-		cr_rrect(X + 3, Y + 3, W - 6, H - 6, 7, abierto ? col : (hov ? "#221b45" : "#14102a"));
-		if (!abierto && o.st == "rol") hud_trama(X + 3, Y + 3, W - 6, H - 6, o.rol);
-		if (o.st == "pase" || (!en && !abierto && o.block)) {   // borde discontinuo
-			if (o.st != "pase") cr_rstroke(X, Y, W, H, 10, "#14102a", 3);
-			cv_line_dash([7, 5]); cr_rstroke(X, Y, W, H, 10, col, 3); cv_line_dash([]);
-		}
-	}
-	var is = o.st == "" ? 30 : 34, ix = round(X + W / 2 - is / 2), iy = Y + (H < 76 ? (global.IS_TOUCH ? 6 : 14) : 19);
-	cv_alpha(en ? 1 : 0.5);
-	if (is_string(o.ico)) { if (!draw_ico(o.ico, ix, iy, is)) ui_text(o.ico, X + W / 2, iy + is / 2, col, 18, "center", "silkb", "middle"); }
-	else if (is_method(o.ico)) o.ico(ix, iy, is);
-	else if (o.ico >= 0) { cv_draw_sprite(o.ico, 0, ix, iy, is, is); }
-	cv_alpha(1);
-	if (o.cd > 0) fill_r(X + 3, Y + 3 + (H - 6) * (1 - o.cd), W - 6, (H - 6) * o.cd, "rgba(8,4,14,.68)");
-	var c1 = abierto ? "#0a0611" : (o.st == "" ? "#f9f7fd" : col), c2 = abierto ? "#0a0611" : (o.st == "" ? (o.oro ? "#ffd45e" : (en ? "#7dffc4" : "#ffffff")) : o.col2);
-	var sl = ui_wrap(o.sub, "ps2p", 7.7, W - 8), ns = array_length(sl);
-	ui_text(o.name, X + W / 2, Y + H - 26 - (ns > 1 ? 4 : 0), c1, 8.3, "center");
-	for (var i = 0; i < ns; i++) ui_text(sl[i], X + W / 2, Y + H - 14 + i * 9 - (ns > 1 ? 4 : 0), c2, 7.7, "center");
-	if (o.key != "" && !global.IS_TOUCH) {
-		cv_font("ps2p", 8); var kw = cv_measure_text(o.key) + 10;
-		fill_r(X + 3, Y + 3, kw, 14, o.st == "" ? "#ffd45e" : (abierto ? "#0a0611" : col)); ui_text(o.key, X + 8, Y + 6, abierto ? col : "#0a0611", 8);
-	}
-	if (o.badge != "") { cv_font("ps2p", 6); var gw = max(14, cv_measure_text(o.badge) + 10);
-		fill_r(X + W + 3 - gw, Y - 6, gw, 14, "#0a0611"); fill_r(X + W + 5 - gw, Y - 4, gw - 4, 10, col); ui_text(o.badge, X + W + 3 - gw / 2, Y + 1, "#0a0611", 6, "center", "ps2p", "middle"); }
-	return hov;
-}
-/// Trama de fondo de cada rol: rayas doradas (ING), rojas (CAZ), renglones (EXP) o puntos (REC)
-function hud_trama(X, Y, W, H, rol) {
-	if (rol == "scout") { for (var i = 0; i < H; i += 6) fill_r(X, Y + i, W, 2, "rgba(79,193,238,.18)"); return; }
-	if (rol == "harvester") { for (var j = 3; j < H; j += 7) for (var k = 3; k < W; k += 7) fill_r(X + k - 1, Y + j - 1, 3, 3, "rgba(77,219,143,.3)"); return; }
-	var hu = rol == "hunter";
-	cv_stroke_style(hu ? "rgba(255,87,109,.26)" : "rgba(243,195,73,.24)"); cv_line_width(hu ? 4 : 5);
-	for (var c = 6; c < W + H; c += hu ? 12.7 : 14.1) {
-		var x1 = max(0, c - H), y1 = c - x1, x2 = min(W, c), y2 = c - x2;
-		cv_begin();
-		if (hu) { cv_move(X + W - x1, Y + y1); cv_line(X + W - x2, Y + y2); } else { cv_move(X + x1, Y + y1); cv_line(X + x2, Y + y2); }
-		cv_stroke();
-	}
 }
 global.slot_max = {};
 function slot_cd(sid, left) {
@@ -393,89 +476,25 @@ function obra_info(type, p) {
 	}
 	return { c: "#4ddb8f", t: "ALMACÉN", f: "Estructura física que guarda la biomasa exclusiva del Ingeniero. Sus Recolectores entregan aquí.", r: [["Capacidad", string(SB.warehouse.capacity)], ["Vida", string(SB.warehouse.hp)], ["Reserva", string(floor(getEngineerStoredBiomass(p)))]] };
 }
-function obra_tip(type, p, cx, gy, vw) {
-	var I = obra_info(type, p), W = 232, F = ui_wrap(I.f, "silk", 10, W - 22), n = array_length(I.r);
+function obra_tip(type, p, cx, gy, vw, tecla, coste) {
+	var I = obra_info(type, p); I.t = tr(I.t) + " " + tecla; array_insert(I.r, 0, ["Cuesta", string(coste)]);
+	var W = 232, F = ui_wrap(I.f, "silk", 10, W - 22), n = array_length(I.r);
 	var H = 26 + array_length(F) * 14.5 + n * 14.5 + 6, X = round(clamp(cx - W / 2, 4, vw - W - 4)), Y = round(gy - H - 12);
 	fill_r(X - 2, Y - 2, W + 4, H + 4, "#0a0611"); fill_r(X, Y, W, H, I.c); fill_r(X + 2, Y + 2, W - 4, H - 4, "#120b20");
 	for (var i = 0; i < 5; i++) { fill_r(cx - 6 + i, Y + H - 2 + i, 12 - i * 2, 1, I.c); if (i < 4) fill_r(cx - 4 + i, Y + H - 2 + i, 8 - i * 2, 1, "#120b20"); }
-	ui_text(I.t, X + 11, Y + 9, I.c, 8);
+	cr_crudo(I.t, X + 11, Y + 9, I.c, 8, "left", "top", "ps2p");
 	var yy = Y + 22;
 	for (var f = 0; f < array_length(F); f++) { ui_text(F[f], X + 11, yy, "#f4eaff", 10, "left", "silk"); yy += 14.5; }
 	yy += 3;
 	for (var r = 0; r < n; r++) { ui_text(I.r[r][0], X + 11, yy, "#b5a2dd", 10, "left", "silk"); ui_text(I.r[r][1], X + W - 11, yy, "#ffd45e", 10, "right", "silk"); yy += 14.5; }
 }
-function hud_vital(X, Y, frac, col, txt) {
-	cr_rrect(X, Y, 166, 16, 4, "#05030a"); cr_rrect(X + 2, Y + 2, 162, 12, 3, "#0a0a14");
-	var fw = 162 * clamp(frac, 0, 1);
-	if (fw >= 2) { cr_rrect(X + 2, Y + 2, fw, 12, 3, col, shadeHex(col, 0.82)); fill_r(X + 4, Y + 3, max(0, fw - 4), 3, "rgba(255,255,255,.35)"); }
-	cv_font("ps2p", 6.4); cv_text_align("center"); cv_text_baseline("top");
-	var cx = X + 83, y1 = Y + 5;
-	cv_fill_style("#05030a"); cv_fill_text(txt, cx - 1, y1); cv_fill_text(txt, cx + 1, y1); cv_fill_text(txt, cx, y1 - 1); cv_fill_text(txt, cx, y1 + 1);
-	cv_fill_style("#ffffff"); cv_fill_text(txt, cx, y1);
-}
 global.build_open = false;
-global.hud_dock_top = 0;   // borde superior de la barra de abajo: encima va la de mejoras
-function hud_bottom_dock(p, vw, vh) {
-	var isEng = p.role == "engineer", rdef = global.ROLES[$ p.role] ?? global.ROLES.hunter, RT = global.ROLE_TUNING;
-	// vida, carga y nivel, abajo a la izquierda
-	var bx = 8, by = vh - 95;
-	fill_r(bx, by, 210, 78, "#0a0611"); fill_r(bx + 2, by + 2, 206, 74, "#080f1b");
-	var ix = bx + 10, tx = bx + 34;
-	fill_r(ix + 6, by + 9, 6, 18, "#7dffc4"); fill_r(ix, by + 15, 18, 6, "#7dffc4");
-	hud_vital(tx, by + 9, p.hp / p.maxHp, "#7dffc4", string(max(0, ceil(p.hp))) + "/" + string(p.maxHp));
-	cr_rrect(ix + 2, by + 34, 14, 12, 4, "#ffd45e"); fill_r(ix + 3, by + 32, 3, 3, "#ffd45e"); fill_r(ix + 12, by + 32, 3, 3, "#ffd45e"); fill_r(ix + 5, by + 37, 4, 3, "#fff3c4");
-	hud_vital(tx, by + 31, getCargoRatio(p), "#ffd45e", string(floor(p.cargo)) + "/" + string(p.maxCargo));
-	var run = ST.run;
-	if (run != undefined) {
-		var maxed = run.level >= global.RUN_TUNING.maxLevel;
-		cr_rrect(ix, by + 52, 18, 18, 5, "#05030a"); cr_rrect(ix + 2, by + 54, 14, 14, 3, "#b092f7");
-		ui_text(string(run.level), ix + 9.5, by + 61.5, "#1c102e", 5.5, "center", "ps2p", "middle");
-		hud_vital(tx, by + 53, maxed ? 1 : run.xp / run.need, "#b092f7", maxed ? "NIVEL MÁXIMO" : string(floor(run.xp)) + "/" + string(run.need) + " XP");
-	}
-	// barra de habilidades, abajo al centro
-	var G1 = [], G2 = [], r = global.RACES[$ p.race];
-	var skMap = { amoeba: "skill_amoeba", virus: "skill_virus", fungus: "skill_fungus", parasite: "skill_parasite", leukocyte: "skill_leuko" };
-	var skIco = skMap[$ kitOf(p.race)] ?? "skill_amoeba", nv = p.raceLvl >= 2;
-	array_push(G1, slot_def("ESPACIO", skIco, r.skillName, !nv ? "NIV 2" : (p.skillCooldown > 0 ? fmt1(p.skillCooldown) + "s" : "LISTO"), "act:skill", nv && p.skillCooldown <= 0, nv ? slot_cd("skill", p.skillCooldown) : 0));
-	array_push(G1, slot_def("SHIFT", "dash", "IMPULSO", p.dashCooldown > 0 ? fmt1(p.dashCooldown) + "s" : "LISTO", "act:dash", p.dashCooldown <= 0, slot_cd("dash", p.dashCooldown)));
-	array_push(G1, slot_def("Q", "inject", "Inyectar", "x" + string(PF.inventory.infectors), "act:infector", PF.inventory.infectors > 0));   // a cero se ve apagado y avisa dónde comprar
-	array_push(G1, slot_def("E", "auto", "Auto", ST.autoFire ? "ON" : "OFF", "act:autofire", true, 0, ST.autoFire));
-	if (ST.squadNearby != undefined && ST.squadPending == undefined) array_push(G1, slot_def("", "squad", "RECLUTAR", "MINION", "act:recruit"));
-	var ui = global.ROLE_TOOL_UI[$ p.role];
-	if (isEng) { var so = slot_def("", roleIconSprite("build"), "OBRAS", global.build_open ? "CERRAR" : "ABRIR", "hud:build", true, 0, global.build_open, "rol"); so.rol = "engineer"; so.col = rdef.color; array_push(G2, so); }
-	else if (ui != undefined) {
-		var st = roleToolStatus(p), pl = ST.placingRoleTool != undefined, C2 = { scout: "#bfeaff", harvester: "#c9ffe0", hunter: "#ffc0c9" };
-		var sr = slot_def("R", roleIconSprite(ui.ico), pl ? "CANCELAR" : st.label, pl ? "ELIGE" : (st.ready ? "LISTO" : (st.cd > 0 ? fmt1(st.cd) + "s" : (st.reason == "FALTA CARGA" ? "CARGA " + string(st.cost) : st.reason))), "act:role", st.ready || pl, st.cdMax > 0 ? st.cd / st.cdMax : 0, pl, "rol");
-		sr.rol = p.role; sr.col = rdef.color; sr.col2 = C2[$ p.role] ?? "#e6d9ff"; sr.badge = st.max > 0 ? string(st.count) + "/" + string(st.max) : ""; sr.block = !st.ready && st.cd <= 0;
-		array_push(G2, sr);
-	}
-	var mp = massPassStatus(p);
-	if (mp.show) { var sp = slot_def("F", roleIconSprite("pass"), "PASAR", mp.ready ? "+" + string(mp.amount) : mp.reason, "act:pass", mp.ready, 0, false, mp.ready ? "rol" : "pase"); sp.col = "#4ddb8f"; sp.col2 = "#d6ffe9"; sp.badge = mp.ready ? "+" + string(mp.amount) : ""; array_push(G2, sp); }
-	if (global.IS_TOUCH) hud_arco(vw, vh, G1, G2);
-	var sw = vh < 640 ? 64 : 78, sh = vh < 640 ? 66 : 80, n1 = array_length(G1), n2 = array_length(G2);
-	var barW = 20 + n1 * sw + (n1 - 1) * 4 + n2 * (sw + 10), sx = round(vw / 2 - barW / 2), sy = vh - 8 - sh - 16;
-	if (!global.IS_TOUCH) {   // en táctil van en arco (hud_arco)
-	fill_r(sx, sy, barW, sh + 16, "#0a0611"); cv_clear_rect(sx + 2, sy + 2, barW - 4, sh + 12); fill_r(sx + 2, sy + 2, barW - 4, sh + 12, "rgba(8,15,27,.6)");
-	var cx = sx + 10;
-	for (var i = 0; i < n1; i++) { hud_slot(cx, sy + 8, sw, sh, G1[i]); cx += sw + 4; }
-	cx += 6;
-	for (var j = 0; j < n2; j++) { hud_slot(cx, sy + 8, sw, sh, G2[j]); cx += sw + 10; }
-	}
-	global.hud_dock_top = sy;
-	// obras del Ingeniero: se despliegan encima
-	if (!isEng || !global.build_open || !tut_ok("build")) return;
-	var canBuild = ST.allyMother.stage >= 2, SB = global.SPECIAL_BUILDS;
-	var B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["warehouse", "7", "Almacén", SB.warehouse.cost]];
-	var mult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop")), gw = 20 + 4 * sw + 12, gx = global.IS_TOUCH ? vw - gw - 292 : round(vw / 2 - gw / 2), gy = global.IS_TOUCH ? vh - 52 - (sh + 16) : sy - 8 - (sh + 16), tip = -1;
-	global.hud_dock_top = gy;
-	fill_r(gx, gy, gw, sh + 16, "#0a0611"); fill_r(gx + 2, gy + 2, gw - 4, sh + 12, "#08101c");
-	for (var b = 0; b < 4; b++) { var e = B[b], o = slot_def(e[1], obra_ico(e[0]), e[2], string(round(e[3] * mult)), "build:" + e[0], canBuild, 0, ST.placingOrganType == e[0]); o.oro = true;
-		if (hud_slot(gx + 10 + b * (sw + 4), gy + 8, sw, sh, o)) tip = b; }
-	if (tip >= 0) obra_tip(B[tip][0], p, gx + 10 + tip * (sw + 4) + sw / 2, gy, vw);
+// ---------- mandos redondos alrededor de FUEGO ----------
+/// [distancia al borde derecho, al de abajo, diámetro] del centro de cada botón; los cuatro primeros valen también para las mejoras
+function hud_sitios() {
+	if (global.IS_TOUCH) return { skill: [230, 80, 68], dash: [210, 155, 68], role: [155, 210, 68], inf: [80, 230, 68], obras: [155, 210, 68], auto: [95, 167, 46], paso: [147, 137, 46], flip: [158, 38, 44], build: [284, 32, 36], fuego: [80, 80, 112], recluta: [276, 136, 50], mej: [[230, 80], [210, 155], [155, 210], [80, 230]] };
+	return { skill: [236, 55, 58], dash: [219, 147, 58], role: [152, 215, 58], inf: [63, 237, 58], obras: [159, 214, 68], auto: [52, 154, 42], paso: [117, 154, 46], flip: [162, 42, 44], build: [288, 36, 36], fuego: [72, 72, 104], recluta: [290, 112, 50], mej: [[234, 84], [214, 159], [159, 214], [84, 234]] };
 }
-// ---------- botones de combate en arco alrededor de FUEGO (táctil) ----------
-/// Centros medidos desde la esquina de abajo a la derecha: poder, impulso, rol u obras, inyector
-global.ARCO = [[222, 72], [202, 147], [147, 202], [72, 222]];
 /// Sector del botón que aún se está recargando (f de 0 a 1), desde arriba
 function hud_sector(cx, cy, r, f, al) {
 	var n = max(2, ceil(28 * f)), c = make_color_rgb(8, 4, 14);
@@ -484,110 +503,219 @@ function hud_sector(cx, cy, r, f, al) {
 	for (var i = 0; i <= n; i++) { var a = -pi / 2 + TAU * f * i / n; draw_vertex_colour(cx + cos(a) * r, cy + sin(a) * r, c, al); }
 	draw_primitive_end();
 }
-/// Botón redondo con la misma definición que las casillas de la barra (slot_def)
-function hud_redondo(cx, cy, d, o) {
-	if (global.tut.active) {
+function hud_sombra(cx, cy, r) { cv_fill_style(cv_radial(cx, cy + 4, 0, cx, cy + 4, r + 9).add(0, "rgba(0,0,0,.5)").add((r - 4) / (r + 9), "rgba(0,0,0,.5)").add(1, "rgba(0,0,0,0)")); cv_circle(cx, cy + 4, r + 9); }
+function hud_brillo(cx, cy, r, col, a) { var c = css_col(col); cv_fill_style(cv_radial(cx, cy, 0, cx, cy, r + 14).add(0, cv_rgba(color_get_red(c[0]), color_get_green(c[0]), color_get_blue(c[0]), a)).add((r - 1) / (r + 14), cv_rgba(color_get_red(c[0]), color_get_green(c[0]), color_get_blue(c[0]), a)).add(1, cv_rgba(color_get_red(c[0]), color_get_green(c[0]), color_get_blue(c[0]), 0))); cv_circle(cx, cy, r + 14); }
+/// Disco pequeño: borde dorado de 2 px entre dos filos oscuros
+function hud_disco(cx, cy, r, borde, luz = "#2b2a4a", fondo = "#0c1020", lw = 2) {
+	hud_sombra(cx, cy, r);
+	cv_fill_style("#05070e"); cv_circle(cx, cy, r + 2.5);
+	cv_fill_style(borde); cv_circle(cx, cy, r);
+	cv_fill_style("#05070e"); cv_circle(cx, cy, r - lw);
+	cv_fill_style(cv_radial(cx, cy - r * 0.3, 0, cx, cy - r * 0.3, r * 1.1).add(0, luz).add(1, fondo)); cv_circle(cx, cy, r - lw - 2.5);
+}
+/// Disco grande con aro de n tramos; l encendidos. mej: aro de una mejora (empieza arriba y va por fuera)
+function hud_disco_aro(cx, cy, r, n, l, gris = false, mej = false, off = "#4a3c22") {
+	hud_sombra(cx, cy, r);
+	cv_fill_style("#05070e"); cv_circle(cx, cy, r + (mej ? 3 : 2));
+	cv_fill_style(cv_radial(cx, cy - r * 0.3, 0, cx, cy - r * 0.3, r * 1.1).add(0, gris ? "#2e2e2e" : "#2b2a4a").add(1, gris ? "#111111" : "#0c1020")); cv_circle(cx, cy, r - (mej ? 3 : 6.5));
+	var paso = TAU / n, on = paso - (mej ? 0.314 : 0.21), a0 = -pi / 2 + (mej ? 0 : 0.105), ra = r + (mej ? 0.5 : -2);
+	cv_line_width(4);
+	for (var i = 0; i < n; i++) { cv_stroke_style(i < l ? "#ffd45e" : (gris ? "#3c3c3c" : off)); cv_begin(); cv_arc(cx, cy, ra, a0 + i * paso, a0 + i * paso + on); cv_stroke(); }
+}
+function hud_icono(ico, cx, cy, s, gris = false) {
+	var spr = is_string(ico) ? ico_sprite(ico) : ico;
+	if (spr < 0) return;
+	if (gris) spr = ico_gris(spr);
+	cv_draw_sprite(spr, 0, round(cx - s / 2), round(cy - s / 2), s, s);
+}
+// Iconos táctiles de la referencia: [lado, colores, colores en gris, tramos x y largo color]
+global.HUD_REJ = {
+	fire: [13, ["#7dffc4", "#c5ffe4", "#ffffff"], ["#dfdfdf", "#f1f1f1", "#ffffff"], [6, 0, 1, 1, 6, 1, 1, 1, 4, 2, 5, 0, 3, 3, 1, 0, 9, 3, 1, 0, 2, 4, 1, 0, 10, 4, 1, 0, 2, 5, 1, 0, 10, 5, 1, 0, 0, 6, 2, 1, 2, 6, 1, 0, 6, 6, 1, 2, 10, 6, 1, 0, 11, 6, 2, 1, 2, 7, 1, 0, 10, 7, 1, 0, 2, 8, 1, 0, 10, 8, 1, 0, 3, 9, 1, 0, 9, 9, 1, 0, 4, 10, 5, 0, 6, 11, 1, 1, 6, 12, 1, 1]],
+	dash: [12, ["#c9b6ff", "#e7deff", "#ffffff"], ["#bfbfbf", "#e2e2e2", "#ffffff"], [0, 1, 2, 0, 6, 1, 2, 0, 1, 2, 2, 0, 7, 2, 2, 0, 2, 3, 2, 0, 8, 3, 2, 0, 3, 4, 2, 0, 9, 4, 2, 0, 4, 5, 2, 0, 10, 5, 2, 0, 4, 6, 2, 0, 10, 6, 2, 0, 3, 7, 2, 0, 9, 7, 2, 0, 2, 8, 2, 0, 8, 8, 2, 0, 1, 9, 2, 0, 7, 9, 2, 0, 0, 10, 2, 0, 6, 10, 2, 0]],
+	skill: [13, ["#ff8bc8", "#ffcbe6", "#ffffff"], ["#a8a8a8", "#d8d8d8", "#ffffff"], [6, 0, 1, 0, 6, 1, 1, 0, 6, 2, 1, 0, 6, 3, 1, 0, 5, 4, 1, 0, 6, 4, 1, 1, 7, 4, 1, 0, 4, 5, 1, 0, 5, 5, 1, 1, 6, 5, 1, 2, 7, 5, 1, 1, 8, 5, 1, 0, 0, 6, 4, 0, 4, 6, 1, 1, 5, 6, 3, 2, 8, 6, 1, 1, 9, 6, 4, 0, 4, 7, 1, 0, 5, 7, 1, 1, 6, 7, 1, 2, 7, 7, 1, 1, 8, 7, 1, 0, 5, 8, 1, 0, 6, 8, 1, 1, 7, 8, 1, 0, 6, 9, 1, 0, 6, 10, 1, 0, 6, 11, 1, 0, 6, 12, 1, 0]],
+	inject: [12, ["#c4a8ff", "#e4d8ff", "#ffffff"], ["#b4b4b4", "#dddddd", "#ffffff"], [9, 0, 1, 0, 10, 1, 1, 2, 7, 2, 2, 0, 9, 2, 1, 2, 11, 2, 1, 0, 7, 3, 1, 0, 8, 3, 1, 1, 6, 4, 1, 0, 7, 4, 1, 1, 8, 4, 2, 0, 5, 5, 1, 0, 6, 5, 1, 1, 7, 5, 1, 0, 4, 6, 1, 0, 5, 6, 1, 1, 6, 6, 1, 0, 3, 7, 1, 0, 4, 7, 1, 1, 5, 7, 1, 0, 3, 8, 1, 1, 4, 8, 1, 0, 2, 9, 1, 2, 3, 9, 1, 0, 1, 10, 1, 2, 0, 11, 1, 2]]
+};
+function hud_rejilla(k, cx, cy, s, gris = false) {
+	var G = global.HUD_REJ[$ k], u = s / G[0], C = G[gris ? 2 : 1], T = G[3], x0 = cx - s / 2, y0 = cy - s / 2, i;
+	cv_fill_style("#05030a"); for (i = 0; i < array_length(T); i += 4) cv_fill_rect(x0 + T[i] * u, y0 + T[i + 1] * u + 2, T[i + 2] * u, u);
+	for (i = 0; i < array_length(T); i += 4) { cv_fill_style(C[T[i + 3]]); cv_fill_rect(x0 + T[i] * u, y0 + T[i + 1] * u, T[i + 2] * u, u); }
+}
+/// Apunta dónde quedó cada control, para que el tutorial lo señale
+function hud_marca(act, cx, cy, r) { var K = global.ui_k; global.hud_rects[$ act] = [(cx - r) * K, (cy - r) * K, r * 2 * K, r * 2 * K, current_time]; }
+/// Nombre, tecla y estado al pasar el ratón por un mando
+global.hud_tip = undefined;
+function hud_consejo(vw) {
+	var T = global.hud_tip, L = [T[0]], i, w = 0;
+	if (T[3] != "") { var M = ui_wrap(T[3], "silk", 10, 230); for (i = 0; i < array_length(M); i++) array_push(L, M[i]); }
+	for (i = 0; i < array_length(L); i++) { cv_font(i == 0 ? "ps2p" : "silk", i == 0 ? 8 : 10); w = max(w, cv_measure_text(L[i])); }
+	w = ceil(w) + 20; var h = 14 + array_length(L) * 14, X = round(clamp(T[1] - w / 2, 4, vw - w - 6)), Y = round(T[2] - h - 10);
+	fill_r(X - 2, Y - 2, w + 4, h + 4, "#0a0611"); fill_r(X, Y, w, h, "#8a6a2c"); fill_r(X + 2, Y + 2, w - 4, h - 4, "#150f26");
+	for (i = 0; i < array_length(L); i++) cr_crudo(L[i], X + 10, Y + 14 + i * 14, i == 0 ? "#f3d27a" : "#e8e0f7", i == 0 ? 8 : 10, "left", "middle", i == 0 ? "ps2p" : "silk");
+}
+function hud_pon_tip(t, cx, cy, r, sub) { if (!global.IS_TOUCH) { var K = global.ui_k; global.hud_tip = [t, cx * K, (cy - r) * K, sub]; } }
+/// Un mando de la partida. q = sitio; o = slot_def
+function hud_redondo(vw, vh, q, o) {
+	if (global.tut.active) {   // en el tutorial cada control aparece cuando toca
 		var G = { "act:dash": "dash", "act:skill": "skill", "act:infector": "inf", "act:role": "role", "hud:build": "build" }, gt = G[$ o.act];
 		if ((gt != undefined && !tut_ok(gt)) || o.act == "act:pass") return;
 	}
-	var r = d / 2, col = o.st == "" ? "#b092f7" : o.col, is = round(d * (d < 60 ? 0.56 : 0.6));
-	global.hud_rects[$ o.act] = [cx - r, cy - r, d, d, current_time];
-	ui_btn(cx - r, cy - r, d, d, o.act);
-	cv_fill_style("#05030a"); cv_circle(cx, cy + 3, r);
-	cv_fill_style(o.sel ? "#7dffc4" : (o.en ? col : "#4a4460")); cv_circle(cx, cy, r);
-	cv_fill_style(o.sel ? "#17503d" : "#1a1030"); cv_circle(cx, cy, r - 3);
-	cv_alpha(o.en ? 1 : 0.5);
-	var ix = round(cx - is / 2), iy = round(cy - is / 2);
-	if (is_string(o.ico)) draw_ico(o.ico, ix, iy, is, o.en ? 1 : 0.5); else if (o.ico >= 0) cv_draw_sprite(o.ico, 0, ix, iy, is, is);
+	var cx = vw - q[0], cy = vh - q[1], d = q[2], r = d / 2, grande = d >= 56, bloq = o.st == "bloq", al = 1;
+	hud_marca(o.act, cx, cy, r);
+	if (ui_btn(cx - r, cy - r, d, d, o.act)) hud_pon_tip(tr(o.name) + (o.key != "" ? " [" + o.key + "]" : ""), cx, cy, r, tr(o.sub));
+	if (o.act == "act:pass" && !o.en) al = 0.45;
+	if (global.IS_TOUCH && o.act == "act:infector" && !o.en) al = 0.5;
+	cv_alpha(al);
+	if (grande) {
+		if (o.st == "rol" && o.en && (global.IS_TOUCH || o.sel)) hud_brillo(cx, cy, r, o.sel ? "#7dffc4" : "#ffd45e", 0.8);
+		hud_disco_aro(cx, cy, r, 5, 0, bloq, false, o.sel ? "#7dffc4" : "#4a3c22");
+	} else if (al < 1 && global.IS_TOUCH) { al = 1; cv_alpha(1); hud_disco(cx, cy, r, "#949494", "#2e2e2e", "#111111"); }
+	else if (al < 1) { cv_fill_style("rgba(8,10,20,.55)"); cv_circle(cx, cy, r); ring_stroke(cx, cy, r - 1, "#9a9a9a", 2); }
+	else if (o.sel) hud_disco(cx, cy, r, "#7dffc4", "#1f6b50", "#0b2a22"); else hud_disco(cx, cy, r, "#b8944f");
+	var nada = o.act == "act:infector" && !o.en, s = grande ? (o.st == "rol" ? 40 : (global.IS_TOUCH ? 44 : 30)) : (o.act == "act:pass" ? 34 : (global.IS_TOUCH ? 28 : 22));
+	cv_alpha(nada ? 0.5 : al);
+	var rej = !global.IS_TOUCH ? "" : (o.act == "act:skill" ? "skill" : (o.act == "act:dash" ? "dash" : (o.act == "act:infector" ? "inject" : "")));
+	if (rej != "") hud_rejilla(rej, cx, cy, 44, bloq); else hud_icono(o.ico, cx, cy, s, bloq || nada || (o.act == "act:pass" && !o.en));
 	cv_alpha(1);
-	if (o.cd > 0) hud_sector(cx, cy, r - 3, min(1, o.cd), 0.7);
-	if (!o.en && d >= 60) ui_text_sh(o.sub, cx, cy - 4, "#ffffff", tr_cabe(o.sub, "ps2p", 7, d - 6), "center");
-	var b = o.act == "act:infector" ? string(PF.inventory.infectors) : o.badge;
-	if (b != "") { cv_font("ps2p", 6); var gw = max(16, cv_measure_text(b) + 8); cr_rrect(cx + r - gw + 4, cy - r - 2, gw, 14, 6, "#05030a"); cr_rrect(cx + r - gw + 6, cy - r, gw - 4, 10, 4, o.en ? col : "#6e6a80"); ui_text(b, cx + r - gw / 2 + 4, cy - r + 5, "#05030a", 6, "center", "ps2p", "middle"); }
+	if (o.cd > 0) { hud_sector(cx, cy, r, min(1, o.cd), 0.7); ui_text_sh(o.sub, cx, cy - 4, "#ffffff", 9, "center"); }
+	else if (!o.en && o.st == "rol") ui_text_sh(o.sub, cx, cy - 3, "#ffffff", tr_cabe(o.sub, "ps2p", 7, d - 6), "center");
+	if (bloq) { cr_rrect(cx - 18, cy + r - 16, 36, 15, 5, "#d8d8d8"); ui_text("NV 2", cx, cy + r - 8, "#1b1b1b", 7, "center", "ps2p", "middle"); }
+	if (o.act == "act:infector") { if (global.IS_TOUCH) hud_cuenta(cx + r - 6, cy - r + 6, string(PF.inventory.infectors), nada ? "#6e6a80" : "#b092f7"); else ui_text_sh("x" + string(PF.inventory.infectors), cx, cy - 4, "#ffffff", 9, "center"); }
+	else if (o.badge != "") hud_cuenta(cx + r - 5, cy - r + 5, o.badge, o.en ? o.col : "#6e6a80");
 }
+function hud_cuenta(cx, cy, t, col) { cv_font("ps2p", 6); var w = max(16, cv_measure_text(t) + 8); cr_rrect(cx - w / 2, cy - 7, w, 14, 6, "#05070e"); cr_rrect(cx - w / 2 + 2, cy - 5, w - 4, 10, 4, col); ui_text(t, cx + 0.5, cy + 0.5, "#05030a", 6, "center", "ps2p", "middle"); }
+function hud_sube(cx, cy) { cr_rrect(cx - 10, cy - 8, 20, 16, 6, "#ffd45e"); cv_fill_style("#2a1a02"); cv_begin(); cv_move(cx, cy - 3.5); cv_line(cx + 4, cy + 3); cv_line(cx - 4, cy + 3); cv_close(); cv_fill(); }
 /// Mejora de la build en el arco: aro con un tramo por nivel y flecha si se puede subir
-function hud_redondo_mejora(cx, cy, d, sid, l, tope, puede, best) {
-	var r = d / 2, h = ui_btn(cx - r, cy - r, d, d, "mob:buy:" + sid), paso = TAU / max(1, tope), M = global.mob, nuevo = M.got == sid && current_time - M.gotT < 500;
-	if (best) { cv_fill_style("rgba(255,212,94,.35)"); cv_circle(cx, cy, r + 8); }
-	cv_fill_style(nuevo ? "#ffffff" : (h ? "#2c1650" : "#150d25")); cv_circle(cx, cy, r);
-	cv_line_width(4);
-	for (var i = 0; i < tope; i++) { var a = -pi / 2 + i * paso; cv_stroke_style(i < l ? "#ffd45e" : "#4b3a8a"); cv_begin(); cv_arc(cx, cy, r + 2, a + 0.06, a + paso - 0.06); cv_stroke(); }
-	draw_ico(sid, cx - 17, cy - 17, 34, l > 0 ? 1 : 0.55);
-	if (puede) { var yy = cy - r - 12 - round(3 * abs(sin(current_time / 300))); cr_rrect(cx - 11, yy - 8, 22, 16, 5, "#ffd45e"); cv_fill_style("#2a1a02"); cv_begin(); cv_move(cx, yy - 5); cv_line(cx + 6, yy + 4); cv_line(cx - 6, yy + 4); cv_close(); cv_fill(); }
+function hud_redondo_mejora(cx, cy, i, sid, l, tope, puede, best) {
+	var r = 34, h = ui_btn(cx - r, cy - r, 68, 68, "mob:buy:" + sid), M = global.mob, nuevo = M.got == sid && current_time - M.gotT < 500, F = [[-42, 0], [-36, -21], [-21, -36], [0, -42]];
+	if (h) hud_pon_tip(tr(org_nombre(sid)) + " " + string(l) + "/" + string(tope) + (i < 3 ? " [" + string_char_at("ZXC", i + 1) + "]" : ""), cx, cy, r + 8, tr(org_efecto(sid, min(5, l + (l < tope ? 1 : 0)))));
+	if (best || nuevo) hud_brillo(cx, cy, r, nuevo ? "#ffffff" : "#ffd45e", 0.8);
+	hud_disco_aro(cx, cy, r, max(1, tope), l, false, true);
+	cv_alpha(l > 0 ? 1 : 0.7); hud_icono(sid, cx, cy, 44); cv_alpha(1);
+	if (puede) hud_sube(cx + F[i][0], cy + F[i][1]);
 }
-/// ⇄ cambia entre los botones de combate y las mejoras de la build, de cuatro en cuatro
-function hud_arco(vw, vh, G1, G2) {
-	var M = global.mob, A = global.ARCO, run = ST.run, i, L = [], S = plan_lv(), hab = tut_ok("lvl") && run != undefined;
+/// Botón FUEGO. Al ritmo de la partida: en PC también apunta solo mientras se mantiene
+function hud_fuego(vw, vh) {
+	if (ST.mode != "playing" || ST.endInfo != undefined || global.hud_cfg_open || global.mob.open) return;
+	hud_fuego_pinta(vw, vh);
+}
+function hud_fuego_pinta(vw, vh) {
+	var k = hud_k(), q = hud_sitios().fuego, cx = vw - q[0] * k, cy = vh - q[1] * k, r = q[2] / 2 * k, on = global.tac.fuego >= 0 || global.tac.clic, c = on ? "#ffffff" : "#7dffc4";
+	ui_btn(cx - r, cy - r, r * 2, r * 2, "tac:fuego");
+	hud_sombra(cx, cy, r);
+	cv_fill_style("#05070e"); cv_circle(cx, cy, r + 2.5); cv_fill_style("#5fd9a6"); cv_circle(cx, cy, r); cv_fill_style("#05070e"); cv_circle(cx, cy, r - 3);
+	cv_fill_style(cv_radial(cx, cy, 0, cx, cy, r - 6).add(0, on ? "#2a7a60" : "#1c4a3c").add(1, on ? "#103a30" : "#08151a")); cv_circle(cx, cy, r - 6);
+	if (global.IS_TOUCH) { hud_rejilla("fire", cx, cy, 44 * k, false); return; }
+	ring_stroke(cx, cy, 16 * k, c, 4.5 * k);   // mira
+	fill_r(cx - 2.2 * k, cy - 25 * k, 4.4 * k, 14 * k, c); fill_r(cx - 2.2 * k, cy + 11 * k, 4.4 * k, 14 * k, c); fill_r(cx - 25 * k, cy - 2.2 * k, 14 * k, 4.4 * k, c); fill_r(cx + 11 * k, cy - 2.2 * k, 14 * k, 4.4 * k, c);
+}
+/// Mejoras de la build en orden: habilidades primero
+function hud_mejoras() {
+	var S = plan_lv(), L = [], i;
 	for (i = 0; i < array_length(S); i++) if (build_es_hab(S[i][0])) array_push(L, S[i]);
 	for (i = 0; i < array_length(S); i++) if (!build_es_hab(S[i][0])) array_push(L, S[i]);
-	var pts = hab ? run.skillPoints : 0, hecho = hab && plan_hecho(), np = hab ? 1 + ceil(array_length(L) / 4) : 1;
+	return L;
+}
+/// Todos los mandos. ⇄ cambia entre los de combate y las mejoras de la build, de cuatro en cuatro
+function hud_mandos(p, vw, vh) {
+	var A = hud_sitios(), M = global.mob, run = ST.run, rdef = global.ROLES[$ p.role] ?? global.ROLES.hunter, r = global.RACES[$ p.race], nv = p.raceLvl >= 2, i, o;
+	var hab = tut_ok("lvl") && run != undefined, L = hab ? hud_mejoras() : [], pts = hab ? run.skillPoints : 0, hecho = hab && plan_hecho(), np = hab ? 1 + ceil(array_length(L) / 4) : 1;
 	if (global.tut.active && pts <= 0) M.pag = 0;   // en el tutorial, tras mejorar vuelven solos los botones
 	M.pag = M.pag mod np;
-	for (i = 0; i < array_length(G1); i++) { var o = G1[i];
-		if (o.act == "act:autofire") hud_redondo(vw - 87, vh - 159, 46, o);
-		else if (o.act == "act:recruit") hud_redondo(vw - 264, vh - 146, 50, o);
-		else if (M.pag == 0) { var q = A[o.act == "act:skill" ? 0 : (o.act == "act:dash" ? 1 : 3)]; hud_redondo(vw - q[0], vh - q[1], 68, o); } }
-	for (i = 0; i < array_length(G2); i++) { var g = G2[i];
-		if (g.act == "act:pass") hud_redondo(vw - 139, vh - 129, 46, g);
-		else if (M.pag == 0) hud_redondo(vw - A[2][0], vh - A[2][1], 68, g); }
-	if (!hab) return;
-	if (M.pag > 0) {
+	hud_redondo(vw, vh, A.auto, slot_def("E", "auto", "Auto", ST.autoFire ? "ON" : "OFF", "act:autofire", true, 0, ST.autoFire));
+	var mp = massPassStatus(p);
+	if (!global.tut.active) { o = slot_def("F", roleIconSprite("pass"), "PASAR", mp.ready ? "+" + string(mp.amount) : (mp.show ? mp.reason : ""), "act:pass", mp.ready); o.col = "#4ddb8f"; o.badge = mp.ready ? "+" + string(mp.amount) : ""; hud_redondo(vw, vh, A.paso, o); }
+	if (ST.squadNearby != undefined && ST.squadPending == undefined) hud_redondo(vw, vh, A.recluta, slot_def("", "squad", "RECLUTAR", "MINION", "act:recruit"));
+	if (M.pag == 0) {
+		var skMap = { amoeba: "skill_amoeba", virus: "skill_virus", fungus: "skill_fungus", parasite: "skill_parasite", leukocyte: "skill_leuko" };
+		hud_redondo(vw, vh, A.skill, slot_def("ESPACIO", skMap[$ kitOf(p.race)] ?? "skill_amoeba", r.skillName, !nv ? "NIV 2" : (p.skillCooldown > 0 ? fmt1(p.skillCooldown) + "s" : "LISTO"), "act:skill", nv && p.skillCooldown <= 0, nv ? slot_cd("skill", p.skillCooldown) : 0, false, nv ? "" : "bloq"));
+		hud_redondo(vw, vh, A.dash, slot_def("SHIFT", "dash", "IMPULSO", p.dashCooldown > 0 ? fmt1(p.dashCooldown) + "s" : "LISTO", "act:dash", p.dashCooldown <= 0, slot_cd("dash", p.dashCooldown)));
+		hud_redondo(vw, vh, A.inf, slot_def("Q", "inject", "Inyectar", "x" + string(PF.inventory.infectors), "act:infector", PF.inventory.infectors > 0));   // a cero se ve apagado y avisa dónde comprar
+		var ui = global.ROLE_TOOL_UI[$ p.role];
+		if (p.role == "engineer") { o = slot_def("", roleIconSprite("build"), "OBRAS", global.build_open ? "CERRAR" : "ABRIR", "hud:build", true, 0, global.build_open, "rol"); o.col = rdef.color; hud_redondo(vw, vh, A.obras, o); }
+		else if (ui != undefined) {
+			var st = roleToolStatus(p), pl = ST.placingRoleTool != undefined;
+			o = slot_def("R", roleIconSprite(ui.ico), pl ? "CANCELAR" : st.label, pl ? "ELIGE" : (st.ready ? "LISTO" : (st.cd > 0 ? fmt1(st.cd) + "s" : (st.reason == "FALTA CARGA" ? "CARGA " + string(st.cost) : st.reason))), "act:role", st.ready || pl, (st.cdMax > 0 && !pl) ? st.cd / st.cdMax : 0, pl, "rol");
+			o.col = rdef.color; o.badge = st.max > 0 ? string(st.count) + "/" + string(st.max) : "";
+			hud_redondo(vw, vh, A.role, o);
+		}
+	} else {
 		var mejor = pts > 0 ? plan_mejor() : "", k0 = (M.pag - 1) * 4;
-		for (i = k0; i < min(k0 + 4, array_length(L)); i++) { var sid = L[i][0]; hud_redondo_mejora(vw - A[i - k0][0], vh - A[i - k0][1], 60, sid, run.cards[$ sid] ?? 0, hecho ? 5 : L[i][1], pts > 0 && plan_puede(sid), sid == mejor); }
+		for (i = k0; i < min(k0 + 4, array_length(L)); i++) { var sid = L[i][0], q = A.mej[i - k0]; hud_redondo_mejora(vw - q[0], vh - q[1], i - k0, sid, run.cards[$ sid] ?? 0, hecho ? 5 : L[i][1], pts > 0 && plan_puede(sid), sid == mejor); }
 	}
-	// ⇄ y ver la build
-	var fx = vw - 157, fy = vh - 30;
-	ui_btn(fx - 22, fy - 22, 44, 44, "mob:pag");
-	cv_fill_style(M.pag > 0 ? "#7dffc4" : "#b092f7"); cv_circle(fx, fy, 22); cv_fill_style("#3a2070"); cv_circle(fx, fy, 19);
-	cv_fill_style("#ffffff");
-	cv_begin(); cv_move(fx + 11, fy - 5); cv_line(fx + 3, fy - 11); cv_line(fx + 3, fy + 1); cv_close(); cv_fill(); fill_r(fx - 10, fy - 7, 14, 4, "#ffffff");
-	cv_begin(); cv_move(fx - 11, fy + 5); cv_line(fx - 3, fy - 1); cv_line(fx - 3, fy + 11); cv_close(); cv_fill(); fill_r(fx - 4, fy + 3, 14, 4, "#ffffff");
-	if (pts > 0 && !hecho) { cr_rrect(fx + 6, fy - 27, 20, 15, 5, "#ffd45e"); ui_text(string(pts), fx + 16, fy - 19, "#2a1a02", 8, "center", "ps2p", "middle"); }
-	ui_btn(vw - 314, vh - 44, 34, 34, "mob:mas");
-	cv_fill_style("#4b3a8a"); cv_circle(vw - 297, vh - 27, 17); cv_fill_style("#150d25"); cv_circle(vw - 297, vh - 27, 15);
-	for (i = 0; i < 3; i++) fill_r(vw - 304, vh - 34 + i * 6, 14, 3, "#ffd45e");
-	global.hud_rects.skl = M.pag == 0 ? [fx - 22, fy - 22, 44, 44, current_time] : [vw - 262, vh - 262, 230, 230, current_time];
+	if (hab) {   // ⇄ y ☰
+		var fx = vw - A.flip[0], fy = vh - A.flip[1], bx = vw - A.build[0], by = vh - A.build[1];
+		if (ui_btn(fx - 22, fy - 22, 44, 44, "mob:pag")) hud_pon_tip(tr(M.pag + 1 < np ? "MEJORAS" : "HABILIDADES"), fx, fy, 40, pts > 0 && !hecho ? tr("PUNTOS") + " " + string(pts) + " [B]" : "");
+		hud_disco(fx, fy, 22, M.pag > 0 ? "#ffd45e" : "#b8944f");
+		cv_fill_style("#ffffff");
+		cv_begin(); cv_move(fx + 6, fy - 3); cv_line(fx + 2, fy - 6); cv_line(fx + 2, fy); cv_close(); cv_fill(); fill_r(fx - 5, fy - 3.75, 8, 1.5, "#ffffff");
+		cv_begin(); cv_move(fx - 6, fy + 3); cv_line(fx - 2, fy); cv_line(fx - 2, fy + 6); cv_close(); cv_fill(); fill_r(fx - 3, fy + 2.25, 8, 1.5, "#ffffff");
+		if (pts > 0 && !hecho) hud_sube(fx, fy - 34);
+		if (!global.tut.active) {
+			if (ui_btn(bx - 18, by - 18, 36, 36, "mob:mas")) hud_pon_tip(tr(run.build.n) + " [V]", bx, by, 18, "");
+			hud_disco(bx, by, 18, "#b8944f");
+			for (i = 0; i < 3; i++) fill_r(bx - 6, by - 5 + i * 4.3, 12, 1.6, "#ffffff");
+		}
+		if (M.pag == 0) hud_marca("skl", fx, fy, 22); else { var K = global.ui_k; global.hud_rects.skl = [(vw - 272) * K, (vh - 272) * K, 226 * K, 226 * K, current_time]; }
+	}
+	if (p.role == "engineer" && global.build_open && tut_ok("build")) hud_obras(p, vw, vh);
 }
+/// Obras del Ingeniero, desplegadas junto a su botón
+function hud_obras(p, vw, vh) {
+	var SB = global.SPECIAL_BUILDS, B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["warehouse", "7", "Almacén", SB.warehouse.cost]], T = global.IS_TOUCH;
+	var puede = ST.allyMother.stage >= 2, mult = getBuildMult(p), sw = T ? 64 : 40, sh = T ? 66 : 80, gap = T ? 6 : 4, W = 16 + 4 * sw + 3 * gap, X = T ? vw - 312 - W : vw - 147 - W, Y = T ? vh - 94 : vh - 282, tip = -1;
+	fill_r(X, Y, W, sh + 16, "#0a0611"); cv_clear_rect(X + 2, Y + 2, W - 4, sh + 12); fill_r(X + 2, Y + 2, W - 4, sh + 12, "rgba(8,15,27,.92)");
+	ui_btn(X, Y, W, sh + 16, "hud:none", false);
+	for (var b = 0; b < 4; b++) { var e = B[b], x0 = X + 8 + b * (sw + gap), y0 = Y + 8, sel = ST.placingOrganType == e[0], K = global.ui_k, h = ui_btn(x0, y0, sw, sh, "build:" + e[0], true);
+		global.hud_rects[$ "build:" + e[0]] = [x0 * K, y0 * K, sw * K, sh * K, current_time];
+		if (h) tip = b;
+		cr_rrect(x0, y0 + 4, sw, sh, 10, "#07030d"); cr_rrect(x0, y0, sw, sh, 10, "#0c0616");
+		cr_rrect(x0 + 3, y0 + 3, sw - 6, sh - 6, 7, sel ? "#7dffc4" : (puede ? "#532991" : "#291745")); cr_rrect(x0 + 6, y0 + 6, sw - 12, sh - 12, 5, sel ? "#17503d" : (h && puede ? "#2c1650" : "#1f0e38"));
+		cv_alpha(puede ? 1 : 0.5); var fi = obra_ico(e[0]); fi(x0 + sw / 2 - 15, y0 + (T ? 11 : 19), 30); cv_alpha(1);
+		if (T) { ui_text(e[2], x0 + sw / 2, y0 + 44, "#f9f7fd", tr_cabe(e[2], "ps2p", 7.4, sw - 8), "center"); ui_text(string(round(e[3] * mult)), x0 + sw / 2, y0 + 53, "#ffd45e", 6.7, "center"); } }
+	if (tip >= 0 && !T) obra_tip(B[tip][0], p, X + 8 + tip * (sw + gap) + sw / 2, Y, vw, "[" + B[tip][1] + "]", round(B[tip][3] * mult));
+}
+function getBuildMult(p) { return (global.ROLES[$ p.role] ?? global.ROLES.hunter).organCostMult * (1 - global.ROLE_TUNING.engineer.shopPerLv * runLv(p, "en_shop")); }
 global.radar_px = [0, 0, 118];
-function hud_radar(vw, vh, H) {
-	var k = H.scale, s = 118;
-	var tools = H.tools;
-	var bw = tools ? 170 : 126, bh = tools ? (global.sen.mas ? 208 : 170) : 126, bx = vw / k - 6 - bw, by = 40;
-	if (!global.sq_open && array_length(ST.battlePets) > 0) by = 64;
-	hud_zoom_on(k);
-	cr_rrect(bx, by, bw, bh, 8, "#0a1220"); cr_rrect(bx + 2, by + 2, bw - 4, bh - 4, 6, "#0a1322");
-	var rx = bx + (bw - s) / 2, ry = by + 4;
-	renderPixelRadar(rx, ry, s);
-	global.radar_px = [rx * k, ry * k, s * k];
-	ui_btn(rx, ry, s, s, "radar");
-	if (tools) {
-		ping_barra(bx, by + 124, bw);
-	}
+/// Minimapa arriba a la izquierda, con dos esquinas muy redondas. Devuelve [borde derecho, arriba, borde de abajo]
+function hud_radar() {
+	var s = global.IS_TOUCH ? 150 : 118, X = global.IS_TOUCH ? 4 : 6, Y = X, W = s + 8, K = global.ui_k, x2 = X + W, y2 = Y + W;
+	fill_r(X, Y, W, W, "rgba(8,15,27,.55)");
+	renderPixelRadar(X + 4, Y + 4, s);
+	cv_atenua(X + 4, Y + 4, s, s, 0.88);
+	cv_borra_esquina(X - 1, Y - 1, X + 28, Y + 28, 28, pi); cv_borra_esquina(x2 + 1, y2 + 1, x2 - 28, y2 - 28, 28, 0);
+	cv_borra_esquina(x2 + 1, Y - 1, x2 - 6, Y + 6, 6, -pi / 2); cv_borra_esquina(X - 1, y2 + 1, X + 6, y2 - 6, 6, pi / 2);
+	cv_stroke_style("#8a6a2c"); cv_line_width(2);
+	cv_begin(); cv_arc(X + 28, Y + 28, 27, pi, pi * 1.5); cv_arc(x2 - 6, Y + 6, 5, -pi / 2, 0); cv_arc(x2 - 28, y2 - 28, 27, 0, pi / 2); cv_arc(X + 6, y2 - 6, 5, pi / 2, pi); cv_close(); cv_stroke();
+	global.radar_px = [(X + 4) * K, (Y + 4) * K, s * K];
+	ui_btn(X + 4, Y + 4, s, s, "radar");
 	var B = sget(ST, "mapBanner", undefined);   // nombre del escenario, solo al principio
 	if (B != undefined && sget(B, "tag", 0) > 0) { var nm = string_upper(mapTheme().short); cv_font("ps2p", 6); var nw = cv_measure_text(nm) + 10; cv_alpha(clamp(B.tag / 0.6, 0, 1));
-		fill_r(bx + bw / 2 - nw / 2, by + bh + 3, nw, 10, "#0a0611"); ui_text(nm, bx + bw / 2, by + bh + 5, mapTheme().accent, 6, "center"); cv_alpha(1); }
-	hud_zoom_off();
+		fill_r(X + W / 2 - nw / 2, y2 + 3, nw, 10, "#0a0611"); ui_text(nm, X + W / 2, y2 + 5, mapTheme().accent, 6, "center"); cv_alpha(1); }
+	return [x2, Y, y2];
 }
-global.sq_open = true;
+global.sq_open = false;   // se abre al tocar la cara de un compañero
 function hud_retrato(pt, X, Y, S, r) {
 	cr_rrect(X, Y, S, S, 8, "#363c4c"); cr_rrect(X + 2, Y + 2, S - 4, S - 4, 6, "#0f1b2f");
 	drawHabitatFauna({ type: pt.type, x: X + S / 2, y: Y + S / 2, size: r, color: pt.color, accent: sget(pt, "accent", pt.color), angle: 0, level: pt.level, maxLevel: sget(pt, "maxLevel", 10), domesticVariant: sget(pt, "domesticVariant", false) }, ST.timeElapsed);
 }
-function hud_squad_panel(p, vh, k) {
+function hud_squad_panel(p, R, k) {
 	var allies = [], mine = squadMinionsFor(p), pets = [];
 	for (var i = 0, _q1 = ST.agents; i < array_length(_q1); i++) if (_q1[i].team == "ally") array_push(allies, _q1[i]);
 	for (var j = 0, _q2 = ST.battlePets; j < array_length(_q2); j++) if (_q2[j].hp > 0) array_push(pets, _q2[j]);
-	var np = array_length(pets), X = 6, Y = 6;
+	var np = array_length(pets), lado = global.IS_TOUCH && R[0] > 0, X = lado ? R[0] + 44 : 6, Y = lado ? 52 : (R[2] > 0 ? R[2] : 88) + 16;   // bajo el minimapa; en táctil, a su lado
 	var titulo = np > 0 ? "MASCOTAS (" + string(np) + ")" : "ESCUADRÓN (" + string(array_length(allies)) + ")";
 	hud_zoom_on(k);
 	if (!global.sq_open) {
-		if (np == 0) {   // solo la etiqueta
-			cv_font("ps2p", 6.4); var lw = cv_measure_text(titulo) + 32, hv0 = ui_btn(X, Y, lw, 30, "sq:toggle");
-			cr_rrect(X, Y, lw, 30, 8, "#60458b"); cr_rrect(X + 2, Y + 2, lw - 4, 26, 6, hv0 ? "#241d33" : "#171321");
-			ui_text(titulo, X + 9, Y + 15, "#f3c349", 6.4, "left", "ps2p", "middle"); cr_glyph("▾", X + lw - 17, Y + 11, 8, "#c5b4ec");
+		if (np == 0) {
+			if (array_length(mine) > 0 && array_length(allies) < 2) {   // sin caras que tocar: solo la etiqueta
+				cv_font("ps2p", 6.4); var lw = cv_measure_text(titulo) + 32, hv0 = ui_btn(X, Y, lw, 30, "sq:toggle");
+				cr_rrect(X, Y, lw, 30, 8, "#8a6a2c"); cr_rrect(X + 2, Y + 2, lw - 4, 26, 6, hv0 ? "#241d33" : "#0a1220");
+				ui_text(titulo, X + 9, Y + 15, "#f3c349", 6.4, "left", "ps2p", "middle"); cr_glyph("▾", X + lw - 17, Y + 11, 8, "#c5b4ec");
+			}
 		} else {   // fichas mini: retrato y vida
+			if (lado) { X = 4; Y = R[2] + 6; }
 			var ww = 28 + np * 46;
-			cr_rrect(X, Y, ww, 60, 12, "#23273a"); cr_rrect(X + 2, Y + 2, ww - 4, 56, 10, "#0a1220");
+			cr_rrect(X, Y, ww, 60, 12, "#8a6a2c"); cr_rrect(X + 2, Y + 2, ww - 4, 56, 10, "#0a1220");
 			for (var q = 0; q < np; q++) { var pt = pets[q], cx = X + 5 + q * 46;
 				cr_rrect(cx, Y + 5, 42, 50, 10, "#2b2c40"); cr_rrect(cx + 2, Y + 7, 38, 46, 8, "#0a0a18");
 				hud_retrato(pt, cx + 4, Y + 9, 34, 10);
@@ -598,7 +726,7 @@ function hud_squad_panel(p, vh, k) {
 		return;
 	}
 	var W = 290, na = array_length(allies), nm = array_length(mine), HH = 34 + na * 11 + 22 + nm * 24 + np * 74 + 4;
-	cr_rrect(X, Y, W, HH, 12, "#2b2f42"); cr_rrect(X + 2, Y + 2, W - 4, HH - 4, 10, "#080f1c");
+	cr_rrect(X, Y, W, HH, 12, "#8a6a2c"); cr_rrect(X + 2, Y + 2, W - 4, HH - 4, 10, "#080f1c");
 	ui_btn(X, Y, W, HH, "sq:none", false);
 	var hov = ui_btn(X + 5, Y + 5, 280, 24, "sq:toggle");
 	cr_rrect(X + 5, Y + 5, 280, 24, 8, "#31384a"); cr_rrect(X + 7, Y + 7, 276, 20, 6, hov ? "#152640" : "#0a1424");
@@ -737,11 +865,13 @@ function ui_action(act) {
 		case "orgup": org_upgrade(parts[1]); break;
 		case "hud":
 			if (parts[1] == "lab") returnToLab();
-			else if (parts[1] == "cfg") global.hud_cfg_open = !global.hud_cfg_open;
+			else if (parts[1] == "cfg") { global.hud_cfg_open = !global.hud_cfg_open; global.sq_open = false; }
+			else if (parts[1] == "cerrar") global.hud_cfg_open = false;
 			else if (parts[1] == "aim") toggleAutoAim();
 			else if (parts[1] == "mute") audio_toggle_mute();
 			else if (parts[1] == "build") global.build_open = !global.build_open;
 			break;
+		case "tac": break;   // FUEGO se mantiene pulsado: lo lleva scr_input
 		case "skl":
 			runBuySkill(parts[1]);
 			break;

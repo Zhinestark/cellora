@@ -52,6 +52,7 @@
   "IncludedFiles":[
     {"$GMIncludedFile":"","%Name":"chest_meta.json","CopyToMask":-1,"filePath":"datafiles/data","name":"chest_meta.json","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
     {"$GMIncludedFile":"","%Name":"datos.json","CopyToMask":-1,"filePath":"datafiles/data","name":"datos.json","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
+    {"$GMIncludedFile":"","%Name":"cifras.ttf","CopyToMask":-1,"filePath":"datafiles/fonts","name":"cifras.ttf","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
     {"$GMIncludedFile":"","%Name":"idioma_ja.otf","CopyToMask":-1,"filePath":"datafiles/fonts","name":"idioma_ja.otf","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
     {"$GMIncludedFile":"","%Name":"idioma_ko.otf","CopyToMask":-1,"filePath":"datafiles/fonts","name":"idioma_ko.otf","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
     {"$GMIncludedFile":"","%Name":"idioma_lat.ttf","CopyToMask":-1,"filePath":"datafiles/fonts","name":"idioma_lat.ttf","resourceType":"GMIncludedFile","resourceVersion":"2.0",},

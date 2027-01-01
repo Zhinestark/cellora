@@ -68,7 +68,7 @@ function rival_barra(W, tw, lim) {
 	return R.barra;
 }
 /// Alto que ocupa la tarjeta desde arriba (0 si no se ve): lo demás de arriba al centro baja para no taparla
-function rival_hueco() { return global.rival.u == undefined ? 0 : (global.rival.bajo + 60) * hud_prefs().scale; }
+function rival_hueco() { return global.rival.u == undefined ? 0 : (global.rival.bajo + 60) * hud_k(); }
 function rival_draw(W) {
 	var R = global.rival, dt = clamp((current_time - R.t) / 1000, 0, 0.1);
 	R.t = current_time;

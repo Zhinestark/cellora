@@ -219,6 +219,7 @@ function ui_scissor(xx, yy, w, h) {
 /// Vuelve al recorte en uso o, si no hay, a la pantalla entera
 function ui_scissor_vuelve() { var C = global.ui_clip; if (C == undefined) ui_scissor(0, 0, display_get_gui_width(), display_get_gui_height()); else ui_scissor(C[0], C[1], C[2], C[3]); }
 function ui_clip_begin(xx, yy, w, h) {
+	var K = global.ui_k; if (K != 1) { xx *= K; yy *= K; w *= K; h *= K; }
 	var C = global.ui_clip;
 	if (C != undefined) {
 		array_push(global.ui_clip_stack, C);
@@ -241,11 +242,11 @@ function ui_scroll_get(key) {
 function ui_scroll_update(key, xx, yy, w, h, contentH, inModal = false, col = "rgba(214,190,140,0.38)", an = 3) {
 	if (!variable_global_exists("ui_scroll")) global.ui_scroll = {};
 	var s = global.ui_scroll[$ key] ?? 0;
-	var M = ST.mouse;
-	if (point_in_rectangle(M.x, M.y, xx, yy, xx + w, yy + h) && (inModal || !lab_modal_open())) {
+	var M = ST.mouse, K = global.ui_k;
+	if (point_in_rectangle(M.x / K, M.y / K, xx, yy, xx + w, yy + h) && (inModal || !lab_modal_open())) {
 		if (mouse_wheel_down()) s += 60;
 		if (mouse_wheel_up()) s -= 60;
-		s -= global.tac.ddy;
+		s -= global.tac.ddy / K;
 	}
 	s = clamp(s, 0, max(0, contentH - h));
 	global.ui_scroll[$ key] = s;
