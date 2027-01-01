@@ -508,7 +508,7 @@ function squadFireAt(mn, target, dt, cadence = 1.18, damage = 8) {
 	damage *= st.dmg;
 	var lead = dist(mn.x, mn.y, target.x, target.y) / 430;   // apunta adonde estará el objetivo
 	var ang = arctan2(target.y + sget(target, "vy", 0) * lead - mn.y, target.x + sget(target, "vx", 0) * lead - mn.x);
-	array_push(ST.bullets, { x: mn.x, y: mn.y, vx: cos(ang) * 430, vy: sin(ang) * 430, team: mn.team, ownerId: "squad_minion", dmg: damage, radius: 4, color: "#4fc1ee", life: 0.9, siege: false, isInfector: false });
+	array_push(ST.bullets, { x: mn.x, y: mn.y, vx: cos(ang) * 430, vy: sin(ang) * 430, team: mn.team, ownerId: "squad_minion", src: mn, dmg: damage, radius: 4, color: "#4fc1ee", life: 0.9, siege: false, isInfector: false });
 }
 function updateSquadMinionAI(mn, owner, dt) {
 	var S = global.SQUAD_AI;
@@ -1193,7 +1193,7 @@ function updateMothersAndOrgans(dt) {
 				if (target != undefined) {
 					var ang = arctan2(target.y - m.y, target.x - m.x);
 					array_push(ST.bullets, { x: m.x + cos(ang) * m.radius, y: m.y + sin(ang) * m.radius, vx: cos(ang) * 480, vy: sin(ang) * 480,
-						team: m.team, ownerId: "mother_" + m.team, dmg: weak ? 10 : 22, radius: 8, color: m.team == "ally" ? "#4fc1ee" : "#ff576d", life: 1.3, siege: false, isInfector: false });
+						team: m.team, ownerId: "mother_" + m.team, src: m, dmg: weak ? 10 : 22, radius: 8, color: m.team == "ally" ? "#4fc1ee" : "#ff576d", life: 1.3, siege: false, isInfector: false });
 				}
 			}
 		}
@@ -1260,7 +1260,7 @@ function updateMothersAndOrgans(dt) {
 /// Disparo de una torre; el del ojo defensor sale de la punta del tentáculo
 function torre_dispara(o, tg) {
 	var SB = global.SPECIAL_BUILDS.heavy, ojo = sget(o, "guardian", false), oy = o.y - (ojo ? 40 : 0), an = arctan2(tg.y - oy, tg.x - o.x);
-	array_push(ST.bullets, { x: o.x, y: oy, vx: cos(an) * 510, vy: sin(an) * 510, team: o.team, ownerId: "organ",
+	array_push(ST.bullets, { x: o.x, y: oy, vx: cos(an) * 510, vy: sin(an) * 510, team: o.team, ownerId: "organ", src: o,
 		dmg: (ojo ? SB.dmg : (o.boosted ? 22 : 18)) * (o.team == "ally" ? 1 + global.ROLE_TUNING.engineer.sharpDmgPerLv * runTeamLv("en_sharp") : 1) * org_power(o),
 		radius: ojo ? 8 : 6, color: (ojo && o.team == "enemy") ? "#ff8a50" : "#4fc1ee", life: max(ojo ? 1.15 : 1.0, dist(o.x, oy, tg.x, tg.y) / 510 + 0.25), siege: false, isInfector: false });
 }
@@ -1544,7 +1544,7 @@ function updateMobsAndMinions(dt) {
 			if (target == undefined) { var cf = contamFoes(mn.team); for (var t3 = 0; t3 < array_length(cf); t3++) if (cf[t3].hp > 0 && dist(mn.x, mn.y, cf[t3].x, cf[t3].y) < 250) { target = cf[t3]; break; } }
 			if (target != undefined) {
 				var fa = arctan2(target.y - mn.y, target.x - mn.x);
-				array_push(ST.bullets, { x: mn.x, y: mn.y, vx: cos(fa) * 440, vy: sin(fa) * 440, team: mn.team, ownerId: "minion", dmg: 10 * mn.stats.dmg, radius: 5, color: mn.team == "ally" ? "#4fc1ee" : "#ff576d", life: 0.9, siege: false, isInfector: false });
+				array_push(ST.bullets, { x: mn.x, y: mn.y, vx: cos(fa) * 440, vy: sin(fa) * 440, team: mn.team, ownerId: "minion", src: mn, dmg: 10 * mn.stats.dmg, radius: 5, color: mn.team == "ally" ? "#4fc1ee" : "#ff576d", life: 0.9, siege: false, isInfector: false });
 			}
 		}
 		if (dist(mn.x, mn.y, goal.x, goal.y) <= goal.radius + mn.radius) {
@@ -1597,6 +1597,7 @@ function updateEntities(dt) {
 			if (t.team != b.team && t.respawnTimer <= 0 && abs(t.x - b.x) <= t.radius + b.radius && dist(b.x, b.y, t.x, t.y) <= t.radius + b.radius) {
 				var att = agent_by_id(b.ownerId);
 				damageAgent(t, b.dmg, att);
+				if (t.isPlayer) flecha_ataca(att ?? b[$ "src"]);
 				if (att != undefined && att.role == "hunter") t.markTimer = global.ROLE_TUNING.hunter.markTime + 0.6 * runLv(att, "hn_prey");
 				else if (runLv(att, "sc_mark") > 0) t.markTimer = max(t.markTimer, 1 + 0.5 * runLv(att, "sc_mark"));
 				t.vx += b.vx * 0.09 / t.mass; t.vy += b.vy * 0.09 / t.mass;

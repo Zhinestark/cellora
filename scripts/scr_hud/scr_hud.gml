@@ -218,6 +218,7 @@ function hud_draw() {
 	}
 	global.ui_btns = array_concat(own, D[0].b, D[1].b);
 	ping_bordes(w, h);
+	flechas_draw(w, h);
 	perf("hud:resto"); cv_draw_canvas(D[0], 0, 0, D[0].w / global.GUI_K, D[0].h / global.GUI_K); cv_draw_canvas(D[1], 0, 0, D[1].w / global.GUI_K, D[1].h / global.GUI_K); perf("hud:estampa");
 	ping_draw(w, h);
 	hud_fuego(w, h);

@@ -337,7 +337,7 @@ function war_shoot(m, to, mobId) {
 	m.warCd = m.fireRate != 0 ? m.fireRate : 1.4;
 	var a = arctan2(to.y - m.y, to.x - m.x);
 	array_push(ST.bullets, { x: m.x + cos(a) * (m.radius + 7), y: m.y + sin(a) * (m.radius + 7), vx: cos(a) * 420, vy: sin(a) * 420,
-		team: "neutral_mob", ownerId: m.id, dmg: m.bulletDmg != 0 ? m.bulletDmg : 8, radius: 6, color: m.bulletColor ?? m.color ?? "#f9924d", life: 1.3,
+		team: "neutral_mob", ownerId: m.id, src: m, dmg: m.bulletDmg != 0 ? m.bulletDmg : 8, radius: 6, color: m.bulletColor ?? m.color ?? "#f9924d", life: 1.3,
 		vsMob: mobId, war: m.type == "invader", siege: false, isInfector: false });
 }
 /// Los invasores pelean contra la fauna salvaje y los súbditos; el salvaje atacado responde.

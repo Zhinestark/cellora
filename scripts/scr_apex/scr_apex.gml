@@ -76,7 +76,7 @@ function apexDuel(m, targetAgent, dt) {
 function apex_shot(from, tx, ty, toId, dmg, color, radius) {
 	var a = arctan2(ty - from.y, tx - from.x);
 	array_push(ST.bullets, { x: from.x + cos(a) * (from.radius + 7), y: from.y + sin(a) * (from.radius + 7), vx: cos(a) * 420, vy: sin(a) * 420,
-		team: "neutral_mob", ownerId: from.id, dmg: dmg, radius: radius, color: color, life: 1.6, vsMob: toId, war: false, siege: false, isInfector: false });
+		team: "neutral_mob", ownerId: from.id, src: from, dmg: dmg, radius: radius, color: color, life: 1.6, vsMob: toId, war: false, siege: false, isInfector: false });
 }
 function apex_volley(from, to, color, radius) { for (var k = -1; k <= 1; k++) apex_shot(from, to.x + k * 20, to.y + k * 20, to.id, from.bulletDmg, color, radius); }
 

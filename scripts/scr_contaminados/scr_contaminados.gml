@@ -148,7 +148,7 @@ function updateContaminados(dt) {
 		if (dd == 0) dd = 1;
 		p.angle = arctan2(dy, dx);
 		if (dd > stp) { var sv = min(dd - stp, p.speed * (p.slowUntil > current_time ? 0.55 : 1) * dt); p.x += dx / dd * sv; p.y += dy / dd * sv; cont_play(p, "move"); }
-		else if (best != undefined && p.cd <= 0) { p.cd = C.cooldown; cont_play(p, "attack", 6 / 14); p.t = 0; cont_hit(best, p.atk); }
+		else if (best != undefined && p.cd <= 0) { p.cd = C.cooldown; cont_play(p, "attack", 6 / 14); p.t = 0; cont_hit(best, p.atk); if (sget(best, "isPlayer", false)) flecha_ataca(p); }
 		else cont_play(p, "idle");
 	}
 	// no se amontonan

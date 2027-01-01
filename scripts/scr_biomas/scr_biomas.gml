@@ -108,7 +108,7 @@ function mobFire(m, ang) {
 	for (var i = 0; i < n; i++) {
 		var sa = ang + (i - (n - 1) / 2) * arc;
 		array_push(ST.bullets, { x: m.x + cos(sa) * (m.radius + 7), y: m.y + sin(sa) * (m.radius + 7), vx: cos(sa) * sp, vy: sin(sa) * sp,
-			team: "neutral_mob", ownerId: m.id, dmg: m.bulletDmg, siege: m.type == "invader" && !m.retreating, war: m.type == "invader", radius: rad, color: col, life: life, isInfector: false });
+			team: "neutral_mob", ownerId: m.id, src: m, dmg: m.bulletDmg, siege: m.type == "invader" && !m.retreating, war: m.type == "invader", radius: rad, color: col, life: life, isInfector: false });
 	}
 	m.volley++;
 	if (m.apex) apex_attack(m, ST.timeElapsed);
@@ -119,7 +119,7 @@ function mobRing(m) {
 	for (var i = 0; i < n; i++) {
 		var sa = off + i / n * 6.283;
 		array_push(ST.bullets, { x: m.x + cos(sa) * (m.radius + 7), y: m.y + sin(sa) * (m.radius + 7), vx: cos(sa) * sp, vy: sin(sa) * sp,
-			team: "neutral_mob", ownerId: m.id, dmg: max(4, round((m.bulletDmg != 0 ? m.bulletDmg : 10) * 0.75)), siege: false,
+			team: "neutral_mob", ownerId: m.id, src: m, dmg: max(4, round((m.bulletDmg != 0 ? m.bulletDmg : 10) * 0.75)), siege: false,
 			radius: 6, color: m.bulletColor ?? "#f9924d", life: m.bulletLife != 0 ? m.bulletLife : 1.2, isInfector: false });
 	}
 	spawnShockwave(m.x, m.y, m.radius * 2.2, m.bulletColor ?? "#f9924d");
@@ -142,7 +142,7 @@ function mobChargeAI(m, t, dt) {
 		m.vx += (cos(ang) * m.speed * dir - m.vx) * 5 * dt;
 		m.vy += (sin(ang) * m.speed * dir - m.vy) * 5 * dt;
 		m.chCd -= dt;
-		if (m.chCd <= 0 && d < C.range) { m.chState = 1; m.chT = C.windup; m.chAng = ang; }
+		if (m.chCd <= 0 && d < C.range) { m.chState = 1; m.chT = C.windup; m.chAng = ang; if (sget(t, "isPlayer", false)) flecha_ataca(m); }
 	} else if (m.chState == 1) {
 		m.chT -= dt; m.vx *= fr; m.vy *= fr;
 		if (m.chT > 0.18) m.chAng = ang;
@@ -248,6 +248,7 @@ function mobSpecialAI(m, target, dt) {
 	var abyss = string_pos("abyss_", sp) == 1, magma = string_pos("magma", sp) == 1;
 	var range = sp == "abyss_flash" ? 175 : (sp == "abyss_prism" ? 250 : (sp == "abyss_vortex" ? 340 : (sp == "acid_bloom" ? 275 : (sp == "queen_mire" ? 440 : (sp == "magma_eruption" ? 390 : 215)))));
 	if (d > range) return;
+	if (sget(target, "isPlayer", false)) flecha_ataca(m);
 	m.specialState = 1;
 	m.specialT = sp == "magma_eruption" ? 0.95 : (sp == "abyss_vortex" ? 0.85 : (sp == "abyss_flash" ? 0.5 : 0.72));
 	var self_c = sp == "magma_stomp" || sp == "abyss_vortex" || sp == "abyss_flash";

@@ -64,7 +64,8 @@ function fog_atacantes() {
 		var dx = p.x - e.x, dy = p.y - e.y, v = max(1, point_distance(0, 0, e.vx, e.vy)), av = (dx * e.vx + dy * e.vy) / v;
 		if (av <= -p.radius || av > 800 || abs(dx * e.vy - dy * e.vx) / v > p.radius + 60 + max(0, av) * .35) continue;   // margen: puedes cruzarte en su camino
 		fog_destapa(e.x, e.y, 0);
-		d = agent_by_id(e.ownerId); if (d != undefined) d._alJug = max(d[$ "_alJug"] ?? -9, t + 1); }
+		d = agent_by_id(e.ownerId); if (d != undefined) d._alJug = max(d[$ "_alJug"] ?? -9, t + 1);
+		if (av > 0 && av < v * e.life + p.radius && abs(dx * e.vy - dy * e.vx) / v < p.radius + e.radius + 20) flecha_ataca(d ?? e[$ "src"]); }   // va a darte: avisa desde el disparo
 	L = ST.mobs;
 	for (i = 0; i < array_length(L); i++) { e = L[i]; if (e.hp > 0 && !e.entering && t - (e[$ "_alJug"] ?? -9) < .3) fog_destapa(e.x, e.y, e.radius + 60); }
 	L = ST.agents;

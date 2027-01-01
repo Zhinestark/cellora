@@ -30,11 +30,11 @@ function rival_datos() {
 	var at = sget(u, "bulletDmg", 0) ?? 0;
 	return { n: u.name, lv: 0, atk: at > 0 ? at : (sget(u, "contact", 0) ?? 0), def: mobArmor(u), vel: u.speed };
 }
-/// Retrato de radio r centrado en (X, Y): el mismo arte que en el mundo
-function rival_retrato(X, Y, r) {
-	var R = global.rival, u = R.u, t = ST.timeElapsed, k = r / max(1, u.radius);
+/// Retrato de radio r centrado en (X, Y): el mismo arte que en el mundo. Sin u, el rival de la tarjeta
+function rival_retrato(X, Y, r, tipo = global.rival.tipo, u = global.rival.u) {
+	var t = ST.timeElapsed, k = r / max(1, u.radius);
 	cv_save(); cv_translate(X, Y);
-	switch (R.tipo) {
+	switch (tipo) {
 		case "agent":
 			if (u.team == "enemy") drawUnitLook(u[$ "_look"] ?? global.VIRUS_LOOK_IDS[unitNumber(u.id) mod array_length(global.VIRUS_LOOK_IDS)], 0, 0, r, t, u.anim);
 			else drawPolishedPixelCell(0, 0, r, u.custom, 0, t, { anim: u.anim, isEnemy: false });

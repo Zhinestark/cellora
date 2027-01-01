@@ -221,6 +221,123 @@ function ping_draw(vw, vh) {
 	if (S.dedo >= 0 && S.modo == "btn" && S.drag) ring_stroke(S.px, S.py, 16, ping_def(S.kind).color, 3, [6, 5]);
 }
 
+// ---------- quién te ataca desde fuera de la pantalla: su cara en el borde y una flecha hacia él ----------
+#macro FLECHA_DURA 2.2
+#macro FLECHA_MAX 3
+global.flechas = [];   // { u, tipo, peso, at, al, x, y, n }
+global.flechas_t = 0;
+/// u dispara, embiste o hiere al jugador
+function flecha_ataca(u) {
+	if (u == undefined) return;
+	var L = global.flechas, t = ST.timeElapsed;
+	for (var i = 0; i < array_length(L); i++) if (L[i].u == u) { L[i].at = t; return; }
+	var tipo = "mob", peso = 2;
+	if (u == ST.enemyMother) { tipo = "mother"; peso = 6; }
+	else if (arr_includes(ST.agents, u)) { tipo = "agent"; peso = 5; }
+	else if (arr_includes(ST.organs, u)) { tipo = "organ"; peso = 4; }
+	else if (arr_includes(ST.minions, u)) { tipo = "minion"; peso = 1; }
+	else if (is_array(ST.contaminados) && arr_includes(ST.contaminados, u)) { tipo = "contam"; peso = 3; }
+	else if (sget(u, "behavior", "") == "boss") peso = 5;
+	array_push(L, { u: u, tipo: tipo, peso: peso, at: t, al: 0, x: undefined, y: 0, n: 1 });
+}
+/// Distancia desde (x0, y0) en la dirección (c, s) hasta el rectángulo o el círculo; 9999 si no lo toca
+function flecha_rect(x0, y0, c, s, x1, y1, x2, y2) {
+	var a = -9999, b = 9999, d0, d1;
+	if (abs(c) < 0.001) { if (x0 < x1 || x0 > x2) return 9999; } else { d0 = (x1 - x0) / c; d1 = (x2 - x0) / c; a = max(a, min(d0, d1)); b = min(b, max(d0, d1)); }
+	if (abs(s) < 0.001) { if (y0 < y1 || y0 > y2) return 9999; } else { d0 = (y1 - y0) / s; d1 = (y2 - y0) / s; a = max(a, min(d0, d1)); b = min(b, max(d0, d1)); }
+	return (a > b || b < 0) ? 9999 : max(0, a);
+}
+function flecha_circ(x0, y0, c, s, cx, cy, r) {
+	var dx = cx - x0, dy = cy - y0, m = dx * c + dy * s, q = r * r - (dx * dx + dy * dy - m * m);
+	return (q <= 0 || m + sqrt(q) < 0) ? 9999 : max(0, m - sqrt(q));
+}
+/// Lo que no se puede tapar: [0, x1, y1, x2, y2] o [1, cx, cy, r], ya con el margen m
+function flecha_estorbos(vw, vh, m) {
+	var k = hud_k(), R = global.radar_px, A = hud_sitios(), B = ["skill", "dash", "role", "inf", "auto", "paso", "flip", "build", "fuego"], T = global.tac, np = 0, i;
+	var O = [[0, -99, -99, vw + 99, max(hud_techo(), rival_hueco()) + m], [0, -99, -99, hud_izq() * k + m, 90 * k + m], [0, vw - 52 * k - m, -99, vw + 99, 134 * k + m]];
+	if (R[2] > 0) array_push(O, [0, -99, -99, R[0] + R[2] + 4 * k + m, R[1] + R[2] + 4 * k + m]);
+	for (i = 0; i < array_length(ST.battlePets); i++) if (ST.battlePets[i].hp > 0) np++;
+	if (np > 0 && hud_prefs().squad) array_push(O, [0, -99, -99, (34 + np * 46) * k + m, R[1] + R[2] + 84 * k + m]);
+	if (ST.squadNearby != undefined) array_push(B, "recluta");
+	for (i = 0; i < array_length(B); i++) { var q = A[$ B[i]]; array_push(O, [1, vw - q[0] * k, vh - q[1] * k, q[2] / 2 * k + m]); }
+	if (global.build_open) array_push(O, [0, vw - 620 * k - m, vh - (global.IS_TOUCH ? 94 : 282) * k - m, vw + 99, vh + 99]);
+	if (global.IS_TOUCH && T.joy >= 0) array_push(O, [1, T.ox, T.oy, 60 + m]);
+	return O;
+}
+/// Sitio de la cara: lo más afuera posible hacia el atacante sin tapar nada; si no cabe, se corre hacia un lado. La flecha siempre apunta bien
+function flecha_sitio(x0, y0, an, vw, vh, m, O, tope) {
+	var mejor = -9999, out = [x0, y0];
+	for (var i = 0; i < 17; i++) {
+		var g = ((i + 1) div 2) * ((i mod 2) * 2 - 1) * 7, c = cos(an + degtorad(g)), s = sin(an + degtorad(g));
+		var d = min(c > 0.001 ? (vw - m - x0) / c : (c < -0.001 ? (m - x0) / c : 9999), s > 0.001 ? (vh - m - y0) / s : (s < -0.001 ? (m - y0) / s : 9999));
+		for (var j = 0; j < array_length(O); j++) { var o = O[j]; d = min(d, o[0] == 0 ? flecha_rect(x0, y0, c, s, o[1], o[2], o[3], o[4]) : flecha_circ(x0, y0, c, s, o[1], o[2], o[3])); }
+		var v = min(d, tope) - abs(g) * 1.2;
+		if (v > mejor) { mejor = v; out = [x0 + c * d, y0 + s * d]; }
+		if (d >= tope) break;
+	}
+	return out;
+}
+function flecha_viva(e) {
+	var u = e.u, t = ST.timeElapsed;
+	return t >= e.at && t - e.at < FLECHA_DURA && u.hp > 0 && !(sget(u, "respawnTimer", 0) > 0) && !sget(u, "dead", false);
+}
+function flechas_draw(vw, vh) {
+	var L = global.flechas, p = runPlayer(), C = ST.camera, t = ST.timeElapsed, dt = clamp((current_time - global.flechas_t) / 1000, 0, 0.1), V = [], i, j, e;
+	global.flechas_t = current_time;
+	if (array_length(L) == 0) return;
+	if (ST.mode != "playing" || ST.endInfo != undefined || p == undefined || p.respawnTimer > 0) { global.flechas = []; return; }
+	for (i = array_length(L) - 1; i >= 0; i--) { e = L[i];
+		var vive = flecha_viva(e), sale = vive && !inViewPad(e.u.x, e.u.y - liftAt(e.u.x, e.u.y), sget(e.u, "radius", 30) * 0.6);   // al asomar medio cuerpo ya no hace falta
+		e.al = clamp(e.al + (sale ? dt : -dt) * 6, 0, 1);
+		if (e.al <= 0) { e.x = undefined; if (!vive) array_delete(L, i, 1); }
+		else array_push(V, e); }
+	if (array_length(V) == 0) return;
+	array_sort(V, function(a, b) { return a.peso != b.peso ? b.peso - a.peso : (b.x != undefined) - (a.x != undefined); });   // entre iguales, sigue el que ya se veía
+	var k = hud_k(), r = round(max(17, 19 * k)), m = r + 17 * k, O = flecha_estorbos(vw, vh, m), P = [], F = [];
+	var x0 = clamp(vw / 2 + (p.x - C.x) * C.zoom, vw * 0.3, vw * 0.7), y0 = clamp(vh / 2 + (p.y - C.y) * C.zoom, vh * 0.38, vh * 0.62), sv = 1 - power(0.0001, dt);
+	for (i = 0; i < array_length(V); i++) { e = V[i];
+		e.sx = vw / 2 + (e.u.x - C.x) * C.zoom; e.sy = vh / 2 + (e.u.y - liftAt(e.u.x, e.u.y) - C.y) * C.zoom;
+		var an = arctan2(e.sy - y0, e.sx - x0), q = flecha_sitio(x0, y0, an, vw, vh, m + 3 * k, O, 130 * k), junto = false, pegado = false;
+		for (j = 0; j < array_length(P) && !junto; j++) if (point_distance(P[j].tx, P[j].ty, q[0], q[1]) < r * 2.6) {
+			pegado = true;
+			if (abs(angle_difference(radtodeg(an), radtodeg(P[j].an))) < 40) { P[j].n++; junto = true; } }   // los del mismo lado van en una sola cara: la del más peligroso
+		if (pegado && !junto) q = flecha_sitio(x0, y0, an, vw, vh, m + 3 * k, array_concat(O, F), 130 * k);   // viene de otro lado: no encima de la otra cara
+		if (junto || array_length(P) >= FLECHA_MAX) { e.x = undefined; continue; }
+		e.n = 1; e.tx = q[0]; e.ty = q[1]; e.an = an; array_push(F, [1, q[0], q[1], r * 2.6]);
+		if (e.x == undefined) { e.x = q[0]; e.y = q[1]; } else { e.x += (q[0] - e.x) * sv; e.y += (q[1] - e.y) * sv; }
+		array_push(P, e); }
+	for (i = array_length(P) - 1; i >= 0; i--) { e = P[i];
+		var z = 1 + 0.14 * max(0, 1 - (t - e.at) / 0.25), h = r + 3 * k, w = 9 * k;
+		cv_save(); cv_alpha(e.al); cv_translate(e.x, e.y); cv_scale(z, z);
+		cv_save(); cv_rotate(arctan2(e.sy - e.y, e.sx - e.x));
+		cv_fill_style("#0a0611"); cv_begin(); cv_move(h + 14 * k, 0); cv_line(h - 6 * k, -w - 5 * k); cv_line(h - 6 * k, w + 5 * k); cv_close(); cv_fill();
+		cv_fill_style("#ff576d"); cv_begin(); cv_move(h + 10 * k, 0); cv_line(h - 4 * k, -w - 1 * k); cv_line(h - 4 * k, w + 1 * k); cv_close(); cv_fill();
+		cv_restore();
+		cv_fill_style("#0a0611"); cv_circle(0, 0, r + 2); cv_fill_style("#ff576d"); cv_circle(0, 0, r);
+		flecha_cara(i, e, r - max(2, 2 * k));
+		if (e.n > 1) { cv_fill_style("#0a0611"); cv_circle(r * 0.72, r * 0.72, 8.5 * k); cv_fill_style("#ffd45e"); cv_circle(r * 0.72, r * 0.72, 7 * k); ui_text(string(e.n), r * 0.72, r * 0.72, "#2a1a02", 7 * k, "center", "ps2p", "middle"); }
+		cv_restore(); }
+}
+/// Cara del atacante recortada en redondo, repintada unas 8 veces por segundo (como hud_carita)
+function flecha_cara(i, e, rc) {
+	var Q = global.hud_caritas, key = "fl" + string(i), c = Q[$ key], S = ceil(rc) * 2 + 2;
+	if (c != undefined && (c.k != global.GUI_K || c.S != S)) { if (surface_exists(c.cv.surf)) surface_free(c.cv.surf); c = undefined; }
+	if (c == undefined) { c = { cv: cv_canvas_k(S, S, global.GUI_K), t: -999, k: global.GUI_K, S: S, u: undefined }; Q[$ key] = c; }
+	if (!surface_exists(c.cv.surf) || c.u != e.u || current_time - c.t > 120) {
+		c.t = current_time; c.u = e.u;
+		cv_target_push(c.cv, true);
+		cv_fill_style("#a04a4c"); cv_circle(S / 2, S / 2, rc + 1); cv_fill_style("#e0a596"); cv_circle(S / 2, S / 2, rc * 0.8);   // fondo claro: muchas criaturas son oscuras
+		if (e.tipo == "organ") {   // la torre, en su etapa; o el ojo defensor
+			var et = clamp(ST.enemyMother.stage - 1, 1, 3), ojo = sget(e.u, "guardian", false) && et == 3, W = ojo ? 88 : 72, H = ojo ? 96 : 72, z = rc * 2.1;
+			cv_draw_sprite_part(ing_spr(ojo ? "ojo_defensor_r" : "t" + string(et) + "r"), 0, H, W, H, S / 2 - z * W / H / 2, S / 2 - z * 0.55, z * W / H, z);
+		} else rival_retrato(S / 2, S / 2 + rc * 0.06, rc * 0.62, e.tipo, e.u);
+		cv_reset_transform();
+		cv_borra_fuera(S / 2, S / 2, rc, S);
+		cv_target_pop();
+	}
+	cv_draw_canvas(c.cv, -S / 2, -S / 2, S, S);
+}
+
 // ---------- entrada (ratón = dedo 0) ----------
 function ping_suelta_todo() { var S = global.sen; S.dedo = -1; S.modo = ""; S.drag = false; S.rueda = undefined; S.sel = ""; }
 function ping_cerrar() { ping_suelta_todo(); global.sen.mapa = false; }
