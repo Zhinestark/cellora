@@ -39,7 +39,7 @@ function tour_ver(z) {
 function tour_nav(t) {
 	return ["fn", method({ t: t }, function() {
 		var H = global.LAB_HUBS[lab_hub_de(t)], O = [["tap", "m:nav_" + H.id, "lab:tab:" + H.tabs[0][0]]];
-		if (H.tabs[0][0] != t) array_push(O, ["tap", "m:tab_" + t, "lab:tab:" + t]);
+		if (H.tabs[0][0] != t) array_push(O, ["tap", t == "squad" ? "m:aliados" : "m:tab_" + t, "lab:tab:" + t]);
 		return O; })];
 }
 function tour_a_jugar() { global.lab.tab = "play"; }
@@ -77,7 +77,7 @@ function tour_pasos_lab() {
 				["say", "*ALEATORIO* prueba combinaciones al azar. Es solo estético: no cambia tus estadísticas."], ["hl", ["lab:random"]], ["move", "lab:random"]] },
 		{ ph: 3, t: "MI COLECCIÓN", hl: ["m:nav_char"], say: "Todo lo que has conseguido queda en *MI COLECCIÓN*.",
 			demo: [["undo", tour_a_jugar], tour_nav("coll"), ["hl", ["gal:f:coll:"]], ["say", "El corazón de una tarjeta la guarda en *DESEOS*. En *TALLER* canjeas tus repetidos."], ["move", "gal:f:coll:wish"]] },
-		{ ph: 3, t: "ESCUADRÓN", hl: ["m:tab_squad"], say: "Esta pestaña es tu *escuadrón*.",
+		{ ph: 3, t: "ESCUADRÓN", hl: ["m:aliados"], say: "Esta pestaña es tu *escuadrón*.",
 			demo: [["undo", tour_a_jugar], tour_nav("squad"), ["hl", ["lab:addbot"]], ["say", "Aquí sumas *aliados* de la IA y eliges su organismo y su rol."], ["move", "lab:addbot"]] },
 		{ ph: 4, t: "MISIONES DIARIAS", hl: ["m:nav_quests"], say: "En *PREMIOS* están las misiones diarias y los logros.",
 			demo: [["undo", tour_a_jugar], tour_nav("quests"), ["say", "Cada misión da una *recompensa* por jugar. Vuelve cada día por otras nuevas."], ["hl", ["m:misiones"]]] },

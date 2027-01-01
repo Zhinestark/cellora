@@ -530,7 +530,7 @@ function shop_draw(X, Y, W, H, banco = false) {
 			for (i = 0; i < array_length(mine); i++) { var q = mine[i]; array_push(L, { ah: 155, tit: "Cofre " + global.CHEST_LBL[q.ri] + " · " + chest_cat(q.category).label, desc: "", arte: shop_cofre(q.category, q.ri), et: global.RAR_LBL[q.ri], der: "x" + string(q.n), cur: "", p: 0, nt: "ES TUYO", b: "ABRIR", a: "shop:stock:" + q.category + ":" + string(q.ri), tipo: "oro", ok: true, ver: "shop:info:" + q.category + ":" + string(q.ri) }); }
 			yy = pag_rejilla(L, X, yy, W, top, bot, shop_alto, shop_carta); shop_sec("MIS COFRES", X, y0 + 6, W, yy - y0 - 14);
 			yy += pag_seccion(X, yy, W, "TIENDA DE COFRES");
-		}
+		} else yy += 14;
 		y0 = yy; L = gal_filtra("chest");
 		if (global.gal.ir != undefined) { for (i = 0; i < array_length(L) && L[i].cat != global.gal.ir; i++) {} var cs = clamp(floor((W + 12) / 190), 2, 4); global.ui_scroll[$ key] = yy - Y + ui_scroll_get(key) + (i div cs) * (gal_alto(L[0], floor((W - (cs - 1) * 12) / cs)) + 12) - 10; global.gal.ir = undefined; }
 		yy = pag_rejilla(L, X, yy, W, top, bot, gal_alto, gal_carta); shop_sec("COFRES", X, y0, W, yy - y0 - 12);
@@ -586,10 +586,10 @@ function shop_modal_body(Mo, X, Y, W, measure) {
 			return modal_rows(L3, X, Y, W, measure);
 		case "redeem":
 			var items = redeem_items(), have = sget(PF, "cosmeticShards", 0);
-			var hh = 300;
+			var hh = 310;
 			if (!measure) {
 				cr_para("Tienes " + string(have) + " fragmentos cosméticos. Elige un cosmético que aún no tengas:", X, yy, "#b3a7c7", 11, W, "silk", 15);
-				var ly = yy + 30, lh = hh - 30 - 44, sc = ui_scroll_get("redeem");
+				var ly = yy + 40, lh = hh - 40 - 44, sc = ui_scroll_get("redeem");
 				ui_clip_begin(X, ly, W, lh);
 				for (var r = 0; r < array_length(items); r++) {
 					var it = items[r], by = ly + r * 40 - sc;

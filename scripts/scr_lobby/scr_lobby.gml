@@ -198,7 +198,7 @@ function lab_tab_play(X, Y, W, H) {
 	var R = global.RACES[$ ST.custom.race], RO = global.ROLES[$ ST.custom.role];
 	ui_mark("titulo", rx, Y, rw, 107);
 	cr_placa(rx, Y, rw, 107, "violet");
-	cr_text(R.name, rx + 15, Y + 23, "#ffffff", 20, "left", "middle", "lob"); cr_text(R.species, rx + 15, Y + 45, "#ffffff", 11, "left", "middle", "silkb");
+	cr_text(R.name, rx + 15, Y + 23, "#ffffff", 20, "left", "middle", "lob"); cr_text(R.species, rx + 15, Y + 42, "#ffffff", 11, "left", "middle", "silkb");
 	var rt = tr(RO.name) + " ▾"; cv_font("silkb", 13); var bw = cv_measure_text(rt) + 20, rh = ui_btn(rx + rw - bw - 24, Y + 6, bw + 20, 44, "lab:rol");
 	cr_rrect(rx + rw - bw - 15, Y + 19, bw, 24, 8, rh ? "#35195c" : "#180c28");
 	cr_crudo(rt, rx + rw - bw / 2 - 15, Y + 31, "#8cf3c8", 13, "center", "middle", "silkb");

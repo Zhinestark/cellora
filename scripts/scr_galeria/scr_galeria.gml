@@ -21,7 +21,7 @@ function gal_lista() {
 	if (G.L != undefined) return G.L;
 	var O = [];
 	L = lab_race_all();
-	for (i = 0; i < array_length(L); i++) { it = global.RACES[$ L[i]]; array_push(O, { id: "r_" + it.id, g: "race", key: it.id, name: it.name, desc: it.species + " · " + it.skillName, p: 0, cur: "", cat: "PERSONAJE", r: "" }); }
+	for (i = 0; i < array_length(L); i++) { it = global.RACES[$ L[i]]; array_push(O, { id: "r_" + it.id, g: "race", key: it.id, name: it.name, desc: it.species + " · " + (it[$ "shortSkill"] ?? it.skillName), p: 0, cur: "", cat: "PERSONAJE", r: "" }); }
 	var NC = { eyes: "Ojos", mouths: "Boca", hats: "Accesorio", patterns: "Patrón", trails: "Estela", morphs: "Morfología" }, KC = ["eyes", "mouths", "hats", "patterns", "morphs", "trails"];
 	for (var c = 0; c < 6; c++) { L = lab_cat_list(KC[c]); for (i = 0; i < array_length(L); i++) if (L[i].id != "none") array_push(O, { id: "k_" + KC[c] + "_" + L[i].id, g: "cos", key: L[i].id, name: L[i].name, tit: tr(NC[$ KC[c]]) + ": " + tr(L[i].name), desc: NC[$ KC[c]], p: 0, cur: "", cat: KC[c], r: L[i].rarity }); }
 	L = global.HABITAT_CROPS_CATALOG;
@@ -294,7 +294,7 @@ function gal_carta(it, X, Y, W, H) {
 	pag_rotulos(it, X, Y);
 	if (it.g == "race") {   // color de la membrana: gratis para todos
 		var P = global.EXTRA_PALETTES, n = array_length(P), nc = gal_colores(W), ac = lookOf(it.key).colorId, y1 = b0 - 65 - ceil(n / nc) * 25 + 25;
-		for (var i = 0; i < n; i++) { var cx = xx + (i mod nc) * 25, cy = y1 + (i div nc) * 25, c = P[i].id == "race" ? global.RACE_PALETTES[$ it.key].main : P[i].main;
+		for (var i = 0; i < n; i++) { var cx = xx + (i mod nc) * 25, cy = y1 + (i div nc) * 25, c = P[i].id == "race" ? "#ffffff" : P[i].main;
 			ui_btn(cx - 3, cy - 3, 25, 25, "gal:col:" + it.key + ":" + P[i].id); if (ac == P[i].id) { cr_rrect(cx - 2, cy - 2, 22, 22, 5, "#ffffff"); cr_rrect(cx, cy, 18, 18, 4, "#20113b"); cr_rrect(cx + 1, cy + 1, 16, 16, 3, c); } else cr_rrect(cx, cy, 18, 18, 4, c); }
 	}
 	// estado o precio
@@ -456,7 +456,7 @@ function huerto_draw(X, Y, W) {
 	ui_btn(X, Y, W, 150, "gal:huerto");
 	cr_rrect(X - 2, Y - 2, W + 4, 154, 6, CR_OL);
 	fill_r(X, Y, W, 36, "#2c5b4a"); fill_r(X, Y + 36, W, 114, "#6e4a36");
-	for (i = 0; i < w; i += 3) fill_r(X + i * 2, Y + 24 + ((i * 37) mod 5) * 2, 6, 16, "#3f7a52");
+	for (i = 0; i < w; i += 3) fill_r(X + i * 2, Y + 24 + ((i * 37) mod 5) * 2, min(6, W - i * 2), 16, "#3f7a52");
 	for (i = 28; i < 75; i += 16) { fill_r(X, Y + i * 2, W, 10, "#57382a"); fill_r(X, Y + i * 2 + 10, W, 4, "#8a6247"); }
 	for (i = 0; i < w * .3; i++) fill_r(X + ((i * 97 + i * i * 13) mod w) * 2, Y + (20 + (i * 53 + i * i * 7) mod 53) * 2, 4, 2, i mod 2 == 0 ? "#8a6247" : "#4a2f22");
 	for (i = 0; i < array_length(H.b); i++) huerto_paso(H, H.b[i], dt);
