@@ -841,13 +841,15 @@ function cv_text_setup(str = "") {
 	if (s.baseline == "middle") va = fa_middle; else if (s.baseline == "top" || s.baseline == "hanging") va = fa_top; else if (s.baseline == "bottom") va = fa_bottom;
 	draw_set_halign(ha); draw_set_valign(va);
 }
+/// Las letras del juego no tienen el signo menos tipográfico: se pinta con guion
+function cv_menos(str) { return string_pos("−", str) > 0 ? string_replace_all(str, "−", "-") : str; }
 function cv_fill_text(str, xx, yy) {
 	var s = global.cv;
 	var a = s.fill_a * s.alpha;
 	if (a <= 0) return;
 	var col = s.fill_c;
 	if (s.fill_g != undefined) { var st = s.fill_g.stops; if (array_length(st) > 0) col = st[array_length(st) - 1][1]; }
-	str = tr(string(str));
+	str = cv_menos(tr(string(str)));
 	cv_text_setup(str);
 	draw_set_color(col); draw_set_alpha(a);
 	cv_txt(xx, yy + cv_text_dy(str), str);
@@ -858,7 +860,7 @@ function cv_stroke_text(str, xx, yy) {
 	var s = global.cv;
 	var a = s.stroke_a * s.alpha;
 	if (a <= 0) return;
-	str = tr(string(str));
+	str = cv_menos(tr(string(str)));
 	cv_text_setup(str); yy += cv_text_dy(str);
 	draw_set_color(s.stroke_c); draw_set_alpha(a);
 	var w = max(1, round(s.lw / 2));
@@ -867,7 +869,7 @@ function cv_stroke_text(str, xx, yy) {
 }
 function cv_measure_text(str) {
 	var s = global.cv;
-	str = tr(string(str));
+	str = cv_menos(tr(string(str)));
 	var fb = fb_clase(str, s.font_key);
 	if (s.font == -1) s.font = cv_get_font(s.font_key, s.font_px);
 	draw_set_font(fb > 0 ? fb_font(fb, s.font_key, s.font_px) : s.font);

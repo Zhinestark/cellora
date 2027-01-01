@@ -256,7 +256,7 @@ function ficha_panel(F, X, yy, W) {
 	ficha_ab(X, yy, hw, R.skillName, "Del personaje", F.a == 0, "fic:a:0"); ficha_ab(X + hw + 8, yy, hw, T[0], "Del rol", F.a == 1, "fic:a:1");
 	yy += 68;
 	if (F.a == 0) {
-		var E = global.FICHA_RAZA[$ F.c], cd = R.cooldown * syn_get(raceSynergy(F.c, F.o), "cd"), c1 = "Recarga " + fmt1(cd) + " s", c2 = "Duración base " + fmt1(R.duration) + " s";
+		var E = global.FICHA_RAZA[$ F.c], cd = R.cooldown * syn_get(raceSynergy(F.c, F.o), "cd"), c1 = tr("Recarga") + " " + fmt1(cd) + " s", c2 = "Duración base " + fmt1(R.duration) + " s";
 		cv_font("silk", 11); var x3 = ficha_chip(X, yy, c1); if (x3 + cv_measure_text(tr(c2)) + 20 > X + W) { x3 = X; yy += 32; }
 		ficha_chip(x3, yy, c2); yy += 36;
 		yy = ficha_p(X, yy, E[0], W) + 5; yy = ficha_li(X, yy, "Nivel 2: se desbloquea", W); yy = ficha_li(X, yy, "Nivel 5: " + tr(E[1]), W);

@@ -3,7 +3,7 @@
 
 #macro RIVAL_DURA 3
 #macro RIVAL_FIJO 0.8
-global.rival = { u: undefined, tipo: "", at: -9, cola: 1, visto: undefined, barra: undefined, bajo: 0, t: 0 };
+global.rival = { u: undefined, tipo: "", at: -9, cola: 1, visto: undefined, barra: undefined, bajo: 0, t: 0, izq: 0, lim: 9999 };
 
 /// El jugador golpea a u o u golpea al jugador. tipo: agent, mob, contam, minion, mother
 function rival_golpe(tipo, u) {
@@ -55,15 +55,15 @@ function rival_retrato(X, Y, r) {
 	}
 	cv_restore();
 }
-/// Sitio de la barra de Madres (ancho tw) en una pantalla de ancho W: [x, escala]. lim = borde izquierdo de los botones de arriba
-function rival_barra(W, tw, lim) {
-	var R = global.rival, x0 = round(W / 2 - tw / 2), meta = [x0, 1];
-	R.bajo = 0;
+/// Sitio de la barra de Madres (ancho tw) en una pantalla de ancho W: [x, escala]. izq = borde derecho de las caras del equipo; lim = borde izquierdo de los botones de arriba
+function rival_barra(W, tw, lim, izq) {
+	var R = global.rival, e0 = clamp((lim - izq) / tw, 0.6, 1), x0 = round(max(izq, min(W / 2 - tw / 2, lim - tw * e0))), meta = [x0, e0];
+	R.bajo = 0; R.izq = izq; R.lim = lim;
 	if (rival_activo()) {
 		var left = W / 2 + 125 + 12, s = min(1, (lim - left) / tw);
-		if (s >= 0.6) meta = [left, s]; else R.bajo = 34;
+		if (s >= 0.6 && W / 2 - 125 >= izq) meta = [left, s]; else R.bajo = 34;
 	}
-	if (R.barra == undefined) R.barra = [x0, 1];
+	if (R.barra == undefined) R.barra = [x0, e0];
 	for (var i = 0; i < 2; i++) { R.barra[i] += (meta[i] - R.barra[i]) * 0.4; if (abs(R.barra[i] - meta[i]) < (i == 0 ? 1 : 0.01)) R.barra[i] = meta[i]; }
 	return R.barra;
 }
@@ -75,7 +75,7 @@ function rival_draw(W) {
 	if (!rival_activo()) { R.visto = undefined; return; }
 	if (!hud_prefs().versus) R.bajo = 0;
 	var u = R.u, I = rival_datos(), tope = max(1, u.maxHp), hp = max(0, u.hp), f = clamp(hp / tope, 0, 1);
-	var X = round(W / 2 - 125), Y = 4 + R.bajo;
+	var X = R.bajo > 0 ? round(max(R.izq, min(W / 2 - 125, R.lim - 250))) : round(W / 2 - 125), Y = 4 + R.bajo;
 	if (R.visto != u) { R.visto = u; R.cola = f; }
 	R.cola = R.cola > f ? max(f, R.cola - dt * max(0.25, (R.cola - f) * 3)) : f;
 	// datos

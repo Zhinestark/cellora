@@ -141,7 +141,13 @@ function hud_prefs() {
 	return global.hudp;
 }
 /// Escala de la interfaz de partida. En teléfonos bajos la interfaz general se encoge para tener 480 de alto; los mandos no, para que se toquen bien
-function hud_k() { return hud_prefs().scale * (global.IS_TOUCH ? global.tac.hudk : 1); }
+function hud_k() { return global.IS_TOUCH ? min(hud_prefs().scale * global.tac.hudk, view_w() / 600) : hud_prefs().scale; }
+/// Borde derecho de lo que hay arriba a la izquierda: minimapa y caras del equipo
+function hud_izq() {
+	var H = hud_prefs(), x0 = H.radar && tut_ok("radar") ? (global.IS_TOUCH ? 168 : 138) : 8, n = 0;
+	if (H.squad && tut_ok("squad")) for (var i = 0; i < array_length(ST.agents); i++) if (ST.agents[i].team == "ally" && !ST.agents[i].isPlayer) n++;
+	return x0 + (n > 0 ? n * 42 : 32) + 4;
+}
 function hud_cfg_action(k) {
 	var H = hud_prefs();
 	switch (k) {
@@ -342,7 +348,7 @@ function hud_hex(X, Y, W, H, col) {
 }
 function hud_versus(vw, k) {
 	var ch = hud_chico(), S = ch ? 36 : 44, bw = ch ? 76 : 104, bh = ch ? 15 : 18, cw = ch ? 58 : 74, ck = ch ? 24 : 30, mg = ch ? 6 : 8, px = ch ? 10 : 12;
-	var tw = 2 * (S + bw - 12 + mg) + cw, RB = rival_barra(vw / k, tw, (vw - 62) / k), tx = RB[0] / RB[1], cy = 4 + S / 2, xc = tx + S + bw - 12 + mg;   // en combate deja el centro a la tarjeta del rival
+	var tw = 2 * (S + bw - 12 + mg) + cw, RB = rival_barra(vw / k, tw, vw / k - 58, hud_izq()), tx = RB[0] / RB[1], cy = 4 + S / 2, xc = tx + S + bw - 12 + mg;   // en combate deja el centro a la tarjeta del rival
 	hud_zoom_on(k * RB[1]);
 	hud_bio_madre(ST.allyMother, tx + S - 6, cy - bh / 2, bw, bh, px);
 	hud_bio_madre(ST.enemyMother, xc + cw + mg - 6, cy - bh / 2, bw, bh, px);
@@ -572,11 +578,11 @@ function hud_redondo(vw, vh, q, o) {
 	else if (al < 1) { cv_fill_style("rgba(8,10,20,.55)"); cv_circle(cx, cy, r); ring_stroke(cx, cy, r - 1, "#9a9a9a", 2); }
 	else if (o.sel) hud_disco(cx, cy, r, "#7dffc4", "#1f6b50", "#0b2a22"); else hud_disco(cx, cy, r, "#b8944f");
 	var nada = o.act == "act:infector" && !o.en, s = grande ? (o.st == "rol" ? 40 : (global.IS_TOUCH ? 44 : 30)) : (o.act == "act:pass" ? 34 : (global.IS_TOUCH ? 28 : 22));
-	cv_alpha(nada ? 0.5 : al);
+	cv_alpha(o.cd > 0 ? 0.35 : (nada ? 0.5 : al));   // recargando: el icono se apaga para que se lean los segundos
 	var rej = !global.IS_TOUCH ? "" : (o.act == "act:skill" ? "skill" : (o.act == "act:dash" ? "dash" : (o.act == "act:infector" ? "inject" : "")));
 	if (rej != "") hud_rejilla(rej, cx, cy, 44, bloq); else hud_icono(o.ico, cx, cy, s, bloq || nada || (o.act == "act:pass" && !o.en));
 	cv_alpha(1);
-	if (o.cd > 0) { hud_sector(cx, cy, r, min(1, o.cd), 0.7); ui_text_sh(o.sub, cx, cy - 4, "#ffffff", 9, "center"); }
+	if (o.cd > 0) { hud_sector(cx, cy, r, min(1, o.cd), 0.7); hud_num(o.sub, cx, cy + 1, d >= 56 ? 15 : 12); }
 	else if (!o.en && o.st == "rol") ui_text_sh(o.sub, cx, cy - 3, "#ffffff", tr_cabe(o.sub, "ps2p", 7, d - 6), "center");
 	if (bloq) { cr_rrect(cx - 18, cy + r - 16, 36, 15, 5, "#d8d8d8"); ui_text("NV 2", cx, cy + r - 8, "#1b1b1b", 7, "center", "ps2p", "middle"); }
 	if (o.act == "act:infector") { if (global.IS_TOUCH) hud_cuenta(cx + r - 6, cy - r + 6, string(PF.inventory.infectors), nada ? "#6e6a80" : "#b092f7"); else ui_text_sh("x" + string(PF.inventory.infectors), cx, cy - 4, "#ffffff", 9, "center"); }
@@ -661,7 +667,7 @@ function hud_mandos(p, vw, vh) {
 }
 /// Obras del Ingeniero, desplegadas junto a su botón
 function hud_obras(p, vw, vh) {
-	var SB = global.SPECIAL_BUILDS, B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["warehouse", "7", "Almacén", SB.warehouse.cost]], T = global.IS_TOUCH;
+	var SB = global.SPECIAL_BUILDS, B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["warehouse", "7", "ALMACÉN", SB.warehouse.cost]], T = global.IS_TOUCH;
 	var puede = ST.allyMother.stage >= 2, mult = getBuildMult(p), sw = T ? 64 : 40, sh = T ? 66 : 80, gap = T ? 6 : 4, W = 16 + 4 * sw + 3 * gap, X = T ? vw - 312 - W : vw - 147 - W, Y = T ? vh - 94 : vh - 282, tip = -1;
 	fill_r(X, Y, W, sh + 16, "#0a0611"); cv_clear_rect(X + 2, Y + 2, W - 4, sh + 12); fill_r(X + 2, Y + 2, W - 4, sh + 12, "rgba(8,15,27,.92)");
 	ui_btn(X, Y, W, sh + 16, "hud:none", false);
@@ -783,12 +789,14 @@ function hud_map_banner(vw) {
 	if (B == undefined || B.t <= 0) return;
 	var a = B.t > 4.4 ? (5 - B.t) / 0.6 : (B.t < 0.8 ? B.t / 0.8 : 1);
 	cv_alpha(clamp(a, 0, 1));
-	var w = min(vw * 0.92, 560), lines = ui_wrap(B.blurb, "ps2p", 7, w - 32), h = 58 + array_length(lines) * 13;
-	var xx = round(vw / 2 - w / 2), yy = 128;
+	var w = min(vw * 0.92, 560), cx = vw / 2;
+	if (global.IS_TOUCH && cx - w / 2 < 176 * hud_k()) { var k = hud_k(), x1 = 176 * k, x2 = vw - 202 * k; w = min(w, x2 - x1); cx = (x1 + x2) / 2; }   // entre el minimapa y los mandos
+	var lines = ui_wrap(B.blurb, "ps2p", 7, w - 32), h = 58 + array_length(lines) * 13;
+	var xx = round(cx - w / 2), yy = 128;
 	fill_r(xx, yy, w, h, B.accent); fill_r(xx + 3, yy + 3, w - 6, h - 6, "rgba(8,15,27,.93)");
-	ui_text("MAPA ALEATORIO", vw / 2, yy + 12, "#a586d3", 7, "center");
-	ui_text_sh(B.name, vw / 2, yy + 26, B.accent, 12, "center");
-	for (var l = 0; l < array_length(lines); l++) ui_text(lines[l], vw / 2, yy + 48 + l * 13, "#e7ddf5", 7, "center");
+	ui_text("MAPA ALEATORIO", cx, yy + 12, "#a586d3", 7, "center");
+	ui_text_sh(B.name, cx, yy + 26, B.accent, 12, "center");
+	for (var l = 0; l < array_length(lines); l++) ui_text(lines[l], cx, yy + 48 + l * 13, "#e7ddf5", 7, "center");
 	cv_alpha(1);
 }
 /// Guía de zonas (level-design.js): rótulo al entrar en cada sector
