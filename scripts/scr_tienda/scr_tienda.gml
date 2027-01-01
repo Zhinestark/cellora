@@ -55,7 +55,6 @@ global.GEM_PACKS = [
 	{ id: "gems.pack.1200", gems: 1200, price: "$9.99", tag: "+49%" }, { id: "gems.pack.2800", gems: 2800, price: "$19.99", tag: "+73%" }
 ];
 global.DONATIONS = [[1, 15], [3, 50], [5, 90], [10, 200]];
-global.shopCat = "habitat";
 global.reveal = undefined;
 
 function rIdx(r) { var i = array_get_index(global.RAR, r); return max(0, i); }
@@ -443,12 +442,6 @@ function chest_draw(cx, cy, s, cat, ri, frame, alpha = 1, pxw = 0) {   // pxw: a
 	cv_draw_sprite(spr, clamp(frame, 0, meta.n - 1), ox, oy, dw, dh);
 	cv_alpha(1);
 }
-function price_draw(cx, cy, ptype, cost, px = 13) {
-	var s = string(cost); cv_font("lilita", px); var tw = cv_measure_text(s);
-	var iw = px + 8, x0 = round(cx - (iw + 4 + tw) / 2);
-	lab_spr(ptype == "dna" ? "spr_cur_dna" : "spr_cur_gem", x0, cy - iw / 2, iw, 0);
-	cr_text(s, x0 + iw + 4, cy, "#ffffff", px, "left", "middle");
-}
 /// Icono de una recompensa (iconFor del original).
 function reward_icon(e, cx, cy, S) {
 	switch (e.kind) {
@@ -491,147 +484,70 @@ function pet_portrait(species, cx, cy, S, domestic) {
 	drawHabitatFauna({ type: d.id, x: 0, y: 0, angle: 0, size: domestic ? min(16, round(d.size * 0.72)) : d.size, color: d.color, accent: d.accent, domesticVariant: domestic, anim: undefined, level: 0, maxLevel: 0 }, current_time / 1000);
 	cv_restore();
 }
-function shop_section(X, yy, W, title, col, right) {
-	array_push(global.shop_secs, [title, yy]);
-	cr_rrect(X, yy, W, 28, 8, CR_OL);
-	cr_rrect(X + 3, yy + 3, W - 6, 22, 6, mixHex(col, "#ffffff", 0.18), shadeHex(col, 0.55));
-	cv_alpha(0.22); cr_rrect(X + 3, yy + 3, W - 6, 10, 6, "#ffffff"); cv_alpha(1);
-	cr_text(title, X + 12, yy + 14, "#ffffff", 13, "left", "middle");
-	if (right != "") cr_plain(right, X + W - 12, yy + 14, "#ffffff", 7, "right", "middle", "crs");
+/// Tarjeta de la tienda: C = { tit, desc, arte(cx, cy), et, der, precio, cur, p, b, a, tipo, ok, ver }
+function shop_alto(C, W) { var b = C[$ "ver"] != undefined; return pag_alto(C, W, C.ah) + (C.ah < 155 ? 47 : (C.cur != "" ? 48 : 43) + (b ? 90.5 : 49)); }
+function shop_carta(C, X, Y, W, H) {
+	pag_marco(X, Y, W, H, C.ah);
+	C.arte(X + W / 2, Y + 3 + C.ah / 2);
+	if (C.et != "") pag_etiq(X + 12, Y + 12, C.et);
+	if (C.der != "") pag_etiq(X + W - 12, Y + 12, C.der, "#7dffc4", true);
+	pag_rotulos(C, X, Y, C.ah);
+	if (C.ah < 155) { pag_boton(X + 14, Y + H - 53, W - 28, 40, C.b, C.a, C.tipo, C.ok, 14); return; }
+	var vis = C[$ "ver"] != undefined, b0 = Y + H - 49 - (vis ? 41.5 : 0);
+	if (C.cur != "") pag_precio(X + 14, b0 - 20, C.cur, C.p); else cr_plain(C.nt, X + 14, b0 - 17, "#e6c779", 12, "left", "middle", "silkb", W - 28);
+	pag_boton(X + 14, b0, W - 28, 35, C.b, C.a, C.tipo, C.ok);
+	if (vis) pag_boton(X + 14, b0 + 41.5, W - 28, 35, "VISTA PREVIA", C.ver);
 }
-function shop_card_base(X, Y, W, H, rc, rib) {
-	cr_rrect(X, Y + 3, W, H, 8, "rgba(10,4,22,0.55)");
-	cr_rrect(X, Y, W, H, 8, CR_OL);
-	cr_rrect(X + 3, Y + 3, W - 6, H - 6, 6, "#432580", "#2b1559");
-	cr_rstroke(X + 3, Y + 3, W - 6, H - 6, 6, "rgba(180,108,255,0.35)", 2);
-	if (rib != "") {
-		cr_rrect(X + 3, Y + 3, W - 6, 20, 6, rc);
-		fill_r(X + 3, Y + 15, W - 6, 8, rc);
-		fill_r(X + 3, Y + 23, W - 6, 2, CR_OL);
-		cr_text(rib, X + W / 2, Y + 13, "#ffffff", 11, "center", "middle");
-	}
-}
-function chest_card(X, Y, W, H, category, ri, mode, n) {
-	var cat = chest_cat(category), t = global.CH_TIERS[ri];
-	shop_card_base(X, Y, W, H, RCOL(ri), mode == "free" ? "COFRE GRATIS" : string_upper(global.CHEST_LBL[ri]));
-	var PXW = [48, 64, 64, 82];
-	chest_draw(X + W / 2, Y + 74, 6, category, ri, 0, 1, PXW[ri]);   // más raro = más grande
-	cr_rrect(X + 9, Y + 30, 18, 18, 3, CR_OL); cr_rrect(X + 10, Y + 31, 16, 16, 2, "#4a2a8a");
-	ui_btn(X + 8, Y + 29, 20, 20, mode == "free" ? "shop:freeinfo" : "shop:info:" + category + ":" + string(ri));
-	cr_plain("?", X + 18, Y + 39, "#ffffff", 9, "center", "middle", "crs");
-	if (mode == "free") hab_item_art("gift", X + 41, Y + 39, 20); else chest_cat_icon(cat.id, X + 41, Y + 39, 20);
-	if (mode == "stock") { cr_rrect(X + W - 34, Y + 30, 26, 18, 3, CR_OL); cr_plain("x" + string(n), X + W - 21, Y + 39, "#ffffff", 9, "center", "middle", "crs"); }
-	var nd = global.CH_DROPS[$ category][ri];
-	cr_plain(mode == "free" ? "COFRE SORPRESA" : "COFRE DE " + cat.label, X + W / 2, Y + 128, "#ffffff", 11, "center", "middle", "lilita", W - 12);
-	var note = mode == "free" ? "Un Cofre Normal cada " + string(global.SHOP_CONFIG.freeChestHours) + " h · categoría sorpresa" : string(nd) + " objeto" + (nd > 1 ? "s" : "");
-	cr_para(note, X + 10, Y + 142, "#a586d3", 7, W - 20, "crs", 11, "center");
-	var by = Y + H - 40;
-	if (mode == "free") {
-		var left = shopState().freeAt - epoch_ms();
-		if (left > 0) { cr_btn(X + 8, by, W - 16, 30, "", "dark", "shop:none", 11, false); cr_text(shop_fmt(left), X + W / 2, by + 15, "#ffffff", 12, "center", "middle"); }
-		else cr_btn(X + 8, by, W - 16, 30, "¡RECLAMAR!", "gold", "shop:free", 11);
-	} else if (mode == "stock") cr_btn(X + 8, by, W - 16, 30, "ABRIR", "mint", "shop:stock:" + category + ":" + string(ri), 12);
-	else { cr_btn(X + 8, by, W - 16, 30, "", "gold", "shop:buy:" + category + ":" + string(ri), 11); price_draw(X + W / 2, by + 15, t.ptype, t.cost); }
-}
-function deal_card(X, Y, W, H, d, i) {
-	var s = shopState(), sold = array_contains(s.dealsBought, i), ri = rIdx(d.e.rarity);
-	shop_card_base(X, Y, W, H, RCOL(ri), string_upper(global.RAR_LBL[ri]));
-	reward_icon(d.e, X + W / 2, Y + 72, 66);
-	cr_rrect(X + W - 34, Y + 30, 26, 18, 3, CR_OL); cr_plain("x" + string(d.qty), X + W - 21, Y + 39, "#ffffff", 9, "center", "middle", "crs");
-	var nm = "", sub = "", e = d.e;
+function shop_deal(d, i) {
+	var sold = array_contains(shopState().dealsBought, i), e = d.e, nm = e.item.name, sub = "ÍTEM";
 	switch (e.kind) {
-		case "cosmetic": nm = e.item.name; var have = fragCount(e.cat, e.item, e.race), need = global.FRAG_NEED[$ e.item.rarity];
+		case "cosmetic": var have = fragCount(e.cat, e.item, e.race), need = global.FRAG_NEED[$ e.item.rarity];
 			sub = e.glabel + (have >= need ? " · YA LA TIENES" : " · " + string(have) + "/" + string(need)); break;
 		case "crop": nm = "Semilla " + e.item.name; sub = "HÁBITAT"; break;
-		case "decor": nm = e.item.name; sub = "DECORACIÓN"; break;
+		case "decor": sub = "DECORACIÓN"; break;
 		case "theme": nm = "Sustrato " + e.item.name; sub = "HÁBITAT"; break;
-		case "egg": nm = e.item.name; sub = "HUEVO"; break;
-		default: nm = e.item.name; sub = "ÍTEM"; break;
+		case "egg": sub = "HUEVO"; break;
 	}
-	cr_plain(nm, X + W / 2, Y + 128, "#ffffff", 11, "center", "middle", "lilita", W - 12);
-	cr_para(string_upper(sub), X + 10, Y + 142, "#a586d3", 7, W - 20, "crs", 11, "center");
-	var by = Y + H - 40;
-	cr_btn(X + 8, by, W - 16, 30, "", "gold", "shop:deal:" + string(i), 11, !sold);
-	price_draw(X + W / 2, by + 15, d.costType, d.cost);
-	if (sold) { cv_alpha(0.6); cr_rrect(X + 3, Y + 3, W - 6, H - 6, 6, "#0a0416"); cv_alpha(1); cr_text("COMPRADO", X + W / 2, Y + H / 2, "#ffd45e", 14, "center", "middle"); }
+	return { ah: 155, tit: nm, desc: sub, arte: method({ e: e }, function(cx, cy) { reward_icon(e, cx, cy, 90); }), et: global.RAR_LBL[rIdx(e.rarity)], der: "x" + string(d.qty), cur: sold ? "" : d.costType, p: d.cost, nt: "COMPRADO", b: sold ? "COMPRADO" : "ADQUIRIR", a: "shop:deal:" + string(i), tipo: "oro", ok: !sold };
 }
-/// Icono de categoría en pixel art (hoja, huevo, paleta, engranaje)
-function chest_cat_icon(cid, cx, cy, S) { hab_item_art(cid == "habitat" ? "leaf" : (cid == "creatures" ? "egg" : (cid == "cosmetic" ? "palette" : "gear")), cx, cy, S); }
-function pack_card(X, Y, W, H, rc, spr, big, sub, label, style, tag, act) {
-	shop_card_base(X, Y, W, H, rc, "");
-	if (tag != "") { cr_rrect(X + W / 2 - 46, Y - 6, 92, 18, 6, CR_OL); cr_rrect(X + W / 2 - 44, Y - 4, 88, 14, 5, "#ff7ab8"); cr_plain(tag, X + W / 2, Y + 3, "#ffffff", 7, "center", "middle", "crs"); }
-	lab_spr(spr, X + W / 2 - 22, Y + 20, 44, lab_cur_frame());
-	cr_text(big, X + W / 2, Y + 84, "#ffffff", 18, "center", "middle");
-	cr_plain(sub, X + W / 2, Y + 104, "#a586d3", 8, "center", "middle", "crs");
-	cr_btn(X + 8, Y + H - 40, W - 16, 30, label, style, act, 11);
-}
+function shop_cofre(cat, ri, arte_ri = ri) { return method({ cat: cat, ri: arte_ri }, function(cx, cy) { chest_draw(cx, cy - 4 + sin(current_time / 500 + cx) * 3, 6, cat, ri, 0, 1, 66); }); }
+function shop_moneda(spr) { return method({ spr: spr }, function(cx, cy) { lab_spr(spr, cx - 28, cy - 28, 56); }); }
+/// Anota una sección para el recorrido
+function shop_sec(t, X, Y, W, H) { array_push(global.shop_secs, t); ui_mark("sec_" + string(array_length(global.shop_secs) - 1), X, Y, W, H, global.lab.tab); }
 
-/// COFRES (ofertas, los tuyos y los de cada categoría) o, con banco, NÚCLEOS Y ADN
+/// COFRES (los tuyos, los de cada categoría y las ofertas) o, con banco, NÚCLEOS Y ADN
 function shop_draw(X, Y, W, H, banco = false) {
-	var key = banco ? "bank" : "shop", sy = Y, sh = H, sc = ui_scroll_get(key), pH = 168;
-	ui_clip_begin(X - 2, sy, W + 4, sh);
-	var yy = sy - sc, cw = W - 14, gap = 12, cardW = floor((cw - 3 * gap) / 4), cardH = 232;
-	var s0 = shopState();
-	global.shop_secs = [];   // secciones dibujadas y su altura, para el recorrido
+	var key = banco ? "bank" : "shop", yy = pag_abre(key, X, Y, W, H), top = Y, bot = Y + H, L = [], i, y0, SS = shopState(), prueba = global.SHOP_CONFIG.testMode;
+	global.shop_secs = [];   // secciones dibujadas, para el recorrido
 	if (!banco) {
-	// 1. Ofertas diarias
-	shop_section(X, yy, cw, "OFERTAS DIARIAS", "#f3c349", "RENUEVA EN " + shop_fmt(shop_ms_to_midnight())); yy += 38;
-	chest_card(X, yy, cardW, cardH, "habitat", 0, "free", 0);
-	var D = dealsOfDay();
-	for (var i = 0; i < array_length(D); i++) deal_card(X + (i + 1) * (cardW + gap), yy, cardW, cardH, D[i], i);
-	yy += cardH + 18;
-	// 2. Mis cofres
-	moveRetiredChests();
-	var mine = chests_owned(), c3 = floor((cw - 2 * gap) / 3);
-	if (array_length(mine) > 0) {
-		shop_section(X, yy, cw, "MIS COFRES", "#7dffc4", "GANADOS JUGANDO Y EN MISIONES"); yy += 38;
-		for (var m = 0; m < array_length(mine); m++) {
-			var col = m mod 3, row = m div 3;
-			chest_card(X + col * (c3 + gap), yy + row * (cardH + gap), c3, cardH, mine[m].category, mine[m].ri, "stock", mine[m].n);
+		moveRetiredChests();
+		var libre = SS.freeAt - epoch_ms(), mine = chests_owned();
+		if (libre <= 0) pag_boton(X + W - 210, yy + 40, 210, 35, "ABRIR COFRE GRATIS", "shop:free", "oro");
+		yy += pag_cab(X, yy, W - (libre <= 0 ? 226 : 0), "COFRES", "Consulta el contenido antes de abrir.");
+		yy += pag_aviso(X, yy, W, "Cada cofre enseña en VISTA PREVIA sus probabilidades y lo que pasa con los duplicados.");
+		if (array_length(mine) > 0) {
+			y0 = yy; yy += 14 + pag_seccion(X, yy + 10, W, "MIS COFRES", "GANADOS JUGANDO Y EN MISIONES");
+			for (i = 0; i < array_length(mine); i++) { var q = mine[i]; array_push(L, { ah: 155, tit: "Cofre " + global.CHEST_LBL[q.ri] + " · " + chest_cat(q.category).label, desc: "", arte: shop_cofre(q.category, q.ri), et: global.RAR_LBL[q.ri], der: "x" + string(q.n), cur: "", p: 0, nt: "ES TUYO", b: "ABRIR", a: "shop:stock:" + q.category + ":" + string(q.ri), tipo: "oro", ok: true, ver: "shop:info:" + q.category + ":" + string(q.ri) }); }
+			yy = pag_rejilla(L, X, yy, W, top, bot, shop_alto, shop_carta); shop_sec("MIS COFRES", X, y0 + 6, W, yy - y0 - 14);
+			yy += pag_seccion(X, yy, W, "TIENDA DE COFRES");
 		}
-		yy += ceil(array_length(mine) / 3) * (cardH + gap) + 6;
-	}
-	// 3. Cofres por categoría
-	shop_section(X, yy, cw, "COFRES", "#b092f7", "ELIGE QUÉ RECOMPENSA QUIERES · TOCA ? PARA VER EL DETALLE"); yy += 38;
-	var cx = X, SC = shopCats();
-	for (var k = 0; k < array_length(SC); k++) {
-		var K = SC[k], on = K.id == global.shopCat;
-		cv_font("crs", 7); var bw = cv_measure_text(K.label) + 34;
-		var hv = ui_btn(cx, yy, bw, 28, "shop:cat:" + K.id);
-		cr_rrect(cx, yy, bw, 28, 7, CR_OL);
-		cr_rrect(cx + 2, yy + 2, bw - 4, 24, 6, on ? mixHex(K.color, "#ffffff", 0.15) : (hv ? "#3a1f66" : "#2b1559"), on ? shadeHex(K.color, 0.6) : "#1c0d38");
-		chest_cat_icon(K.id, cx + 15, yy + 14, 18);
-		cr_plain(K.label, cx + 26, yy + 14, on ? "#ffffff" : "#efe6ff", 7, "left", "middle", "crs");
-		cx += bw + 6;
-	}
-	yy += 38;
-	for (var r = 0; r < 3; r++) chest_card(X + r * (c3 + gap), yy, c3, cardH, global.shopCat, global.SHOP_TIERS[r], "buy", 0);
-	yy += cardH + 18;
+		y0 = yy; L = gal_filtra("chest");
+		if (global.gal.ir != undefined) { for (i = 0; i < array_length(L) && L[i].cat != global.gal.ir; i++) {} var cs = clamp(floor((W + 12) / 190), 2, 4); global.ui_scroll[$ key] = yy - Y + ui_scroll_get(key) + (i div cs) * (gal_alto(L[0], floor((W - (cs - 1) * 12) / cs)) + 12) - 10; global.gal.ir = undefined; }
+		yy = pag_rejilla(L, X, yy, W, top, bot, gal_alto, gal_carta); shop_sec("COFRES", X, y0, W, yy - y0 - 12);
+		y0 = yy; yy += pag_seccion(X, yy + 6, W, "OFERTAS DIARIAS", tr("RENUEVA EN") + " " + shop_fmt(shop_ms_to_midnight())) + 6;
+		L = [{ ah: 155, tit: "COFRE SORPRESA", desc: "Un Cofre Normal cada " + string(global.SHOP_CONFIG.freeChestHours) + " h · categoría sorpresa", arte: shop_cofre("habitat", 0), et: "GRATIS", der: "", cur: "", p: 0, nt: libre > 0 ? "VUELVE EN" : "LISTO", b: libre > 0 ? shop_fmt(libre) : "¡RECLAMAR!", a: "shop:free", tipo: "oro", ok: libre <= 0, ver: "shop:freeinfo" }];
+		var D = dealsOfDay(); for (i = 0; i < array_length(D); i++) array_push(L, shop_deal(D[i], i));
+		yy = pag_rejilla(L, X, yy, W, top, bot, shop_alto, shop_carta); shop_sec("OFERTAS DIARIAS", X, y0, W, yy - y0 - 12);
 	} else {
-	// 4. ADN
-	shop_section(X, yy, cw, "ADN", "#4ddb8f", global.SHOP_CONFIG.testMode ? "CANJE O COMPRA · MODO PRUEBA" : "CANJE O COMPRA"); yy += 38;
-	for (var a = 0; a < array_length(global.ADN_PACKS); a++) { var p = global.ADN_PACKS[a];
-		pack_card(X + a * (cardW + gap), yy, cardW, pH, "#4ddb8f", "spr_cur_dna", "+" + string(p.dna), "ADN", "◆ " + string(p.gems), "violet", p.tag, "shop:adn:" + string(a)); }
-	for (var ac = 0; ac < array_length(global.ADN_CASH_PACKS); ac++) { var cp = global.ADN_CASH_PACKS[ac];
-		pack_card(X + (ac + array_length(global.ADN_PACKS)) * (cardW + gap), yy, cardW, pH, "#4ddb8f", "spr_cur_dna", "+" + string(cp.dna), "ADN", global.SHOP_CONFIG.testMode ? cp.price : "NO DISPONIBLE", "gold", cp.tag, "shop:dnacash:" + string(ac)); }
-	yy += pH + 18;
-	// 5. Núcleos
-	shop_section(X, yy, cw, "NÚCLEOS", "#8cd9f8", global.SHOP_CONFIG.testMode ? "COMPRA DE NÚCLEOS · MODO PRUEBA" : "COMPRA DE NÚCLEOS"); yy += 38;
-	for (var g = 0; g < array_length(global.GEM_PACKS); g++) { var gp = global.GEM_PACKS[g];
-		pack_card(X + g * (cardW + gap), yy, cardW, pH, "#8cd9f8", "spr_cur_gem", string(gp.gems), "NÚCLEOS", global.SHOP_CONFIG.testMode ? gp.price : "NO DISPONIBLE", "gold", gp.tag, "shop:gems:" + string(g)); }
-	yy += pH + 18;
-	// 6. Donar
-	shop_section(X, yy, cw, "APOYA EL JUEGO", "#ff8fa9", ""); yy += 38;
-	cr_card(X, yy, cw, 70);
-	cr_text("♥", X + 34, yy + 35, "#ff7ab8", 26, "center", "middle");
-	cr_para("¿Te gusta CELLORA? Con tu donación seguimos creando criaturas, mapas y mejoras.", X + 62, yy + 22, "#efe6ff", 8, cw - 200, "crs", 13);
-	cr_btn(X + cw - 124, yy + 18, 110, 32, "♥ DONAR", "pink", "shop:donate", 11);
-	yy += 84;
+		var nd = "NO DISPONIBLE";
+		yy += pag_cab(X, yy, W, "NÚCLEOS Y ADN", prueba ? "Compras simuladas: no se cobra dinero real." : "Consigue núcleos y ADN.");
+		for (i = 0; i < array_length(global.GEM_PACKS); i++) { var g = global.GEM_PACKS[i]; array_push(L, { ah: 125, tit: lab_miles(g.gems) + " " + tr("NÚCLEOS"), desc: "", arte: shop_moneda("spr_cur_gem"), et: "", der: g.tag, cur: "", b: prueba ? "US$ " + string_delete(g.price, 1, 1) : nd, a: "shop:gems:" + string(i), tipo: "oro", ok: true }); }
+		for (i = 0; i < array_length(global.ADN_CASH_PACKS); i++) { var c = global.ADN_CASH_PACKS[i]; array_push(L, { ah: 125, tit: lab_miles(c.dna) + " ADN", desc: "", arte: shop_moneda("spr_cur_dna"), et: "", der: c.tag, cur: "", b: prueba ? "US$ " + string_delete(c.price, 1, 1) : nd, a: "shop:dnacash:" + string(i), tipo: "oro", ok: true }); }
+		for (i = 0; i < array_length(global.ADN_PACKS); i++) { var a = global.ADN_PACKS[i]; array_push(L, { ah: 125, tit: lab_miles(a.dna) + " ADN", desc: "", arte: shop_moneda("spr_cur_dna"), et: "CANJE", der: a.tag, cur: "", b: string(a.gems) + " " + tr("NÚCLEOS"), a: "shop:adn:" + string(i), tipo: "oro", ok: true }); }
+		array_push(L, { ah: 125, tit: "APOYA EL JUEGO", desc: "", arte: function(cx, cy) { cr_glyph("♥", cx - 28, cy - 28 + sin(current_time / 300) * 2, 56, "#ff7ab8"); }, et: "", der: "", cur: "", b: "DONAR", a: "shop:donate", tipo: "oro", ok: true });
+		y0 = yy; yy = pag_rejilla(L, X, yy, W, top, bot, shop_alto, shop_carta); shop_sec("NÚCLEOS", X, y0, W, yy - y0 - 12);
 	}
-	for (var q = 0, SS = global.shop_secs, sn = array_length(SS); q < sn; q++) ui_mark("sec_" + string(q), X + 4, SS[q][1] + 4, cw - 8, (q + 1 < sn ? SS[q + 1][1] - 18 : yy - 14) - SS[q][1] - 4, key);
-	ui_clip_end();
-	ui_scroll_update(key, X, sy, W, sh, yy - (sy - sc));
-	var unused = s0;
+	pag_cierra(key, X, Y, W, H, yy - 12);
 }
 
 // ---------- ventanas de la tienda ----------
@@ -659,9 +575,9 @@ function shop_modal_body(Mo, X, Y, W, measure) {
 			return modal_rows(L2, X, Y, W, measure);
 		case "simbuy":
 			if (!measure) {
-				cr_para(D.what, X, yy, "#ffffff", 11, W, "crs", 15, "center"); cr_para("Precio previsto: " + D.price + " USD", X, yy + 20, "#efe6ff", 8, W, "crs", 13, "center");
-				cr_para("MODO PRUEBA: no se cobra dinero real.", X, yy + 40, "#ff7ab8", 8, W, "crs", 13, "center");
-				cr_btn(X, yy + 64, W, 36, "SIMULAR", "gold", "shop:simok", 12); cr_btn(X, yy + 108, W, 30, "CANCELAR", "dark", "mod:close", 10, true, "crs");
+				cr_para(D.what, X, yy, "#ffffff", 14, W, "silkb", 18, "center"); cr_para("Precio previsto: " + D.price + " USD", X, yy + 22, "#b3a7c7", 11, W, "silk", 15, "center");
+				cr_para("MODO PRUEBA: no se cobra dinero real.", X, yy + 41, "#ff9ecb", 11, W, "silk", 15, "center");
+				pag_boton(X, yy + 64, W, 36, "SIMULAR", "shop:simok", "oro", true, 12); pag_boton(X, yy + 108, W, 31, "CANCELAR", "mod:close");
 			}
 			return 142;
 		case "donate":
@@ -672,22 +588,22 @@ function shop_modal_body(Mo, X, Y, W, measure) {
 			var items = redeem_items(), have = sget(PF, "cosmeticShards", 0);
 			var hh = 300;
 			if (!measure) {
-				cr_para("Tienes " + string(have) + " fragmentos cosméticos. Elige un cosmético que aún no tengas:", X, yy, "#efe6ff", 8, W, "crs", 13);
+				cr_para("Tienes " + string(have) + " fragmentos cosméticos. Elige un cosmético que aún no tengas:", X, yy, "#b3a7c7", 11, W, "silk", 15);
 				var ly = yy + 30, lh = hh - 30 - 44, sc = ui_scroll_get("redeem");
 				ui_clip_begin(X, ly, W, lh);
 				for (var r = 0; r < array_length(items); r++) {
 					var it = items[r], by = ly + r * 40 - sc;
 					if (by + 36 < ly || by > ly + lh) continue;
 					var cst = global.SHARD_COST[it.ri], can = have >= cst;
-					cr_btn(X, by, W - 12, 34, "", "dark", "shop:redeemi:" + string(r), 10, can);
-					cr_plain(it.it.name, X + 12, by + 11, RCOL(it.ri), 9, "left", "middle", "lilita");
-					cr_plain(it.glabel + " · " + global.RAR_LBL[it.ri], X + 12, by + 24, "#c5b4ec", 6, "left", "middle", "crs");
-					cr_plain(string(cst) + " FRAG.", X + W - 24, by + 17, "#ffffff", 9, "right", "middle", "lilita");
+					pag_boton(X, by, W - 12, 35, "", "shop:redeemi:" + string(r), "gris", can);
+					cr_plain(it.it.name, X + 12, by + 11, RCOL(it.ri), 11, "left", "middle", "silkb");
+					cr_plain(it.glabel + " · " + global.RAR_LBL[it.ri], X + 12, by + 24, "#b3a7c7", 9, "left", "middle", "silk");
+					cr_plain(string(cst) + " FRAG.", X + W - 24, by + 17, "#e6c779", 11, "right", "middle", "silkb");
 				}
-				if (array_length(items) == 0) cr_plain("Ya tienes todos los cosméticos.", X + W / 2, ly + 20, "#7dffc4", 9, "center", "middle", "crs");
+				if (array_length(items) == 0) cr_plain("Ya tienes todos los cosméticos.", X + W / 2, ly + 20, "#7dffc4", 11, "center", "middle", "silk");
 				ui_clip_end();
 				ui_scroll_update("redeem", X, ly, W, lh, array_length(items) * 40, true);
-				cr_btn(X, yy + hh - 36, W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
+				pag_boton(X, yy + hh - 36, W, 31, "CERRAR", "mod:close");
 			}
 			return hh;
 	}
@@ -700,16 +616,16 @@ function modal_rows(L, X, Y, W, measure) {
 		var r = L[i];
 		switch (r[0]) {
 			case "p": case "c":
-				var n = array_length(cr_wrap(r[1], "crs", 8, W));
-				if (!measure) cr_para(r[1], X, yy, r[2], 8, W, "crs", 13);
-				yy += n * 13 + 6; break;
+				var n = array_length(ui_wrap(r[1], "silk", 11, W));
+				if (!measure) cr_para(r[1], X, yy, r[2], 11, W, "silk", 15);
+				yy += n * 15 + 5; break;
 			case "odd":
 				if (!measure) {
 					var col = RCOL(r[1]);
-					cr_plain(string_upper(global.RAR_LBL[r[1]]), X, yy + 6, col, 8, "left", "middle", "crs");
+					cr_plain(string_upper(global.RAR_LBL[r[1]]), X, yy + 6, col, 10, "left", "middle", "silk");
 					fill_r(X + 90, yy + 2, W - 150, 9, "#140828"); fill_r(X + 90, yy + 2, (W - 150) * r[2], 9, col);
 					var pc = r[2] * 100;
-					cr_plain((pc < 10 ? string_format(pc, 0, 1) : string(round(pc))) + "%", X + W, yy + 6, col, 8, "right", "middle", "crs");
+					cr_plain((pc < 10 ? string_format(pc, 0, 1) : string(round(pc))) + "%", X + W, yy + 6, col, 10, "right", "middle", "silk");
 				}
 				yy += 16; break;
 			case "don":
@@ -721,14 +637,13 @@ function modal_rows(L, X, Y, W, measure) {
 				yy += 56; break;
 		}
 	}
-	if (!measure) cr_btn(X, yy + 4, W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
+	if (!measure) pag_boton(X, yy + 4, W, 31, "CERRAR", "mod:close");
 	return yy - Y + 40;
 }
 
 function shop_action(parts) {
 	if (parts[0] == "rev") { reveal_action(parts[1]); return; }
 	switch (parts[1]) {
-		case "cat": global.shopCat = parts[2]; sfx_play("tab"); break;
 		case "free": openChest(randomCategory(), 0, "free"); break;
 		case "stock": openChest(parts[2], real(parts[3]), "stock"); break;
 		case "buy": openChest(parts[2], real(parts[3]), "buy"); break;

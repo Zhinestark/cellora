@@ -18,7 +18,6 @@ global.CR_STYLES = {
 
 /// Fuente "crs": texto pequeño del tema (CRFont = Lilita One), 2 px mayor que el tamaño pedido para igualar el .5rem del original.
 function cr_font(font, px) { if (font == "crs") return ["lilita", px + 2]; return [font, px]; }
-function cr_wrap(str, font, px, maxw) { var f = cr_font(font, px); return ui_wrap(str, f[0], f[1], maxw); }
 
 /// Símbolos que las fuentes no traen (★ ♥ ◆ ✓ ▲ ▼ ▾ ▶ ⚑): se dibujan como píxeles 7x7.
 global.CR_GLYPHS = {
@@ -192,22 +191,6 @@ function cr_btn(xx, yy, w, h, label, style, act, px = 14, enabled = true, font =
 }
 /// Botón plano del tema: un color y borde oscuro de 3 px
 function cr_plano(xx, yy, w, h, col, r = 10, borde = "#140a24", col2 = undefined) { cr_rrect(xx, yy, w, h, r, borde); cr_rrect(xx + 3, yy + 3, w - 6, h - 6, r - 2, col, col2); }
-/// Tarjeta violeta (cr-card): degradado #432580→#2b1559, borde #1a0b2e y filo interior violeta.
-function cr_card(xx, yy, w, h, active = false, accent = undefined, r = 10) {
-	cr_rrect(xx, yy + 3, w, h, r, "rgba(10,4,22,0.55)");
-	cr_rrect(xx, yy, w, h, r, CR_OL);
-	cr_rrect(xx + 3, yy + 3, w - 6, h - 6, r - 2, "#432580", "#2b1559");
-	cr_rstroke(xx + 3, yy + 3, w - 6, h - 6, r - 2, "rgba(180,108,255,0.40)", 2);
-	if (active) cr_rstroke(xx, yy, w, h, r, accent ?? "#7dffc4", 4);
-}
-/// Banda de título de sección (degradado violeta con texto contorneado).
-function cr_band(xx, yy, w, h, title, right = "", col = "#b46cff") {
-	cr_rrect(xx, yy, w, h, 8, CR_OL);
-	cr_rrect(xx + 3, yy + 3, w - 6, h - 6, 6, mixHex(col, "#ffffff", 0.25), shadeHex(col, 0.62));
-	cv_alpha(0.25); cr_rrect(xx + 3, yy + 3, w - 6, round((h - 6) * 0.46), 6, "#ffffff"); cv_alpha(1);
-	cr_text(title, xx + 12, yy + h / 2, "#ffffff", 13, "left", "middle");
-	if (right != "") cr_plain(right, xx + w - 12, yy + h / 2, "#efe6ff", 8, "right", "middle", "silkb");
-}
 /// Caja oscura (paneles de información).
 function cr_box(xx, yy, w, h, bg = "#1c0d38", r = 8) {
 	cr_rrect(xx, yy, w, h, r, CR_OL);

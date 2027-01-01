@@ -91,7 +91,7 @@ function tour_tienda() {
 		"COFRES": "Cofres: cada categoría tiene su propia tabla de recompensas. La rareza mejora la calidad y la cantidad.", "TALLER": "Taller: los repetidos de cosméticos y tecnología se convierten en recursos propios que puedes canjear.",
 		"ADN": "ADN: sirve para subir de nivel a tus personajes y para cofres normales. Puedes canjearlo por núcleos o comprarlo.", "NÚCLEOS": "Núcleos: la moneda premium para cofres épicos y legendarios.", "APOYA EL JUEGO": "Donar: apoya el desarrollo del juego con un aporte voluntario." };
 	var O = [], S = global.shop_secs;
-	for (var i = 0; i < array_length(S); i++) array_push(O, ["say", H[$ S[i][0]] ?? ""], ["hl", ["m:sec_" + string(i)]], ["gate"]);
+	for (var i = 0; i < array_length(S); i++) array_push(O, ["say", H[$ S[i]] ?? ""], ["hl", ["m:sec_" + string(i)]], ["gate"]);
 	return O;
 }
 function tour_pasos_hab() {
