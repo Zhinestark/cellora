@@ -164,11 +164,16 @@ function org_panel_boton(bx, by, bw, bh, l1, l2, act, fuerte) {
 	cv_fill_text(l2, bx + bw / 2, by + 28);
 	ui_btn(bx, by, bw, bh, "orgup:" + act);
 }
+/// Arriba del panel en táctil: bajo el engranaje, la tarjeta del rival y el texto de objetivo
+function org_panel_y() {
+	var p = runPlayer(), y0 = round(98 * hud_k());
+	return p != undefined && hud_pill_visible(p) ? max(y0, max(hud_techo(), rival_hueco()) + 25) : y0;
+}
 function org_panel_draw() {
 	var o = global.org_sel, A = (o != undefined || global.org_rep >= 0) ? obra_acciones() : [], na = array_length(A);
 	if (o == undefined && na == 0) return;
 	var T = global.ORG_T, bw = 118, bh = 40, gap = 6, y0 = round(view_h() * 0.18), tc = global.IS_TOUCH, izq = tc ? 176 * hud_k() : 0;   // en táctil: el nombre encima y el panel entre el minimapa y los mandos
-	if (tc) y0 = round(98 * hud_k());
+	if (tc) y0 = org_panel_y();
 	cv_font("silkb", tc ? 9 : 11); if (tc) bw = 90;
 	for (var j = 0; j < 3; j++) bw = max(bw, ceil(cv_measure_text(global.ORG_PARTS[j][1] + " 0/" + string(T.max))) + (tc ? 8 : 14));   // que quepa el nombre más largo
 	for (var j2 = 0; j2 < na; j2++) bw = max(bw, ceil(cv_measure_text(A[j2][1])) + (tc ? 8 : 14));

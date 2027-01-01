@@ -141,7 +141,9 @@ function hud_prefs() {
 	return global.hudp;
 }
 /// Escala de la interfaz de partida. En teléfonos bajos la interfaz general se encoge para tener 480 de alto; los mandos no, para que se toquen bien
-function hud_k() { return global.IS_TOUCH ? min(hud_prefs().scale * global.tac.hudk, view_w() / 600) : hud_prefs().scale; }
+function hud_k() { return global.IS_TOUCH ? min(hud_prefs().scale * global.tac.hudk, view_w() / 640, view_h() / 340) : hud_prefs().scale; }
+/// Altura desde la que caben los textos de arriba al centro
+function hud_techo() { return global.IS_TOUCH ? round(50 * hud_k()) : (hud_chico() ? 48 : 58); }
 /// Borde derecho de lo que hay arriba a la izquierda: minimapa y caras del equipo
 function hud_izq() {
 	var H = hud_prefs(), x0 = H.radar && tut_ok("radar") ? (global.IS_TOUCH ? 168 : 138) : 8, n = 0;
@@ -369,7 +371,7 @@ function hud_pintar() {
 	if (hud_pill_visible(p)) {   // texto de objetivo: solo cuando importa
 		var O = hud_objetivo(p);
 		cv_font("ps2p", 7.4); var pw = round(cv_measure_text(txt_clean(O[0]))) + 24, px = round(vw / 2 - pw / 2);
-		var oy = max(hud_chico() ? 48 : 58, rival_hueco());
+		var oy = max(hud_techo(), rival_hueco());
 		fill_r(px, oy, pw, 21, O[2] ? O[1] : "#34195d"); fill_r(px + 2, oy + 2, pw - 4, 17, "#080f1b");
 		ui_text(O[0], vw / 2, oy + 7, O[1], 7.4, "center");
 	}
@@ -428,9 +430,9 @@ function hud_pintar_abajo() {
 function hud_franja_y(k) { var h = rival_hueco(); return h > 0 ? max(104, (h + 25) / k) : 104; }
 function hud_avisos_y(p) {
 	var h = rival_hueco(), H = hud_prefs();
-	if (h <= 0) return (hud_chico() ? 48 : 58) + (hud_pill_visible(p) ? 27 : 0);
-	if (H.strip && array_length(squadMinionsFor(p)) > 0) return (hud_franja_y(H.scale) + 21) * H.scale;
-	return max(58, h + (hud_pill_visible(p) ? 25 : 0));
+	if (h <= 0) return hud_techo() + (hud_pill_visible(p) ? 27 : 0);
+	if (H.strip && array_length(squadMinionsFor(p)) > 0) return (hud_franja_y(hud_k()) + 21) * hud_k();
+	return max(hud_techo(), h + (hud_pill_visible(p) ? 25 : 0));
 }
 /// Franja de compañeros: función, vida, carga y qué hacen
 function hud_strip(p, vw, k) {
@@ -509,10 +511,29 @@ function hud_sector(cx, cy, r, f, al) {
 	for (var i = 0; i <= n; i++) { var a = -pi / 2 + TAU * f * i / n; draw_vertex_colour(cx + cos(a) * r, cy + sin(a) * r, c, al); }
 	draw_primitive_end();
 }
+/// Adornos que no cambian: se pintan una vez en un lienzo pequeño y después solo se estampan. fn(cx, cy, A) los dibuja; R es el radio que ocupan
+global.hud_sellos = {};
+global.hud_sellos_n = 0;
+function hud_sello(key, cx, cy, R, fn, A) {
+	var kk = global.GUI_K * global.ui_k, id_s = key + "|" + string_format(kk, 1, 4), c = global.hud_sellos[$ id_s];
+	if (c == undefined) {
+		if (global.hud_sellos_n > 80) {   // cambió el tamaño muchas veces: se empieza de cero
+			var N = struct_get_names(global.hud_sellos);
+			for (var i = 0; i < array_length(N); i++) { var v = global.hud_sellos[$ N[i]]; if (surface_exists(v.surf)) surface_free(v.surf); }
+			global.hud_sellos = {}; global.hud_sellos_n = 0;
+		}
+		c = cv_canvas_k(R * 2, R * 2, kk); c.hecho = false; global.hud_sellos[$ id_s] = c; global.hud_sellos_n++;
+	}
+	if (!c.hecho || !surface_exists(c.surf)) { cv_target_push(c, true); fn(R, R, A); cv_target_pop(); c.hecho = true; }
+	cv_draw_canvas(c, round((cx - R) * kk) / kk, round((cy - R) * kk) / kk, c.w / kk, c.h / kk);
+}
 function hud_sombra(cx, cy, r) { cv_fill_style(cv_radial(cx, cy + 4, 0, cx, cy + 4, r + 9).add(0, "rgba(0,0,0,.5)").add((r - 4) / (r + 9), "rgba(0,0,0,.5)").add(1, "rgba(0,0,0,0)")); cv_circle(cx, cy + 4, r + 9); }
-function hud_brillo(cx, cy, r, col, a) { var c = css_col(col); cv_fill_style(cv_radial(cx, cy, 0, cx, cy, r + 14).add(0, cv_rgba(color_get_red(c[0]), color_get_green(c[0]), color_get_blue(c[0]), a)).add((r - 1) / (r + 14), cv_rgba(color_get_red(c[0]), color_get_green(c[0]), color_get_blue(c[0]), a)).add(1, cv_rgba(color_get_red(c[0]), color_get_green(c[0]), color_get_blue(c[0]), 0))); cv_circle(cx, cy, r + 14); }
+function hud_brillo(cx, cy, r, col, a) { hud_sello("b" + string(r) + col + string(a), cx, cy, ceil(r) + 16, hud_brillo_p, [r, col, a]); }
+function hud_brillo_p(cx, cy, A) { var r = A[0], col = A[1], a = A[2]; var c = css_col(col); cv_fill_style(cv_radial(cx, cy, 0, cx, cy, r + 14).add(0, cv_rgba(color_get_red(c[0]), color_get_green(c[0]), color_get_blue(c[0]), a)).add((r - 1) / (r + 14), cv_rgba(color_get_red(c[0]), color_get_green(c[0]), color_get_blue(c[0]), a)).add(1, cv_rgba(color_get_red(c[0]), color_get_green(c[0]), color_get_blue(c[0]), 0))); cv_circle(cx, cy, r + 14); }
 /// Disco pequeño: borde dorado de 2 px entre dos filos oscuros
-function hud_disco(cx, cy, r, borde, luz = "#2b2a4a", fondo = "#0c1020", lw = 2) {
+function hud_disco(cx, cy, r, borde, luz = "#2b2a4a", fondo = "#0c1020", lw = 2) { hud_sello("d" + string(r) + borde + luz + fondo + string(lw), cx, cy, ceil(r) + 15, hud_disco_p, [r, borde, luz, fondo, lw]); }
+function hud_disco_p(cx, cy, A) {
+	var r = A[0], borde = A[1], luz = A[2], fondo = A[3], lw = A[4];
 	hud_sombra(cx, cy, r);
 	cv_fill_style("#05070e"); cv_circle(cx, cy, r + 2.5);
 	cv_fill_style(borde); cv_circle(cx, cy, r);
@@ -520,7 +541,9 @@ function hud_disco(cx, cy, r, borde, luz = "#2b2a4a", fondo = "#0c1020", lw = 2)
 	cv_fill_style(cv_radial(cx, cy - r * 0.3, 0, cx, cy - r * 0.3, r * 1.1).add(0, luz).add(1, fondo)); cv_circle(cx, cy, r - lw - 2.5);
 }
 /// Disco grande con aro de n tramos; l encendidos. mej: aro de una mejora (empieza arriba y va por fuera)
-function hud_disco_aro(cx, cy, r, n, l, gris = false, mej = false, off = "#4a3c22") {
+function hud_disco_aro(cx, cy, r, n, l, gris = false, mej = false, off = "#4a3c22") { hud_sello("a" + string(r) + "," + string(n) + "," + string(l) + string(gris) + string(mej) + off, cx, cy, ceil(r) + 15, hud_disco_aro_p, [r, n, l, gris, mej, off]); }
+function hud_disco_aro_p(cx, cy, A) {
+	var r = A[0], n = A[1], l = A[2], gris = A[3], mej = A[4], off = A[5];
 	hud_sombra(cx, cy, r);
 	cv_fill_style("#05070e"); cv_circle(cx, cy, r + (mej ? 3 : 2));
 	cv_fill_style(cv_radial(cx, cy - r * 0.3, 0, cx, cy - r * 0.3, r * 1.1).add(0, gris ? "#2e2e2e" : "#2b2a4a").add(1, gris ? "#111111" : "#0c1020")); cv_circle(cx, cy, r - (mej ? 3 : 6.5));
@@ -541,8 +564,9 @@ global.HUD_REJ = {
 	skill: [13, ["#ff8bc8", "#ffcbe6", "#ffffff"], ["#a8a8a8", "#d8d8d8", "#ffffff"], [6, 0, 1, 0, 6, 1, 1, 0, 6, 2, 1, 0, 6, 3, 1, 0, 5, 4, 1, 0, 6, 4, 1, 1, 7, 4, 1, 0, 4, 5, 1, 0, 5, 5, 1, 1, 6, 5, 1, 2, 7, 5, 1, 1, 8, 5, 1, 0, 0, 6, 4, 0, 4, 6, 1, 1, 5, 6, 3, 2, 8, 6, 1, 1, 9, 6, 4, 0, 4, 7, 1, 0, 5, 7, 1, 1, 6, 7, 1, 2, 7, 7, 1, 1, 8, 7, 1, 0, 5, 8, 1, 0, 6, 8, 1, 1, 7, 8, 1, 0, 6, 9, 1, 0, 6, 10, 1, 0, 6, 11, 1, 0, 6, 12, 1, 0]],
 	inject: [12, ["#c4a8ff", "#e4d8ff", "#ffffff"], ["#b4b4b4", "#dddddd", "#ffffff"], [9, 0, 1, 0, 10, 1, 1, 2, 7, 2, 2, 0, 9, 2, 1, 2, 11, 2, 1, 0, 7, 3, 1, 0, 8, 3, 1, 1, 6, 4, 1, 0, 7, 4, 1, 1, 8, 4, 2, 0, 5, 5, 1, 0, 6, 5, 1, 1, 7, 5, 1, 0, 4, 6, 1, 0, 5, 6, 1, 1, 6, 6, 1, 0, 3, 7, 1, 0, 4, 7, 1, 1, 5, 7, 1, 0, 3, 8, 1, 1, 4, 8, 1, 0, 2, 9, 1, 2, 3, 9, 1, 0, 1, 10, 1, 2, 0, 11, 1, 2]]
 };
-function hud_rejilla(k, cx, cy, s, gris = false) {
-	var G = global.HUD_REJ[$ k], u = s / G[0], C = G[gris ? 2 : 1], T = G[3], x0 = cx - s / 2, y0 = cy - s / 2, i;
+function hud_rejilla(k, cx, cy, s, gris = false) { hud_sello("j" + k + string(s) + string(gris), cx, cy, ceil(s / 2) + 3, hud_rejilla_p, [k, s, gris]); }
+function hud_rejilla_p(cx, cy, A) {
+	var k = A[0], s = A[1], gris = A[2], G = global.HUD_REJ[$ k], u = s / G[0], C = G[gris ? 2 : 1], T = G[3], x0 = cx - s / 2, y0 = cy - s / 2, i;
 	cv_fill_style("#05030a"); for (i = 0; i < array_length(T); i += 4) cv_fill_rect(x0 + T[i] * u, y0 + T[i + 1] * u + 2, T[i + 2] * u, u);
 	for (i = 0; i < array_length(T); i += 4) { cv_fill_style(C[T[i + 3]]); cv_fill_rect(x0 + T[i] * u, y0 + T[i + 1] * u, T[i + 2] * u, u); }
 }
@@ -607,10 +631,14 @@ function hud_fuego(vw, vh) {
 function hud_fuego_pinta(vw, vh) {
 	var k = hud_k(), q = hud_sitios().fuego, cx = vw - q[0] * k, cy = vh - q[1] * k, r = q[2] / 2 * k, on = global.tac.fuego >= 0 || global.tac.clic, c = on ? "#ffffff" : "#7dffc4";
 	ui_btn(cx - r, cy - r, r * 2, r * 2, "tac:fuego");
+	hud_sello("f" + string(k) + string(on), cx, cy, ceil(r) + 15, hud_fuego_p, [r, k, on, c]);
+}
+function hud_fuego_p(cx, cy, A) {
+	var r = A[0], k = A[1], on = A[2], c = A[3];
 	hud_sombra(cx, cy, r);
 	cv_fill_style("#05070e"); cv_circle(cx, cy, r + 2.5); cv_fill_style("#5fd9a6"); cv_circle(cx, cy, r); cv_fill_style("#05070e"); cv_circle(cx, cy, r - 3);
 	cv_fill_style(cv_radial(cx, cy, 0, cx, cy, r - 6).add(0, on ? "#2a7a60" : "#1c4a3c").add(1, on ? "#103a30" : "#08151a")); cv_circle(cx, cy, r - 6);
-	if (global.IS_TOUCH) { hud_rejilla("fire", cx, cy, 44 * k, false); return; }
+	if (global.IS_TOUCH) { hud_rejilla_p(cx, cy, ["fire", 44 * k, false]); return; }
 	ring_stroke(cx, cy, 16 * k, c, 4.5 * k);   // mira
 	fill_r(cx - 2.2 * k, cy - 25 * k, 4.4 * k, 14 * k, c); fill_r(cx - 2.2 * k, cy + 11 * k, 4.4 * k, 14 * k, c); fill_r(cx - 25 * k, cy - 2.2 * k, 14 * k, 4.4 * k, c); fill_r(cx + 11 * k, cy - 2.2 * k, 14 * k, 4.4 * k, c);
 }
@@ -792,7 +820,8 @@ function hud_map_banner(vw) {
 	var w = min(vw * 0.92, 560), cx = vw / 2;
 	if (global.IS_TOUCH && cx - w / 2 < 176 * hud_k()) { var k = hud_k(), x1 = 176 * k, x2 = vw - 202 * k; w = min(w, x2 - x1); cx = (x1 + x2) / 2; }   // entre el minimapa y los mandos
 	var lines = ui_wrap(B.blurb, "ps2p", 7, w - 32), h = 58 + array_length(lines) * 13;
-	var xx = round(cx - w / 2), yy = 128;
+	var xx = round(cx - w / 2), yy = global.IS_TOUCH ? max(128, round(98 * hud_k())) : 128;
+	if (global.org_sel != undefined) yy = global.IS_TOUCH ? org_panel_y() + 82 : max(yy, round(view_h() * 0.18) + 64);   // debajo del panel de la obra
 	fill_r(xx, yy, w, h, B.accent); fill_r(xx + 3, yy + 3, w - 6, h - 6, "rgba(8,15,27,.93)");
 	ui_text("MAPA ALEATORIO", cx, yy + 12, "#a586d3", 7, "center");
 	ui_text_sh(B.name, cx, yy + 26, B.accent, 12, "center");
