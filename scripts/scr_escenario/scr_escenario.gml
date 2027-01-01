@@ -120,6 +120,12 @@ function esc_foot_of(m, o) {
 		var rx = s[1] * ESC_S * .94, ry = max(4, min(rx * .55, s[3] * ESC_S * .5));
 		var f = { x: o.x + (o.flip ? -s[0] : s[0]) * ESC_S, y: o.y - s[2] * ESC_S - ry, rx: rx, ry: ry, low: low, top: low ? tp : 0 };
 		my = max(my, f.y); array_push(P, f); }
+	// árboles y piezas muy altas: choca también el cuerpo (tronco, cristal, chimenea), para no quedar metido en el dibujo.
+	// Una sola elipse: con dos quedaba un hueco entre ellas donde se atascaban los bots
+	if (o.huge && array_length(P) > 0) {
+		var C = o.kind == "tree" ? [.01, .285, .2, .215] : (o.kind == "crystal" ? [0, .18, .42, .17] : [0, .27, .44, .17]);   // centro x, altura, medio ancho y medio alto
+		P = [{ x: o.x + (o.flip ? -C[0] : C[0]) * o.w, y: o.y - C[1] * o.h, rx: C[2] * o.w, ry: C[3] * o.h, low: false, top: 0 }];
+	}
 	return array_length(P) == 0 ? undefined : { x: o.x, y: my, parts: P };
 }
 
