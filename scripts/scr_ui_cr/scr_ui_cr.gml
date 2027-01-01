@@ -55,7 +55,7 @@ function cr_rich(s, xx, yy, col, px, align, base, font, outline) {
 		if (global.CR_GLYPHS[$ ch] != undefined) { if (cur != "") array_push(segs, cur); array_push(segs, [ch]); cur = ""; } else cur += ch; }
 	if (cur != "") array_push(segs, cur);
 	cv_font(font, px);
-	var gs = round(px * 0.8), gw = gs + round(px * 0.2), tw = 0;
+	var gs = round(px * (font == "silk" || font == "silkb" ? 0.64 : 0.8)), gw = gs + round(px * 0.2), tw = 0;
 	for (var k = 0; k < array_length(segs); k++) tw += is_array(segs[k]) ? gw : cv_measure_text(segs[k]);
 	var x0 = align == "center" ? xx - tw / 2 : (align == "right" ? xx - tw : xx);
 	var gy = base == "middle" ? yy - gs / 2 : (base == "top" ? yy + round(px * 0.12) : yy - gs);
@@ -228,7 +228,7 @@ function ui_scroll_get(key) {
 	if (!variable_global_exists("ui_scroll")) global.ui_scroll = {};
 	return global.ui_scroll[$ key] ?? 0;
 }
-function ui_scroll_update(key, xx, yy, w, h, contentH, inModal = false) {
+function ui_scroll_update(key, xx, yy, w, h, contentH, inModal = false, col = "#b46cff", an = 6) {
 	if (!variable_global_exists("ui_scroll")) global.ui_scroll = {};
 	var s = global.ui_scroll[$ key] ?? 0;
 	var M = ST.mouse;
@@ -242,8 +242,8 @@ function ui_scroll_update(key, xx, yy, w, h, contentH, inModal = false) {
 	// barra de desplazamiento
 	if (contentH > h + 1) {
 		var th = max(30, h * h / contentH), ty = yy + (h - th) * (s / max(1, contentH - h));
-		cr_rrect(xx + w - 7, yy, 6, h, 3, "rgba(10,4,22,0.6)");
-		cr_rrect(xx + w - 7, ty, 6, th, 3, "#b46cff");
+		cr_rrect(xx + w - an - 1, yy, an, h, an / 2, "rgba(10,4,22,0.6)");
+		cr_rrect(xx + w - an - 1, ty, an, th, an / 2, col);
 	}
 	return s;
 }
