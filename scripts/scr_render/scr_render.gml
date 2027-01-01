@@ -134,6 +134,7 @@ function drawWorldFloor() {
 }
 
 function drawRoleTools() {
+	pul_manchas_draw();
 	for (var i = 0, _q4 = ST.beacons; i < array_length(_q4); i++) { var bc = _q4[i];
 		if (bc.team != "ally" && !isPointVisibleToAlly(bc.x, bc.y)) continue;   // balizas rivales solo si la niebla las deja ver
 		if (!inViewPad(bc.x, bc.y, bc.radius + 140)) continue;
@@ -618,6 +619,7 @@ function drawPreviewShapes() {
 }
 function drawFogAndFloatingTexts() {
 	perf("");
+	pul_golpes_draw();
 	drawSceneryFront();
 	perf("drawSceneryFront");
 	fog_build_surface();

@@ -1702,6 +1702,7 @@ function finishMatch(victory, title, subtitle, draw = false) {
 		color: draw ? "#4fc1ee" : (victory ? "#f3c349" : "#ff576d"), t: 0 };
 	global.aud.sup = false;
 	if (victory || draw) sfx_play("victory"); else sfx_play("defeat");
+	membrana(draw ? "#8cd9f8" : (victory ? "#ffd45e" : "#ff5d7a"), 900);
 }
 
 function dieLikeMob(xx, yy, halo, radius, mass) {

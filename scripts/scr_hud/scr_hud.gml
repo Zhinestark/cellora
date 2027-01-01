@@ -430,7 +430,7 @@ function hud_bottom_dock(p, vw, vh) {
 	var skIco = skMap[$ kitOf(p.race)] ?? "skill_amoeba", nv = p.raceLvl >= 2;
 	array_push(G1, slot_def("ESPACIO", skIco, r.skillName, !nv ? "NIV 2" : (p.skillCooldown > 0 ? fmt1(p.skillCooldown) + "s" : "LISTO"), "act:skill", nv && p.skillCooldown <= 0, nv ? slot_cd("skill", p.skillCooldown) : 0));
 	array_push(G1, slot_def("SHIFT", "dash", "IMPULSO", p.dashCooldown > 0 ? fmt1(p.dashCooldown) + "s" : "LISTO", "act:dash", p.dashCooldown <= 0, slot_cd("dash", p.dashCooldown)));
-	if (PF.inventory.infectors > 0) array_push(G1, slot_def("Q", "inject", "Inyectar", "x" + string(PF.inventory.infectors), "act:infector"));
+	array_push(G1, slot_def("Q", "inject", "Inyectar", "x" + string(PF.inventory.infectors), "act:infector", PF.inventory.infectors > 0));   // a cero se ve apagado y avisa dónde comprar
 	array_push(G1, slot_def("E", "auto", "Auto", ST.autoFire ? "ON" : "OFF", "act:autofire", true, 0, ST.autoFire));
 	if (ST.squadNearby != undefined && ST.squadPending == undefined) array_push(G1, slot_def("", "squad", "RECLUTAR", "MINION", "act:recruit"));
 	var ui = global.ROLE_TOOL_UI[$ p.role];
@@ -443,24 +443,102 @@ function hud_bottom_dock(p, vw, vh) {
 	}
 	var mp = massPassStatus(p);
 	if (mp.show) { var sp = slot_def("F", roleIconSprite("pass"), "PASAR", mp.ready ? "+" + string(mp.amount) : mp.reason, "act:pass", mp.ready, 0, false, mp.ready ? "rol" : "pase"); sp.col = "#4ddb8f"; sp.col2 = "#d6ffe9"; sp.badge = mp.ready ? "+" + string(mp.amount) : ""; array_push(G2, sp); }
+	if (global.IS_TOUCH) hud_arco(vw, vh, G1, G2);
 	var sw = vh < 640 ? 64 : 78, sh = vh < 640 ? 66 : 80, n1 = array_length(G1), n2 = array_length(G2);
-	var barW = 20 + n1 * sw + (n1 - 1) * 4 + n2 * (sw + 10), sx = global.IS_TOUCH ? vw - barW - 118 : round(vw / 2 - barW / 2), sy = vh - 8 - sh - 16;   // en táctil, a mano del pulgar derecho
+	var barW = 20 + n1 * sw + (n1 - 1) * 4 + n2 * (sw + 10), sx = round(vw / 2 - barW / 2), sy = vh - 8 - sh - 16;
+	if (!global.IS_TOUCH) {   // en táctil van en arco (hud_arco)
 	fill_r(sx, sy, barW, sh + 16, "#0a0611"); cv_clear_rect(sx + 2, sy + 2, barW - 4, sh + 12); fill_r(sx + 2, sy + 2, barW - 4, sh + 12, "rgba(8,15,27,.6)");
 	var cx = sx + 10;
 	for (var i = 0; i < n1; i++) { hud_slot(cx, sy + 8, sw, sh, G1[i]); cx += sw + 4; }
 	cx += 6;
 	for (var j = 0; j < n2; j++) { hud_slot(cx, sy + 8, sw, sh, G2[j]); cx += sw + 10; }
+	}
 	global.hud_dock_top = sy;
 	// obras del Ingeniero: se despliegan encima
 	if (!isEng || !global.build_open || !tut_ok("build")) return;
 	var canBuild = ST.allyMother.stage >= 2, SB = global.SPECIAL_BUILDS;
 	var B = [["turret", "1", "TORRE", 60], ["heal", "2", "CURA", 70], ["colony", "4", "COLONIA", SB.colony.cost], ["warehouse", "7", "Almacén", SB.warehouse.cost]];
-	var mult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop")), gw = 20 + 4 * sw + 12, gx = global.IS_TOUCH ? vw - gw - 118 : round(vw / 2 - gw / 2), gy = sy - 8 - (sh + 16), tip = -1;
+	var mult = rdef.organCostMult * (1 - RT.engineer.shopPerLv * runLv(p, "en_shop")), gw = 20 + 4 * sw + 12, gx = global.IS_TOUCH ? vw - gw - 292 : round(vw / 2 - gw / 2), gy = global.IS_TOUCH ? vh - 52 - (sh + 16) : sy - 8 - (sh + 16), tip = -1;
 	global.hud_dock_top = gy;
 	fill_r(gx, gy, gw, sh + 16, "#0a0611"); fill_r(gx + 2, gy + 2, gw - 4, sh + 12, "#08101c");
 	for (var b = 0; b < 4; b++) { var e = B[b], o = slot_def(e[1], obra_ico(e[0]), e[2], string(round(e[3] * mult)), "build:" + e[0], canBuild, 0, ST.placingOrganType == e[0]); o.oro = true;
 		if (hud_slot(gx + 10 + b * (sw + 4), gy + 8, sw, sh, o)) tip = b; }
 	if (tip >= 0) obra_tip(B[tip][0], p, gx + 10 + tip * (sw + 4) + sw / 2, gy, vw);
+}
+// ---------- botones de combate en arco alrededor de FUEGO (táctil) ----------
+/// Centros medidos desde la esquina de abajo a la derecha: poder, impulso, rol u obras, inyector
+global.ARCO = [[222, 72], [202, 147], [147, 202], [72, 222]];
+/// Sector del botón que aún se está recargando (f de 0 a 1), desde arriba
+function hud_sector(cx, cy, r, f, al) {
+	var n = max(2, ceil(28 * f)), c = make_color_rgb(8, 4, 14);
+	draw_primitive_begin(pr_trianglefan);
+	draw_vertex_colour(cx, cy, c, al);
+	for (var i = 0; i <= n; i++) { var a = -pi / 2 + TAU * f * i / n; draw_vertex_colour(cx + cos(a) * r, cy + sin(a) * r, c, al); }
+	draw_primitive_end();
+}
+/// Botón redondo con la misma definición que las casillas de la barra (slot_def)
+function hud_redondo(cx, cy, d, o) {
+	if (global.tut.active) {
+		var G = { "act:dash": "dash", "act:skill": "skill", "act:infector": "inf", "act:role": "role", "hud:build": "build" }, gt = G[$ o.act];
+		if ((gt != undefined && !tut_ok(gt)) || o.act == "act:pass") return;
+	}
+	var r = d / 2, col = o.st == "" ? "#b092f7" : o.col, is = round(d * (d < 60 ? 0.56 : 0.6));
+	global.hud_rects[$ o.act] = [cx - r, cy - r, d, d, current_time];
+	ui_btn(cx - r, cy - r, d, d, o.act);
+	cv_fill_style("#05030a"); cv_circle(cx, cy + 3, r);
+	cv_fill_style(o.sel ? "#7dffc4" : (o.en ? col : "#4a4460")); cv_circle(cx, cy, r);
+	cv_fill_style(o.sel ? "#17503d" : "#1a1030"); cv_circle(cx, cy, r - 3);
+	cv_alpha(o.en ? 1 : 0.5);
+	var ix = round(cx - is / 2), iy = round(cy - is / 2);
+	if (is_string(o.ico)) draw_ico(o.ico, ix, iy, is, o.en ? 1 : 0.5); else if (o.ico >= 0) cv_draw_sprite(o.ico, 0, ix, iy, is, is);
+	cv_alpha(1);
+	if (o.cd > 0) hud_sector(cx, cy, r - 3, min(1, o.cd), 0.7);
+	if (!o.en && d >= 60) ui_text_sh(o.sub, cx, cy - 4, "#ffffff", tr_cabe(o.sub, "ps2p", 7, d - 6), "center");
+	var b = o.act == "act:infector" ? string(PF.inventory.infectors) : o.badge;
+	if (b != "") { cv_font("ps2p", 6); var gw = max(16, cv_measure_text(b) + 8); cr_rrect(cx + r - gw + 4, cy - r - 2, gw, 14, 6, "#05030a"); cr_rrect(cx + r - gw + 6, cy - r, gw - 4, 10, 4, o.en ? col : "#6e6a80"); ui_text(b, cx + r - gw / 2 + 4, cy - r + 5, "#05030a", 6, "center", "ps2p", "middle"); }
+}
+/// Mejora de la build en el arco: aro con un tramo por nivel y flecha si se puede subir
+function hud_redondo_mejora(cx, cy, d, sid, l, tope, puede, best) {
+	var r = d / 2, h = ui_btn(cx - r, cy - r, d, d, "mob:buy:" + sid), paso = TAU / max(1, tope), M = global.mob, nuevo = M.got == sid && current_time - M.gotT < 500;
+	if (best) { cv_fill_style("rgba(255,212,94,.35)"); cv_circle(cx, cy, r + 8); }
+	cv_fill_style(nuevo ? "#ffffff" : (h ? "#2c1650" : "#150d25")); cv_circle(cx, cy, r);
+	cv_line_width(4);
+	for (var i = 0; i < tope; i++) { var a = -pi / 2 + i * paso; cv_stroke_style(i < l ? "#ffd45e" : "#4b3a8a"); cv_begin(); cv_arc(cx, cy, r + 2, a + 0.06, a + paso - 0.06); cv_stroke(); }
+	draw_ico(sid, cx - 17, cy - 17, 34, l > 0 ? 1 : 0.55);
+	if (puede) { var yy = cy - r - 12 - round(3 * abs(sin(current_time / 300))); cr_rrect(cx - 11, yy - 8, 22, 16, 5, "#ffd45e"); cv_fill_style("#2a1a02"); cv_begin(); cv_move(cx, yy - 5); cv_line(cx + 6, yy + 4); cv_line(cx - 6, yy + 4); cv_close(); cv_fill(); }
+}
+/// ⇄ cambia entre los botones de combate y las mejoras de la build, de cuatro en cuatro
+function hud_arco(vw, vh, G1, G2) {
+	var M = global.mob, A = global.ARCO, run = ST.run, i, L = [], S = plan_lv(), hab = tut_ok("lvl") && run != undefined;
+	for (i = 0; i < array_length(S); i++) if (build_es_hab(S[i][0])) array_push(L, S[i]);
+	for (i = 0; i < array_length(S); i++) if (!build_es_hab(S[i][0])) array_push(L, S[i]);
+	var pts = hab ? run.skillPoints : 0, hecho = hab && plan_hecho(), np = hab ? 1 + ceil(array_length(L) / 4) : 1;
+	if (global.tut.active && pts <= 0) M.pag = 0;   // en el tutorial, tras mejorar vuelven solos los botones
+	M.pag = M.pag mod np;
+	for (i = 0; i < array_length(G1); i++) { var o = G1[i];
+		if (o.act == "act:autofire") hud_redondo(vw - 87, vh - 159, 46, o);
+		else if (o.act == "act:recruit") hud_redondo(vw - 264, vh - 146, 50, o);
+		else if (M.pag == 0) { var q = A[o.act == "act:skill" ? 0 : (o.act == "act:dash" ? 1 : 3)]; hud_redondo(vw - q[0], vh - q[1], 68, o); } }
+	for (i = 0; i < array_length(G2); i++) { var g = G2[i];
+		if (g.act == "act:pass") hud_redondo(vw - 139, vh - 129, 46, g);
+		else if (M.pag == 0) hud_redondo(vw - A[2][0], vh - A[2][1], 68, g); }
+	if (!hab) return;
+	if (M.pag > 0) {
+		var mejor = pts > 0 ? plan_mejor() : "", k0 = (M.pag - 1) * 4;
+		for (i = k0; i < min(k0 + 4, array_length(L)); i++) { var sid = L[i][0]; hud_redondo_mejora(vw - A[i - k0][0], vh - A[i - k0][1], 60, sid, run.cards[$ sid] ?? 0, hecho ? 5 : L[i][1], pts > 0 && plan_puede(sid), sid == mejor); }
+	}
+	// ⇄ y ver la build
+	var fx = vw - 157, fy = vh - 30;
+	ui_btn(fx - 22, fy - 22, 44, 44, "mob:pag");
+	cv_fill_style(M.pag > 0 ? "#7dffc4" : "#b092f7"); cv_circle(fx, fy, 22); cv_fill_style("#3a2070"); cv_circle(fx, fy, 19);
+	cv_fill_style("#ffffff");
+	cv_begin(); cv_move(fx + 11, fy - 5); cv_line(fx + 3, fy - 11); cv_line(fx + 3, fy + 1); cv_close(); cv_fill(); fill_r(fx - 10, fy - 7, 14, 4, "#ffffff");
+	cv_begin(); cv_move(fx - 11, fy + 5); cv_line(fx - 3, fy - 1); cv_line(fx - 3, fy + 11); cv_close(); cv_fill(); fill_r(fx - 4, fy + 3, 14, 4, "#ffffff");
+	if (pts > 0 && !hecho) { cr_rrect(fx + 6, fy - 27, 20, 15, 5, "#ffd45e"); ui_text(string(pts), fx + 16, fy - 19, "#2a1a02", 8, "center", "ps2p", "middle"); }
+	ui_btn(vw - 314, vh - 44, 34, 34, "mob:mas");
+	cv_fill_style("#4b3a8a"); cv_circle(vw - 297, vh - 27, 17); cv_fill_style("#150d25"); cv_circle(vw - 297, vh - 27, 15);
+	for (i = 0; i < 3; i++) fill_r(vw - 304, vh - 34 + i * 6, 14, 3, "#ffd45e");
+	global.hud_rects.skl = M.pag == 0 ? [fx - 22, fy - 22, 44, 44, current_time] : [vw - 262, vh - 262, 230, 230, current_time];
 }
 global.radar_px = [0, 0, 118];
 function hud_radar(vw, vh, H) {
@@ -639,6 +717,7 @@ function returnToLab() {
 	simulateAwayHabitatRaid(away);
 	saveProfile();
 	tex_soltar("Partida");
+	pul_limpia(); membrana("#8cd9f8", 600);
 }
 
 // ---------- acciones de botones ----------

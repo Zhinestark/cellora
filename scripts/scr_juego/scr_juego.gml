@@ -170,6 +170,7 @@ function juego_dibujar() {
 		if (ST.mode == "gameover") end_modal_draw();
 	} else lobby_draw();
 	cv_reset_transform();
+	membrana_draw(view_w(), view_h());
 	portada_velo(view_w(), view_h());
 	if (global.ritmo != undefined && global.perf_m != undefined) ritmo_cuadro();
 }

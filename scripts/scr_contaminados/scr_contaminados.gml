@@ -213,6 +213,7 @@ function damageContaminado(c, amount, attacker) {
 	if (c.dead) return;
 	if (attacker != undefined) { c.foe = attacker; c.foeT = 4; if (sget(attacker, "isPlayer", false)) rival_golpe("contam", c); }
 	c.hp -= amount;
+	pul_golpe(c, "#b6e34a");
 	if (c.hp <= 0) {
 		c.hp = 0; c.dead = true; c.anim = "death"; c.t = 0;
 		spawnShockwave(c.x, c.y, c.radius * 2.4, "#ff5ad0");

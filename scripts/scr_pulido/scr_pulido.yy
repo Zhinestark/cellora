@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scr_pulido",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scr_pulido",
+  "parent":{
+    "name":"Dibujo",
+    "path":"folders/Scripts/Dibujo.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

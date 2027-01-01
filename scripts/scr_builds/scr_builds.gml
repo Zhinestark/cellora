@@ -1,7 +1,7 @@
 // =====================================================================================
 // BARRA DE BUILD EN PARTIDA: subir mejoras sin pausar, guiada por la build equipada, y panel para cambiarla
 // =====================================================================================
-global.mob = { open: false, pick: "", tab: "hunter", got: "", gotT: 0, abil: [] };
+global.mob = { open: false, pick: "", tab: "hunter", got: "", gotT: 0, abil: [], pag: 0 };
 
 function build_partida(rol) { var b = build_equipada(rol); return { id: b.id, n: b.n, lv: build_limpia(b.lv), mia: string_char_at(b.id, 1) == "m" }; }
 function plan_lv() { return (ST.run != undefined && ST.run[$ "build"] != undefined) ? ST.run.build.lv : []; }
@@ -58,6 +58,7 @@ function mob_action(P) {
 	switch (P[1]) {
 		case "buy": mob_compra(v); break;
 		case "mas": mob_abre(); break;
+		case "pag": M.pag++; sfx_play("tab"); break;
 		case "x": M.open = false; break;
 		case "tab": M.tab = v; M.pick = ""; global.ui_scroll[$ "mobf"] = 0; break;
 		case "pick": M.pick = v; global.ui_scroll[$ "mobf"] = 0; break;
@@ -81,6 +82,7 @@ function mob_action(P) {
 function mob_draw(p, vw, vh) {
 	var run = ST.run, M = global.mob;
 	if (run == undefined || !tut_ok("lvl")) { M.open = false; return; }
+	if (global.IS_TOUCH) return;   // en táctil las mejoras van en el arco de botones (hud_arco)
 	var L = plan_lv(), pts = run.skillPoints, hecho = plan_hecho(), mejor = pts > 0 ? plan_mejor() : "", chico = global.IS_TOUCH || vh < 560;
 	var sw = chico ? 44 : 64, sh = chico ? 46 : 64, gap = chico ? 6 : 10, n = array_length(L), O = [], i, tot = 0, van = 0;
 	for (i = 0; i < n; i++) { if (build_es_hab(L[i][0])) array_push(O, L[i]); tot += L[i][1]; van += min(L[i][1], run.cards[$ L[i][0]] ?? 0); }

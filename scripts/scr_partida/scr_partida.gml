@@ -93,6 +93,7 @@ function fuentes_partida() {
 	if (global.selftest >= 0) show_debug_message("FUENTES ms=" + string((get_timer() - t) / 1000));
 }
 function startMatch() {
+	pul_limpia(); membrana("#7dffc4", 750);
 	rollMinionLooks();
 	if (ST.habitatMode) habitat_toggle(false);
 	hab_flush();
@@ -107,7 +108,7 @@ function startMatch() {
 	ST.stats = { bioDeposited: 0, kills: 0, organsBuilt: 0, bounty: 0 };
 	ST.bullets = []; ST.biomassOrbs = []; ST.sporeClouds = []; ST.particles = []; ST.shockwaves = [];
 	ST.trailParticles = []; ST.dashGhosts = []; ST.floatingTexts = []; ST.organs = []; ST.minions = [];
-	ST.minionSeq = 0; ST.tacticalMarkers = []; ping_cerrar(); global.sen.mas = false; global.rival.u = undefined; global.rival.visto = undefined;
+	ST.minionSeq = 0; ST.tacticalMarkers = []; ping_cerrar(); global.sen.mas = false; global.mob.pag = 0; global.rival.u = undefined; global.rival.visto = undefined;
 	org_reset();
 	ST.virusFx = []; ST.prog = undefined; ST.motherAlertAt = -99; ST.nexus = undefined; ST.rivalRaid = undefined;
 	ST.contaminados = []; ST.contamKey = undefined; ST.roamToastDone = false;
@@ -451,6 +452,7 @@ function damageMob(mob, amount, attacker) {
 	mob.hp -= amount;
 	mob.anim.hitFlash = 0.25;
 	if (attacker != undefined && sget(attacker, "isPlayer", false)) rival_golpe("mob", mob);
+	pul_golpe(mob, mob.color ?? "#c78bff");
 	if (mob.behavior == "neutral") {
 		mob.fleeTimer = 2.6;
 		if (attacker != undefined) mob.angle = arctan2(mob.y - attacker.y, mob.x - attacker.x);

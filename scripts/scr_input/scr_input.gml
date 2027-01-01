@@ -173,11 +173,12 @@ function tac_paso(M) {
 /// Palanca y botón FUEGO, encima de la interfaz y al ritmo de la partida
 function tac_draw(vw, vh) {
 	if (ST.mode != "playing" || ST.endInfo != undefined) return;
-	var T = global.tac, X = vw - 108, Y = vh - 112, on = T.fuego >= 0;
-	ui_btn(X, Y, 100, 104, "tac:fuego");
-	cv_alpha(0.8);
-	cr_rrect(X, Y, 100, 104, 14, "#0a0611"); cr_rrect(X + 3, Y + 3, 94, 98, 11, on ? "#b5ffdc" : "#7dffc4"); cr_rrect(X + 3, Y + 87, 94, 14, 8, "rgba(0,0,0,.22)");
-	ui_text("FUEGO", X + 50, Y + 50, "#062113", 11, "center", "ps2p", "middle");
+	var T = global.tac, cx = vw - 72, cy = vh - 72, on = T.fuego >= 0;
+	ui_btn(cx - 56, cy - 56, 112, 112, "tac:fuego");
+	cv_alpha(0.9);
+	cv_fill_style("#05030a"); cv_circle(cx, cy + 3, 56); cv_fill_style("#5fd9a6"); cv_circle(cx, cy, 56); cv_fill_style(on ? "#17503d" : "#0c241f"); cv_circle(cx, cy, 52);
+	ring_stroke(cx, cy, 20, on ? "#ffffff" : "#7dffc4", 4);   // mira
+	fill_r(cx - 2, cy - 34, 4, 20, on ? "#ffffff" : "#7dffc4"); fill_r(cx - 2, cy + 14, 4, 20, on ? "#ffffff" : "#7dffc4"); fill_r(cx - 34, cy - 2, 20, 4, on ? "#ffffff" : "#7dffc4"); fill_r(cx + 14, cy - 2, 20, 4, on ? "#ffffff" : "#7dffc4");
 	cv_alpha(1);
 	if (T.joy >= 0) tac_draw_palanca();
 }
