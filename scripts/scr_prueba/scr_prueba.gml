@@ -119,6 +119,27 @@ function ritmo_paso() {
 	}
 }
 
+/// -mapas: cada mapa en normal y en extinción. Capturas en la base, la ruta, una zona, el centro y un peligro, tiempo de armado,
+/// y cuántas veces se atascan los bots en unos tres minutos de partida acelerada
+function mapas_paso() {
+	var M = global.prueba_map, TM = ["abismo", "cienaga", "fumarolas"], DF = ["normal", "extinction"];
+	if (M.n >= 6) { show_debug_message("MAPAS FIN"); game_end(); return; }
+	var f = M.f++, tid = TM[M.n div 2], nom = tid + "_" + DF[M.n mod 2];
+	if (f == 0) { global.prueba_tema = tid; ST.difficulty = DF[M.n mod 2]; ST.custom.race = "amoeba"; ST.custom.role = "scout"; ST.endInfo = undefined; M.sim = 0; M.atas = 0; M.muestras = 0; startMatch(); return; }
+	var p = runPlayer(), P = global.plano, i;
+	ST.runPick = undefined;
+	if (p != undefined && ST.mode == "playing") {
+		p.hp = p.maxHp; ST.allyMother.hp = ST.allyMother.maxHp; ST.enemyMother.hp = ST.enemyMother.maxHp;
+		if (f == 2) show_debug_message("MAPAS " + nom + " armado=" + string(global.esc_ms) + "ms piezas=" + string(array_length(global.esc.items)) + " nodos=" + string(array_length(P.nodos)) + " giro=" + string(P.giro) + " espejo=" + string(P.espejo) + " peligros=" + string(array_length(ST.hazards)));
+		var V = P.vias[P.carriles[0]].p, S = [[P.a[0] + 260, P.a[1] - 200], V[array_length(V) div 2], [P.zonas[1].x, P.zonas[1].y], [P.zonas[0].x, P.zonas[0].y], array_length(P.haz) > 0 ? [P.haz[0][0] + 260, P.haz[0][1]] : [P.zonas[3].x, P.zonas[3].y]], k = f div 60;
+		if (array_length(P.vias[0].p) == 2) S[1] = [lerp(V[0][0], V[1][0], .3), lerp(V[0][1], V[1][1], .3)];
+		if (k < 5) { if (f mod 60 < 50) { p.x = S[k][0]; p.y = S[k][1]; p.vx = 0; p.vy = 0; } if (f mod 60 == 45) screen_save("mapas_" + nom + "_" + string(k) + ".png"); }
+		else repeat (12) { if (ST.mode != "playing") break; ST.timeElapsed += .05; var t = get_timer(); juego_mundo_paso(.05); M.sim += get_timer() - t; ST.runPick = undefined; M.muestras++;
+			for (i = 0; i < array_length(ST.agents); i++) { var q = ST.agents[i][$ "_atas"]; if (q != undefined && q.huye > 0) M.atas++; } }
+	}
+	if (f >= 600) { show_debug_message("MAPAS " + nom + " paso=" + string(M.sim / max(1, M.muestras) / 1000) + "ms atascados=" + string(100 * M.atas / max(1, M.muestras * array_length(ST.agents))) + "% del tiempo, mobs=" + string(array_length(ST.mobs)) + " sub=" + string(array_length(ST.minions)) + " modo=" + ST.mode); M.n++; M.f = 0; }
+}
+
 global.bench = false;
 function bench_draw() {
 	if (!global.bench) return;

@@ -20,7 +20,7 @@ function esc_dot(xx, yy, w, h, col, a) { if (a > 0) draw_sprite_part_ext(spr_esc
 function esc_u(n) { return shader_get_uniform(sh_suelo, n); }
 function esc_bake(m, ci, cj) {
 	var ox = ci * ESC_CH, oy = cj * ESC_CH, C = global.ESC_COL[$ m.theme], i, cx = ox + 64, cy = oy + 64;
-	var sf = surface_create(ESC_CH, ESC_CH), wm = matrix_get(matrix_world);
+	var wm = matrix_get(matrix_world), rt = rutas_lienzo(m.P, ox, oy), sf = surface_create(ESC_CH, ESC_CH);
 	surface_set_target(sf);
 	matrix_set(matrix_world, matrix_build_identity());
 	draw_clear_alpha(c_black, 1);
@@ -58,6 +58,8 @@ function esc_bake(m, ci, cj) {
 	gpu_set_texfilter(false);
 	gpu_set_blendenable(true);
 	gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_one, bm_inv_src_alpha);
+	// rutas: el suelo despejado y más claro lleva de una base a la otra
+	if (rt != -1) { var rc = css_col(global.RUTA_COL[$ m.theme])[0]; draw_surface_ext(rt, 0, 0, 1, 1, 0, rc, .2); surface_free(rt); rutas_motas(m.P, ox, oy, rc); }
 	// nidos, huevos y rastros
 	var T = m.terr[ci * m.gw + cj];
 	if (T != undefined) for (i = 0; i < array_length(T); i++) { var d = T[i]; esc_dot(d[0] - ox, d[1] - oy, d[2], d[3], d[4], d[5]); }

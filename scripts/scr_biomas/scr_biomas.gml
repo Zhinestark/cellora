@@ -2,30 +2,13 @@
 
 global.MOB_EXTRA_KEYS = ["art", "base", "skittish", "spreadN", "spreadArc", "bulletSpeed", "bulletLife", "bulletColor", "bulletRadius", "ringN", "ringEvery", "charge", "contact", "tagColor", "special", "impactBurst"];
 global.lastMapTheme = undefined;
+global.prueba_tema = undefined;   // las pruebas fijan aquí el mapa
 
 function mapTheme() { return global.THEMES[$ ST.mapTheme] ?? global.THEMES.abismo; }
-function to_world(list) {
-	if (global.MAP_SCALE == 1) return list;
-	var out = [];
-	for (var i = 0; i < array_length(list); i++) array_push(out, [list[i][0] * global.MAP_SCALE, list[i][1] * global.MAP_SCALE]);
-	return out;
-}
-function bossSpots() { var L = sget(mapTheme(), "layout", undefined); return to_world((L != undefined && L[$ "bossSpots"] != undefined) ? L.bossSpots : global.DEFAULT_BOSS_SPOTS); }
-function mobAnchors() { var L = sget(mapTheme(), "layout", undefined); return (L != undefined && L[$ "mobAnchors"] != undefined) ? to_world(L.mobAnchors) : bossSpots(); }
-
-/// Puntos (jefes, anclas de fauna y centros de sector) donde NO deben aparecer las Madres.
-function mapAvoidSpots(tid) {
-	var th = global.THEMES[$ tid] ?? global.THEMES.abismo, L = th[$ "layout"] ?? {};
-	var pts = [], bs = L[$ "bossSpots"] ?? global.DEFAULT_BOSS_SPOTS, ma = L[$ "mobAnchors"] ?? [];
-	for (var i = 0; i < array_length(bs); i++) array_push(pts, bs[i]);
-	for (var j = 0; j < array_length(ma); j++) array_push(pts, ma[j]);
-	for (var k = 0; k < array_length(th.sectors); k++) { var s = th.sectors[k], b = global.BASEPOS[k];
-		array_push(pts, [s[$ "x"] ?? b.x, s[$ "y"] ?? b.y]); }
-	var out = [];
-	for (var q = 0; q < array_length(pts); q++) array_push(out, [pts[q][0] * global.MAP_SCALE, pts[q][1] * global.MAP_SCALE]);
-	return out;
-}
+/// Sitios de los jefes y de la fauna: el centro y las cuatro zonas del plano
+function bossSpots() { var Z = global.plano.zonas, out = []; for (var i = 0; i < array_length(Z); i++) array_push(out, [Z[i].x, Z[i].y, Z[i].r]); return out; }
 function pickMapTheme() {
+	if (global.prueba_tema != undefined) return global.prueba_tema;
 	var ids = struct_get_names(global.THEMES), pick = [];
 	array_sort(ids, true);
 	for (var i = 0; i < array_length(ids); i++) if (ids[i] != global.lastMapTheme) array_push(pick, ids[i]);
@@ -36,12 +19,11 @@ function applyMapTheme(tid) {
 	var th = global.THEMES[$ tid] ?? global.THEMES.abismo;
 	ST.mapTheme = th.id;
 	ST.mapSeed = irandom(999999999);
+	var Z = plano_sectores(global.plano);
 	for (var i = 0; i < array_length(th.sectors); i++) {
-		var s = th.sectors[i], t = global.MAP_SECTORS[i], b = global.BASEPOS[i];
+		var s = th.sectors[i], t = global.MAP_SECTORS[i], z = global.plano.zonas[Z[i]];
 		t.name = s.name; t.color = s.color; t.stroke = s.stroke;
-		t.x = (s[$ "x"] ?? b.x) * global.MAP_SCALE;
-		t.y = (s[$ "y"] ?? b.y) * global.MAP_SCALE;
-		t.r = (s[$ "r"] ?? b.r) * sqrt(global.MAP_SCALE);
+		t.x = z.x; t.y = z.y; t.r = z.r;
 	}
 	rebuildMapDecor();
 	buildHazards(th);
@@ -62,26 +44,23 @@ function spawnThemeMob(type, xx, yy, themeId) {
 function apexSpot() { var b = bossSpots()[0]; return { x: b[0], y: b[1] }; }
 function bossSpotsFree() { var bs = bossSpots(); if (apexActive() && array_length(bs) > 1) array_delete(bs, 0, 1); return bs; }   // el 1er puesto es del ápice
 function mapSpawnInitial() {
-	var th = mapTheme(), W = global.WORLD_SIZE, AB = global.ALLY_BASE, EB = global.ENEMY_BASE;
+	var th = mapTheme();
 	for (var q = 0; q < array_length(th.plan.initial); q++) {
 		var e = th.plan.initial[q];
 		if ((e[$ "where"] ?? "") == "boss") {
 			var bs = bossSpotsFree();
 			for (var i = 0; i < array_length(bs); i++) spawnThemeMob(e.type, bs[i][0], bs[i][1], th.id);
 		} else if (e[$ "spots"] != undefined) {
-			var anchors = mobAnchors(), start = e.spots[0], fin = e.spots[0] + round((e.spots[1] - e.spots[0]) * global.MAP_SCALE);
+			var anchors = bossSpots(), start = e.spots[0], fin = e.spots[0] + round((e.spots[1] - e.spots[0]) * global.MAP_SCALE);
 			for (var j = start; j < fin; j++) {
-				var a = anchors[j mod array_length(anchors)], ang = j * 2.399 + random(0.35), rad = 170 + random(300);
+				var a = anchors[j mod array_length(anchors)], ang = j * 2.399 + random(0.35), rad = a[2] * (.35 + random(.5));
 				spawnThemeMob(e.type, a[0] + cos(ang) * rad, a[1] + sin(ang) * rad, th.id);
 			}
 		} else {
 			var nMob = round(e.n * global.MAP_SCALE);
 			for (var k = 0; k < nMob; k++) {
-				var an = mobAnchors(), anchor = an[(k + irandom(array_length(an) - 1)) mod array_length(an)];
-				var rx = anchor[0] + (random(1) - 0.5) * 1050, ry = anchor[1] + (random(1) - 0.5) * 1050;
-				for (var tries = 0; tries < 12 && (rx < 280 || ry < 280 || rx > W - 280 || ry > W - 280 || dist(rx, ry, AB.x, AB.y) < 650 || dist(rx, ry, EB.x, EB.y) < 650); tries++) {
-					rx = anchor[0] + (random(1) - 0.5) * 1050; ry = anchor[1] + (random(1) - 0.5) * 1050;
-				}
+				var an = bossSpots(), a2 = an[k mod array_length(an)], g2 = random(TAU), q2 = a2[2] * (.3 + random(1));   // repartidas por igual entre las zonas
+				var rx = a2[0] + cos(g2) * q2, ry = a2[1] + sin(g2) * q2;
 				spawnThemeMob(e.type, rx, ry, th.id);
 			}
 		}
@@ -94,7 +73,7 @@ function mapRespawnTick() {
 		for (var i = 0, _q1 = ST.mobs; i < array_length(_q1); i++) if (_q1[i].type == e.type) n++;
 		if (n >= (isBoss ? e.cap - (apexActive() ? 1 : 0) : round(e.cap * global.MAP_SCALE))) continue;
 		if (isBoss) { var spots = bossSpotsFree(), p = spots[irandom(array_length(spots) - 1)]; spawnThemeMob(e.type, p[0], p[1], th.id); }
-		else { var anchors = mobAnchors(), a = anchors[irandom(array_length(anchors) - 1)]; spawnThemeMob(e.type, a[0] + (random(1) - 0.5) * 1200, a[1] + (random(1) - 0.5) * 1200, th.id); }
+		else { var anchors = bossSpots(), a = anchors[irandom(array_length(anchors) - 1)], g = random(TAU), rr = a[2] * (.3 + random(1)); spawnThemeMob(e.type, a[0] + cos(g) * rr, a[1] + sin(g) * rr, th.id); }
 		return;
 	}
 }
@@ -273,18 +252,7 @@ function buildHazards(th) {
 	ST.hazards = [];
 	var H = th[$ "hazard"];
 	if (H == undefined) return;
-	var out = ST.hazards, W = global.WORLD_SIZE, S = global.MAP_SCALE;
-	var hCount = round(H.count * S), bs = bossSpots(), cyc = H[$ "cycle"] ?? 1;
-	for (var tries = 0; array_length(out) < hCount && tries < 800 * S * S; tries++) {
-		var r = H.rMin + random(H.rMax - H.rMin);
-		var xx = 300 + random(W - 600), yy = 300 + random(W - 600);
-		if (dist(xx, yy, global.ALLY_BASE.x, global.ALLY_BASE.y) < 750 || dist(xx, yy, global.ENEMY_BASE.x, global.ENEMY_BASE.y) < 750) continue;
-		var bad = false;
-		for (var i = 0; i < array_length(bs) && !bad; i++) if (dist(bs[i][0], bs[i][1], xx, yy) < r + 220) bad = true;
-		for (var j = 0; j < array_length(out) && !bad; j++) if (dist(out[j].x, out[j].y, xx, yy) < out[j].r + r + 260) bad = true;
-		if (bad) continue;
-		array_push(out, { kind: H.kind, x: xx, y: yy, r: r, ph: random(6.283), t: 2 + random(cyc), st: 0, tick: random(0.5) });
-	}
+	plano_peligros(global.plano, H);
 }
 function erupt(h) {
 	spawnShockwave(h.x, h.y, h.r * 1.5, "#f9924d");

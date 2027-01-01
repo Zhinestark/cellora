@@ -458,7 +458,8 @@ function squadFollowPoint(mn, owner) {
 	return { x: owner.x + cos(ang) * back + cos(ang + pi / 2) * side, y: owner.y + sin(ang) * back + sin(ang + pi / 2) * side };
 }
 function squadMoveToward(mn, tx, ty, dt, spd = 172, stop = 12) {
-	var dx = tx - mn.x, dy = ty - mn.y, d = point_distance(0, 0, dx, dy);
+	var dx = tx - mn.x, dy = ty - mn.y, d = point_distance(0, 0, dx, dy), falta = d;
+	if (d > 260) { var kr = ruta_meta(mn, tx, ty, mn.radius); dx = kr.x - mn.x; dy = kr.y - mn.y; d = max(1, point_distance(0, 0, dx, dy)); }   // lejos: por las rutas
 	if (d > stop) {
 		var mst = mn[$ "stats"];
 		if (mst != undefined) spd *= (d > 220 ? max(1, mst.speed) : mst.speed);
@@ -468,7 +469,7 @@ function squadMoveToward(mn, tx, ty, dt, spd = 172, stop = 12) {
 	} else { mn.vx *= 0.35; mn.vy *= 0.35; }
 	mn.x = clamp(mn.x, mn.radius + 30, global.WORLD_SIZE - mn.radius - 30);
 	mn.y = clamp(mn.y, mn.radius + 30, global.WORLD_SIZE - mn.radius - 30);
-	return d;
+	return falta;
 }
 function squad_near_ally(mn, owner, t, r) {
 	for (var i = 0, _q13 = ST.agents; i < array_length(_q13); i++) { var al = _q13[i];
@@ -898,7 +899,7 @@ function thinkBotIntent(a, dt, intent) {
 	if (a.role == "engineer") { var arreglo = cup_ia_meta(a); if (arreglo != undefined) a.aiGoal = arreglo; }
 	var senal = allyPingGoal(a); if (senal != undefined) a.aiGoal = { x: senal.x, y: senal.y };   // las señales del jugador mandan
 	var dx = a.aiGoal.x - a.x, dy = a.aiGoal.y - a.y, len = point_distance(0, 0, dx, dy);
-	if (len > 18) { moveX = dx / len; moveY = dy / len; }
+	if (len > 18) { var ra = len > 260 ? ruta_ang(a, a.aiGoal.x, a.aiGoal.y, a.radius) : arctan2(dy, dx); moveX = cos(ra); moveY = sin(ra); }
 	var nearestFoe = undefined, nearD = 430;
 	for (var i = 0, _q33 = ST.agents; i < array_length(_q33); i++) { var ot = _q33[i];
 		if (ot.team != a.team && ot.respawnTimer <= 0) { var d5 = dist(a.x, a.y, ot.x, ot.y); if (d5 < nearD) { nearD = d5; nearestFoe = ot; } } }
@@ -912,7 +913,7 @@ function thinkBotIntent(a, dt, intent) {
 		var src = nearestFoe != undefined ? undefined : agent_by_id(a.foeId);
 		if (src != undefined && !(src.respawnTimer > 0) && !(src.spawnGrace > 0)) {
 			nearestFoe = src; nearD = dist(a.x, a.y, src.x, src.y);
-			if (nearD > 380 && getCargoRatio(a) < 0.72) { moveX = (src.x - a.x) / nearD; moveY = (src.y - a.y) / nearD; }
+			if (nearD > 380 && getCargoRatio(a) < 0.72) { var rf = ruta_ang(a, src.x, src.y, a.radius); moveX = cos(rf); moveY = sin(rf); }
 		}
 	}
 	var nearStruct = findNearestFoeStructure(a, 380);
@@ -1436,7 +1437,7 @@ function updateMobsAndMinions(dt) {
 				if (m.wanderTimer <= 0) {
 					m.wanderTimer = 1.6 + random(2.4);
 					var toHome = dist(m.x, m.y, m.homeX, m.homeY);
-					m.angle = toHome > 340 ? arctan2(m.homeY - m.y, m.homeX - m.x) : random(TAU);
+					m.angle = toHome > 340 ? ruta_ang(m, m.homeX, m.homeY, m.radius) : random(TAU);
 				}
 				m.vx += (cos(m.angle) * m.speed * 0.55 - m.vx) * 4 * dt;
 				m.vy += (sin(m.angle) * m.speed * 0.55 - m.vy) * 4 * dt;
@@ -1449,11 +1450,12 @@ function updateMobsAndMinions(dt) {
 			var dT = dist(m.x, m.y, targetAgent.x, targetAgent.y);
 			var desired = m.type == "invader" ? m.radius + 15 : (m.behavior == "boss" ? 175 : 135);
 			var dirMult = dT > desired ? 1 : -0.25;
-			m.vx += (cos(ang) * m.speed * dirMult - m.vx) * 5 * dt;
-			m.vy += (sin(ang) * m.speed * dirMult - m.vy) * 5 * dt;
+			var anda = dT > 260 ? ruta_ang(m, targetAgent.x, targetAgent.y, m.radius) : ang;   // apunta a su presa, pero rodea los bosques
+			m.vx += (cos(anda) * m.speed * dirMult - m.vx) * 5 * dt;
+			m.vy += (sin(anda) * m.speed * dirMult - m.vy) * 5 * dt;
 			if (m.fireTimer <= 0) { m.fireTimer = m.fireRate; mobFire(m, ang); }
 		} else if (m.type == "invader" && m.forage != undefined && sget(m.forage, "hp", 1) != 0) {
-			var ang2 = arctan2(m.forage.y - m.y, m.forage.x - m.x);
+			var ang2 = ruta_ang(m, m.forage.x, m.forage.y, m.radius);
 			m.angle = ang2;
 			m.vx += (cos(ang2) * m.speed * 0.9 - m.vx) * 4 * dt;
 			m.vy += (sin(ang2) * m.speed * 0.9 - m.vy) * 4 * dt;
@@ -1462,7 +1464,7 @@ function updateMobsAndMinions(dt) {
 			var toHome2 = dist(m.x, m.y, m.homeX, m.homeY);
 			var stopD = (m.type == "invader" && m.mother != undefined && !m.retreating && !(m.centerRaid != undefined && m.centerRaid.t > 0)) ? m.mother.radius + m.radius + 8 : 60;
 			if (toHome2 > stopD) {
-				m.angle = arctan2(m.homeY - m.y, m.homeX - m.x);
+				m.angle = ruta_ang(m, m.homeX, m.homeY, m.radius);
 				m.vx += (cos(m.angle) * m.speed * 0.6 - m.vx) * 4 * dt;
 				m.vy += (sin(m.angle) * m.speed * 0.6 - m.vy) * 4 * dt;
 			} else { var mfr = power(0.9, dt * 60); m.vx *= mfr; m.vy *= mfr; }
@@ -1532,7 +1534,7 @@ function updateMobsAndMinions(dt) {
 		}
 		if (mn.squadOwnerId != undefined && owner != undefined) { updateSquadMinionAI(mn, owner, dt); continue; }
 		var goal = mn.team == "ally" ? ST.enemyMother : ST.allyMother;
-		var ga = arctan2(goal.y - mn.y, goal.x - mn.x);
+		var ga = ruta_ang(mn, goal.x, goal.y, mn.radius);
 		mn.x += cos(ga) * 145 * mn.stats.speed * dt; mn.y += sin(ga) * 145 * mn.stats.speed * dt;
 		mn.fireTimer -= dt;
 		if (mn.fireTimer <= 0) {

@@ -147,6 +147,7 @@ function updateContaminados(dt) {
 		var dx = goal.x - p.x, dy = goal.y - p.y, dd = point_distance(0, 0, dx, dy);
 		if (dd == 0) dd = 1;
 		p.angle = arctan2(dy, dx);
+		if (dd > 260) { var kr = ruta_meta(p, goal.x, goal.y, p.radius); dx = kr.x - p.x; dy = kr.y - p.y; dd = max(1, point_distance(0, 0, dx, dy)); stp = min(stp, dd * .5); }
 		if (dd > stp) { var sv = min(dd - stp, p.speed * (p.slowUntil > current_time ? 0.55 : 1) * dt); p.x += dx / dd * sv; p.y += dy / dd * sv; cont_play(p, "move"); }
 		else if (best != undefined && p.cd <= 0) { p.cd = C.cooldown; cont_play(p, "attack", 6 / 14); p.t = 0; cont_hit(best, p.atk); if (sget(best, "isPlayer", false)) flecha_ataca(p); }
 		else cont_play(p, "idle");

@@ -121,6 +121,7 @@
     {"id":{"name":"scr_invasores","path":"scripts/scr_invasores/scr_invasores.yy",},},
     {"id":{"name":"scr_juego","path":"scripts/scr_juego/scr_juego.yy",},},
     {"id":{"name":"scr_lobby","path":"scripts/scr_lobby/scr_lobby.yy",},},
+    {"id":{"name":"scr_mapa","path":"scripts/scr_mapa/scr_mapa.yy",},},
     {"id":{"name":"scr_mundo","path":"scripts/scr_mundo/scr_mundo.yy",},},
     {"id":{"name":"scr_niebla","path":"scripts/scr_niebla/scr_niebla.yy",},},
     {"id":{"name":"scr_obras_arte","path":"scripts/scr_obras_arte/scr_obras_arte.yy",},},

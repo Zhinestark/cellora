@@ -196,35 +196,10 @@ function applyDifficultyWorld(themeId) {
 	global.MAP_SCALE = sget(cfg, "mapScale", 1);
 	global.WORLD_SIZE = round(global.WORLD_BASE * global.MAP_SCALE);
 	global.FOG_CELL_SIZE = global.WORLD_SIZE / global.FOG_GRID;
-	var W = global.WORLD_SIZE, M = 650, FAR = 1150;
-	var avoid = mapAvoidSpots(themeId);
-	var corners = { SW: [M, W - M], NE: [W - M, M], NW: [M, M], SE: [W - M, W - M] };
-	var ally = undefined, enemy = undefined;
-	if (!(sget(cfg, "baseInset", 0) > 0)) {
-		var pairs = [["SW", "NE"], ["NE", "SW"], ["NW", "SE"], ["SE", "NW"]];
-		array_shuffle_ext(pairs);
-		for (var i = 0; i < 4; i++) {
-			var ca = corners[$ pairs[i][0]], ce = corners[$ pairs[i][1]];
-			if (spot_ok(ca, avoid, FAR) && spot_ok(ce, avoid, FAR)) { ally = ca; enemy = ce; break; }
-		}
-	} else {
-		for (var k = 0; k < 600 && ally == undefined; k++) {
-			var a = rnd_edge_spot(W, M, cfg.baseInset), e = rnd_edge_spot(W, M, cfg.baseInset);
-			if (point_distance(a[0], a[1], e[0], e[1]) >= W * 0.62 && spot_ok(a, avoid, FAR) && spot_ok(e, avoid, FAR)) { ally = a; enemy = e; }
-		}
-	}
-	if (ally == undefined) { ally = corners.SW; enemy = corners.NE; }
-	global.ALLY_BASE.x = round(ally[0]); global.ALLY_BASE.y = round(ally[1]);
-	global.ENEMY_BASE.x = round(enemy[0]); global.ENEMY_BASE.y = round(enemy[1]);
+	var P = plano_arma(themeId);
+	global.ALLY_BASE.x = round(P.a[0]); global.ALLY_BASE.y = round(P.a[1]);
+	global.ENEMY_BASE.x = round(P.e[0]); global.ENEMY_BASE.y = round(P.e[1]);
 	ST.camera.x = global.ALLY_BASE.x; ST.camera.y = global.ALLY_BASE.y;
-}
-function spot_ok(p, avoid, far) {
-	for (var i = 0; i < array_length(avoid); i++) if (point_distance(p[0], p[1], avoid[i][0], avoid[i][1]) < far) return false;
-	return true;
-}
-function rnd_edge_spot(W, M, inset) {
-	var s = irandom(3), t = M + random(W - 2 * M), ins = M + random(inset);
-	return s == 0 ? [t, ins] : (s == 1 ? [W - ins, t] : (s == 2 ? [t, W - ins] : [ins, t]));
 }
 function spawnInitialMobs() {
 	apex_reset();
@@ -697,8 +672,10 @@ function updateBattlePetsAndEggs(dt) {
 				}
 			}
 		}
-		var dx = gx - pet.x, dy = gy - pet.y, dGoal = point_distance(0, 0, dx, dy);
+		var dGoal = point_distance(gx, gy, pet.x, pet.y);
 		if (dGoal > 24) {
+			if (dGoal > 260) { var kr = ruta_meta(pet, gx, gy, pet.size); gx = kr.x; gy = kr.y; }
+			var dx = gx - pet.x, dy = gy - pet.y; dGoal = max(1, point_distance(0, 0, dx, dy));
 			pet.angle = arctan2(dy, dx);
 			pet.vx += ((dx / dGoal) * pet.speed - pet.vx) * 6 * dt;
 			pet.vy += ((dy / dGoal) * pet.speed - pet.vy) * 6 * dt;

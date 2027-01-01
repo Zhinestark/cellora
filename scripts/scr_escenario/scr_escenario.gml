@@ -74,44 +74,7 @@ function esc_box_add(G, gw, c, x0, y0, x1, y1, v) {
 	for (var i = floor(x0 / c); i <= floor(x1 / c); i++) for (var j = floor(y0 / c); j <= floor(y1 / c); j++) esc_cell_add(G, gw, i, j, v);
 }
 
-/// Coloca una pieza (xx, yy en mundo). Devuelve si cupo.
-function esc_place(m, xx, yy, si, water = false) {
-	var W = m.W, N = m.N;
-	if (xx < 40 || xx > W - 40 || yy < 60 || yy > W - 20) return false;
-	var sp = m.A[si], small = sp.t == "s", K = m.keep;
-	for (var k = 0; k < array_length(K); k++) if (point_distance(xx, yy, K[k][0], K[k][1]) < (small ? min(K[k][2], 230) : K[k][2])) return false;
-	var w = sp.w, h = sp.h, px = xx / ESC_S, py = yy / ESC_S, x0 = px - w / 2, y0 = py - h, x1 = px + w / 2;
-	if (x0 < 28 || y0 < 4 || x1 > N - 28) return false;
-	var H = m.haz;
-	for (var z = 0; z < array_length(H); z++) if (point_distance(H[z][0], H[z][1], clamp(H[z][0], x0, x1), clamp(H[z][1], y0, py)) < H[z][2] + 14) return false;
-	// solape con lo ya puesto
-	var big = !small, cx0 = floor((x0 - 60) / 96) + 1, cx1 = floor((x1 + 60) / 96) + 1, cy0 = floor((y0 - 60) / 96) + 1, cy1 = floor((py + 60) / 96) + 1, area = w * h;
-	for (var i = cx0; i <= cx1; i++) for (var j = cy0; j <= cy1; j++) {
-		var L = esc_cell(m.occ, m.ogw, i, j);
-		if (L == undefined) continue;
-		for (var q = 0; q < array_length(L); q++) { var o = L[q];
-			var ix = min(x1, o[2]) - max(x0, o[0]); if (ix <= 0) continue;
-			var iy = min(py, o[3]) - max(y0, o[1]); if (iy <= 0) continue;
-			if (ix * iy > ((big && o[4]) ? .14 : 0) * min(area, o[5])) return false; } }
-	// terreno: nenúfares solo donde el agua se ve; lo demás, solo en seco
-	static US = [.08, .3, .5, .7, .92];
-	for (var u = 0; u < 5; u++) { var qx = x0 + w * US[u];
-		if (water) { if (!(esc_trench_at(m, qx, y0 + h * .1) > .46 && esc_trench_at(m, qx, y0 + h * .5) > .46 && esc_trench_at(m, qx, py) > .46)) return false; }
-		else if (esc_water_at(m, qx, py - 4)) return false; }
-	esc_box_add(m.occ, m.ogw, 96, x0 + 96, y0 + 96, x1 + 96, py + 96, [x0, y0, x1, py, big, area]);
-	var gl = -1, flip = esc_rand() < .5, ph = esc_rand() * TAU;
-	if (sp.t == "h") gl = 0; else if (w > 40 && esc_rand() < .2) gl = 1 + (esc_rand() < .5 ? 1 : 0);
-	array_push(m.items, { sp: sp, t: sp.t, kind: sp.kind, x: xx, y: yy, w: w * ESC_S, h: h * ESC_S, flip: flip, ph: ph, push: 0, glow: gl, a: 0,
-		foot: undefined, hop: undefined, i: 0, tall: sp.t != "s" && sp.t != "w", huge: sp.t == "h" || h > 88, by: yy - 8 });
-	return true;
-}
 function esc_pick(a) { return a[floor(esc_rand() * array_length(a))]; }
-function esc_cluster(m, G, xx, yy, n, spread) {
-	var a = esc_pick(G.b), b = esc_pick(G.b);
-	for (var i = 0; i < n; i++) for (var t = 0; t < 9; t++) { var f = 1 + t * .3, gx = esc_gauss(), gy = esc_gauss();
-		if (esc_place(m, xx + gx * spread * f, yy + gy * spread * .55 * f, i < n * .55 ? a : b)) break; }
-	for (var k = 0; k < n * 3; k++) { var hx = esc_gauss(), hy = esc_gauss(); esc_place(m, xx + hx * spread * 1.7, yy + hy * spread * 1.1, esc_pick(G.s)); }
-}
 /// Huella sólida: bloques de la base medidos sobre el dibujo (precalculados en SCENERY[].seg)
 function esc_foot_of(m, o) {
 	if (o.t != "h" && o.t != "b" && !(o.t == "v" && m.theme == "fumarolas")) return undefined;   // hierba y anémonas: blandas
@@ -129,34 +92,36 @@ function esc_foot_of(m, o) {
 	return array_length(P) == 0 ? undefined : { x: o.x, y: my, parts: P };
 }
 
+/// Cuerpo saltable de las piezas bajas: cubre casi todo el dibujo, no solo la base
+function esc_hop_of(o, ft) {
+	var ph = o.sp.h;
+	if (!((o.t == "b" && ph <= 88) || (o.t == "v" && ph <= (ft != undefined ? 88 : 70)))) return undefined;
+	var ry = clamp(o.h * .12, 10, 22);
+	return { x: o.x, y: (ft != undefined ? ft.y : o.by) - ry, rx: o.w * .4, ry: ry, top: clamp(o.h * .7, 44, 116) };
+}
+
 /// Prepara el mapa de la partida (se llama una vez por partida).
 function esc_build() {
 	var W = global.WORLD_SIZE, N = ceil(W / ESC_S), theme = ST.mapTheme, k2 = sqr(W / 6400), i, j, t, n, a, d, xx, yy;
 	if (global.SCENERY[$ theme] == undefined) theme = "abismo";
 	esc_seed(ST.mapSeed + 7);
 	var A = global.SCENERY[$ theme], AB = global.ALLY_BASE, EB = global.ENEMY_BASE, HZ = ST.hazards, SEC = global.MAP_SECTORS;
-	var gw = ceil(W / ESC_SPAN) + 1, cgw = ceil(W / 256) + 1, ogw = ceil(N / 96) + 4, fgw = ceil(W / ESC_FINO) + 1;
+	var gw = ceil(W / ESC_SPAN) + 1, cgw = ceil(W / 256) + 1, fgw = ceil(W / ESC_FINO) + 1;
 	var m = { theme: theme, spr: asset_get_index("spr_esc_" + theme), row: theme == "abismo" ? 0 : (theme == "cienaga" ? 8 : 16), W: W, N: N, A: A, items: [],
 		gw: gw, grid: array_create(gw * gw, undefined), cgw: cgw, crackGrid: array_create(cgw * cgw, undefined), crackCh: array_create(gw * gw, undefined),
-		terr: array_create(gw * gw, undefined), relGrid: array_create(cgw * cgw, undefined), ogw: ogw, occ: array_create(ogw * ogw, undefined),
+		terr: array_create(gw * gw, undefined), relGrid: array_create(cgw * cgw, undefined),
 		hzc: [], fgw: fgw, feet: array_create(fgw * fgw, undefined), hops: array_create(fgw * fgw, undefined), solid: array_create(gw * gw, undefined),
-		chunks: array_create(gw * gw, -1), chTick: array_create(gw * gw, 0), chN: 0, tick: 0, fx: [], relief: [], zones: [], haz: [], keep: [], lastT: 0 };
+		chunks: array_create(gw * gw, -1), chTick: array_create(gw * gw, 0), chN: 0, tick: 0, fx: [], relief: [], zones: [], haz: [], lastT: 0, P: global.plano };
 	m.bs = [AB.x / ESC_S, AB.y / ESC_S, EB.x / ESC_S, EB.y / ESC_S];
 	m.nn = ceil(N / 56) + 3; m.n4 = array_create(m.nn * m.nn); m.n5 = array_create(m.nn * m.nn);
 	for (i = 0; i < m.nn; i++) for (j = 0; j < m.nn; j++) { m.n4[i * m.nn + j] = esc_h2(i, j, 4); m.n5[i * m.nn + j] = esc_h2(i, j, 5); }
-	m.can = [[0, .30, .34, 0, 18], [1, .70, .66, 1, 18], [0, .66, .40, 1, 26], [.62, 0, 1, .36, 26]];
-	for (i = 0; i < 4; i++) { var c = m.can[i]; for (j = 0; j < 4; j++) c[j] *= N; c[5] = c[2] - c[0]; c[6] = c[3] - c[1]; c[7] = c[5] * c[5] + c[6] * c[6]; m.can[i] = c; }
+	m.can = [];
+	for (i = 0; i < 4; i++) { var c = array_concat([], m.P.can[i]); for (j = 0; j < 4; j++) c[j] *= N; c[5] = c[2] - c[0]; c[6] = c[3] - c[1]; c[7] = c[5] * c[5] + c[6] * c[6]; m.can[i] = c; }
 	for (i = 0; i < array_length(HZ); i++) array_push(m.haz, [HZ[i].x / ESC_S, HZ[i].y / ESC_S, HZ[i].r / ESC_S]);
-	m.keep = [[AB.x, AB.y, 560], [EB.x, EB.y, 560]];
-	var AV = mapAvoidSpots(theme);
-	for (i = 0; i < array_length(AV); i++) array_push(m.keep, [AV[i][0], AV[i][1], 230]);
 	var G = { h: [], b: [], v: [], s: [], w: [] };
 	for (i = 0; i < array_length(A); i++) array_push(G[$ A[i].t], i);
 	G.b = array_concat(G.b, G.v);
 	for (i = 0; i < array_length(SEC); i++) array_push(m.zones, { x: SEC[i].x / ESC_S, y: SEC[i].y / ESC_S, r: SEC[i].r / ESC_S, kind: min(i, 3) });
-	for (i = 0; i < array_length(AV); i++) { var inside = false;
-		for (j = 0; j < array_length(m.zones); j++) { var z = m.zones[j]; if (point_distance(z.x, z.y, AV[i][0] / ESC_S, AV[i][1] / ESC_S) < z.r) { inside = true; break; } }
-		if (!inside) array_push(m.zones, { x: AV[i][0] / ESC_S, y: AV[i][1] / ESC_S, r: 105, kind: 0 }); }
 	// grietas
 	n = round(95 * k2);
 	for (i = 0; i < n; i++) {
@@ -174,42 +139,17 @@ function esc_build() {
 			if (!q[5]) esc_box_add(m.crackCh, gw, ESC_SPAN, qx0 - 20, qy0 - 20, qx1 + 20, qy1 + 20, q);
 		}
 	}
-	// piezas
-	for (i = 0; i < array_length(SEC); i++) for (t = 0; t < 60; t++) { a = esc_rand() * TAU; if (esc_place(m, SEC[i].x + cos(a) * SEC[i].r * .7, SEC[i].y + sin(a) * SEC[i].r * .7, esc_pick(G.h))) break; }
-	n = 0; var mx = round(16 * k2);
-	for (t = 0; t < 600 && n < mx; t++) { xx = 300 + esc_rand() * (W - 600); yy = 500 + esc_rand() * (W - 700); if (esc_place(m, xx, yy, esc_pick(G.h))) n++; }
-	for (i = 0; i < W; i += 230) { var E = [[i, 150], [i, W - 70], [120, i], [W - 120, i]];
-		for (j = 0; j < 4; j++) { xx = E[j][0] + (esc_rand() - .5) * 120; yy = E[j][1] + (esc_rand() - .5) * 80; esc_cluster(m, G, xx, yy, 3 + floor(esc_rand() * 4), 70); } }
-	for (i = 0; i < array_length(SEC); i++) { var a0 = esc_rand() * TAU, AN = [a0, a0 + 2.2, a0 + 4.3];
-		for (t = 0; t < 3; t++) for (j = 0; j < 4; j++) esc_cluster(m, G, SEC[i].x + cos(AN[t] + j * .19) * SEC[i].r * .98, SEC[i].y + sin(AN[t] + j * .19) * SEC[i].r * .98, 4, 60); }
-	for (i = 0; i < array_length(HZ); i++) { n = 0; for (t = 0; t < 40 && n < 4; t++) { a = esc_rand() * TAU; d = HZ[i].r + 110 + esc_rand() * 80; if (esc_place(m, HZ[i].x + cos(a) * d, HZ[i].y + sin(a) * d * .8, esc_pick(G.b))) n++; } }
-	n = round(130 * k2);
-	for (i = 0; i < n; i++) {
-		xx = 200 + esc_rand() * (W - 400); yy = 200 + esc_rand() * (W - 400);
-		if (i mod 4 == 0) esc_cluster(m, G, xx, yy, 2 + floor(esc_rand() * 2), 45);
-		else for (j = 0; j < 7; j++) { var ga = esc_gauss(), gb = esc_gauss(); esc_place(m, xx + ga * 55, yy + gb * 35, esc_pick(G.s)); }
-	}
-	var BB = [AB, EB];
-	for (t = 0; t < 2; t++) for (i = 0; i < 26; i++) { a = esc_rand() * TAU; d = 260 + esc_rand() * 300; xx = BB[t].x + cos(a) * d; yy = BB[t].y + sin(a) * d;
-		for (j = 0; j < 5; j++) { var gc = esc_gauss(), gd = esc_gauss(); esc_place(m, xx + gc * 40, yy + gd * 26, esc_pick(G.s)); } }
-	if (array_length(G.w) > 0) { n = 0; for (t = 0; t < 2500 && n < 60; t++) { xx = 100 + esc_rand() * (W - 200); yy = 100 + esc_rand() * (W - 200); if (esc_place(m, xx, yy, G.w[0], true)) n++; } }
+	mapa_viste(m, G);
 	array_sort(m.items, function(p, q) { return p.y - q.y; });
 	for (i = 0; i < array_length(m.items); i++) { var o = m.items[i];
-		o.i = i; o.foot = esc_foot_of(m, o);
+		o.i = i;
 		if (o.foot != undefined) { o.by = o.foot.y;
 			for (j = 0; j < array_length(o.foot.parts); j++) { var f = o.foot.parts[j];
 				esc_box_add(m.feet, fgw, ESC_FINO, f.x - f.rx - 48, f.y - f.ry - 48, f.x + f.rx + 48, f.y + f.ry + 48, f);
 				if (!f.low) esc_box_add(m.solid, gw, ESC_SPAN, f.x - f.rx - 200, f.y - f.ry - 200, f.x + f.rx + 200, f.y + f.ry + 200, f); } }
-		// cuerpo saltable de las piezas bajas: cubre casi todo el dibujo, no solo la base
-		var ph = o.sp.h;
-		if ((o.t == "b" && ph <= 88) || (o.t == "v" && ph <= (o.foot != undefined ? 88 : 70))) {
-			var ry = clamp(o.h * .12, 10, 22);
-			o.hop = { x: o.x, y: o.by - ry, rx: o.w * .4, ry: ry, top: clamp(o.h * .7, 44, 116) };
-			esc_box_add(m.hops, fgw, ESC_FINO, o.x - o.hop.rx - 100, o.hop.y - ry - 70, o.x + o.hop.rx + 100, o.hop.y + ry + 70, o.hop);
-		}
+		if (o.hop != undefined) esc_box_add(m.hops, fgw, ESC_FINO, o.x - o.hop.rx - 100, o.hop.y - o.hop.ry - 70, o.x + o.hop.rx + 100, o.hop.y + o.hop.ry + 70, o.hop);
 		esc_cell_add(m.grid, gw, floor(o.x / ESC_SPAN), floor(o.y / ESC_SPAN), o);
 	}
-	m.occ = undefined;
 	esc_make_relief(m);
 	esc_make_territory(m);
 	return m;
