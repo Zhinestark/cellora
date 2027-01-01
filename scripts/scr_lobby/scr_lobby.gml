@@ -200,20 +200,21 @@ function lab_tab_play(X, Y, W, H) {
 	cv_font("lilita", 13); var bw = cv_measure_text(RO.name) + 16;
 	cr_rrect(rx + rw - bw - 10, by + 7, bw, 26, 8, CR_OL);
 	cr_text(RO.name, rx + rw - bw / 2 - 10, by + 20, "#7dffc4", 13, "center", "middle");
+	lab_level_strip(rx, Y + 74, rw);
 	// JUGAR + JUGAR CON ALIADOS
-	var jy = Y + 122, jw = round(rw * 0.66);
+	var jy = Y + 142, jw = round(rw * 0.66);
 	cr_btn(rx, jy, jw, 56, "JUGAR", "mint", "lob:play", 22);
 	var ax = rx + jw + 8, aw = rw - jw - 8;
 	var ah = ui_btn(ax, jy, aw, 56, "lab:tab:squad");
 	ui_mark("aliados", ax, jy, aw, 56);
 	cr_rrect(ax, jy, aw, 56, 10, "#ff7ab8"); cr_rrect(ax + 3, jy + 3, aw - 6, 50, 8, ah ? "#4a1f5e" : "#3a1a6b");
 	cr_plain("⚑ JUGAR CON ALIADOS", ax + aw / 2, jy + 28, "#ff9ac9", 7, "center", "middle", "crs", aw - 10);
-	cr_btn(rx, Y + 78, rw, 34, "ESTADÍSTICAS Y HABILIDADES", "violet", "fic:abrir", 14);
+	cr_btn(rx, Y + 104, rw, 34, "ESTADÍSTICAS Y HABILIDADES", "violet", "fic:abrir", 14);
 	// dificultad
-	var dy = Y + 190;
+	var dy = Y + 202;
 	cr_btn(rx, dy, rw, 34, "DIFICULTAD: " + global.DIFF_LABEL[$ ST.difficulty] + " ▾", "violet", "lab:diff", 13);
 	// nombre
-	var ny = Y + 234;
+	var ny = Y + 240;
 	ui_btn(rx, ny, rw, 34, "lab:name");
 	cr_rrect(rx, ny, rw, 34, 8, CR_OL);
 	cr_rrect(rx + 3, ny + 3, rw - 6, 28, 6, L.editName ? "#ffffff" : "#f4ecff");
@@ -225,7 +226,7 @@ function lab_tab_play(X, Y, W, H) {
 	// desplegable de dificultad (por encima del resto)
 	if (L.diffOpen) {
 		var D = ["normal", "hard", "nightmare", "extinction"];
-		var oy = dy + 42;
+		var oy = dy + 38;
 		var tip = ST.difficulty;
 		cr_rrect(rx, oy, rw, 4 * 34 + 10, 8, CR_OL); cr_rrect(rx + 3, oy + 3, rw - 6, 4 * 34 + 4, 6, "#2b1559");
 		for (var i = 0; i < 4; i++) {
@@ -349,6 +350,30 @@ function lab_tab_char(X, Y, W, H) {
 	var contentH = fy + 48 - y0;
 	ui_clip_end();
 	ui_scroll_update("char", X, Y, W, H, contentH);
+}
+/// Nivel del personaje en la pestaña JUGAR: cinco casillas y lo que cuesta el siguiente; abre la ventana para subirlo
+function lab_level_strip(X, Y, W) {
+	var rid = ST.custom.race, lv = raceLevel(rid), nx = lv < global.RACE_LV_MAX ? lv + 1 : 0, listo = false, s = "MÁXIMO", h = ui_btn(X, Y, W, 26, "lab:nivel");
+	if (nx > 0) {
+		var cost = global.RACE_LV_COST[$ string(nx)], need = global.RACE_LV_CARDS[$ string(nx)];
+		listo = PF.dna >= cost && raceCardsOf(rid) >= need;
+		s = tr("SUBIR") + " · " + string(cost) + " " + tr("ADN") + (need > 0 ? " · " + string(raceCardsOf(rid)) + "/" + string(need) + " " + tr("CARTAS") : "");
+	}
+	cr_rrect(X, Y, W, 26, 6, CR_OL); cr_rrect(X + 2, Y + 2, W - 4, 22, 5, h ? "#2c1650" : "#1c0f33");
+	for (var i = 0; i < 5; i++) fill_r(X + 10 + i * 12, Y + 8, 10, 10, i < lv ? "#ffd45e" : "#3a2866");
+	cr_crudo(tr("NIVEL") + " " + string(lv), X + 76, Y + 13, "#ffffff", 12, "left", "middle", "lilita", 70);
+	var bx = X + 150, bw = W - 154;
+	cr_rrect(bx, Y + 4, bw, 18, 4, nx > 0 ? "#ffd45e" : "#4b3a8a"); if (!listo) cr_rrect(bx + 1, Y + 5, bw - 2, 16, 3, "#1c0f33");
+	cr_crudo(nx > 0 ? s : tr(s), bx + bw / 2, Y + 13, listo ? "#231a05" : "#ffd45e", 11, "center", "middle", "lilita", bw - 8);
+}
+/// Lo que falta para el siguiente nivel ("" si ya se puede o es el máximo)
+function lab_level_falta(rid) {
+	var lv = raceLevel(rid), F = [];
+	if (lv >= global.RACE_LV_MAX) return "";
+	var cost = global.RACE_LV_COST[$ string(lv + 1)], need = global.RACE_LV_CARDS[$ string(lv + 1)];
+	if (PF.dna < cost) array_push(F, string(cost - PF.dna) + " " + tr("ADN"));
+	if (raceCardsOf(rid) < need) array_push(F, string(need - raceCardsOf(rid)) + " " + tr("CARTAS"));
+	return string_join_ext(" + ", F);
 }
 /// Panel "NIVEL DE <personaje>": lo que da cada nivel (1-5) y la mejora con cartas y ADN
 function lab_level_panel(X, Y, W) {
@@ -757,6 +782,15 @@ function lab_modal_body(Mo, X, Y, W, measure) {
 				cr_btn(X, yy + 54, W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
 			}
 			return array_length(global.CREDITOS) * 80 + 90;
+		case "nivel":
+			if (!measure) {
+				yy += lab_level_panel(X, yy, W) + 8;
+				var fal = lab_level_falta(ST.custom.race), av = Mo.data[$ "msg"] ?? "";
+				if (av != "") cr_plain(av, X + W / 2, yy + 8, "#7dffc4", 11, "center", "middle", "lilita", W);
+				else if (fal != "") cr_crudo(tr("FALTAN") + " " + fal, X + W / 2, yy + 8, "#ff8795", 11, "center", "middle", "lilita", W);
+				cr_btn(X, yy + 22, W, 30, "CERRAR", "dark", "mod:close", 10, true, "crs");
+			}
+			return 318;
 		case "ver": return gal_previa(Mo, X, Y, W, measure);
 		case "rolestats":
 			if (!measure) {
@@ -842,7 +876,13 @@ function lobby_action(parts) {
 			if (arr_includes(PF.unlockedRaces, rid)) switchRace(rid);
 			sfx_play("tab");
 			break;
-		case "lvup": raceLevelUp(ST.custom.race); break;
+		case "nivel": lab_modal("nivel", { w: 520, title: "SUBIR DE NIVEL", rc: "#ffd45e" }); break;
+		case "lvup":
+			if (raceLevelUp(ST.custom.race) && L.modal != undefined && L.modal.kind == "nivel") {
+				var rl = raceLevel(ST.custom.race), rr = global.RACES[$ ST.custom.race];
+				L.modal.data.msg = rl == 2 ? "¡HABILIDAD RACIAL DESBLOQUEADA: " + rr.skillName + "!" : "¡" + rr.name + " SUBE A NIVEL " + string(rl) + "!";
+			}
+			break;
 		case "eggs": ST.habitatCat = "eggs"; ST.habitatTrayOpen = true; habitat_open(); break;
 		case "reset": reset_btn_press(); break;
 		case "ecat": L.editorCat = parts[2]; sfx_play("tab"); break;

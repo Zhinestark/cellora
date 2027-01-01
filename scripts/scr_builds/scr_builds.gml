@@ -6,8 +6,8 @@ global.mob = { open: false, pick: "", tab: "hunter", got: "", gotT: 0, abil: [] 
 function build_partida(rol) { var b = build_equipada(rol); return { id: b.id, n: b.n, lv: build_limpia(b.lv), mia: string_char_at(b.id, 1) == "m" }; }
 function plan_lv() { return (ST.run != undefined && ST.run[$ "build"] != undefined) ? ST.run.build.lv : []; }
 function plan_hecho() { var L = plan_lv(); for (var i = 0; i < array_length(L); i++) if ((ST.run.cards[$ L[i][0]] ?? 0) < L[i][1]) return false; return true; }
-/// Tope por mejora = lo repartido en la build; lo demás se abre al completarla
-function plan_tope(sid) { return plan_hecho() ? 5 : build_nivel(plan_lv(), sid); }
+/// Tope por mejora = lo repartido en la build; al completarla, sus mejoras suben hasta 5. Lo que no está en la build no se compra
+function plan_tope(sid) { var n = build_nivel(plan_lv(), sid); return n > 0 && plan_hecho() ? 5 : n; }
 function plan_habs_usadas() { var n = 0, K = struct_get_names(ST.run.cards); for (var i = 0; i < array_length(K); i++) if (build_es_hab(K[i]) && ST.run.cards[$ K[i]] > 0) n++; return n; }
 function plan_puede(sid) { var l = ST.run.cards[$ sid] ?? 0; return l < plan_tope(sid) && (l > 0 || !build_es_hab(sid) || plan_habs_usadas() < global.RUN_TUNING.slots); }
 /// La siguiente mejora recomendada: un nivel de cada cosa por vuelta
@@ -63,9 +63,9 @@ function mob_action(P) {
 		case "pick": M.pick = v; global.ui_scroll[$ "mobf"] = 0; break;
 		case "use": var b = build_busca(p.role, v); if (b != undefined) { plan_pon(build_limpia(b.lv), b.n, string_char_at(b.id, 1) == "m"); pushToast("BUILD CAMBIADA"); } break;
 		case "add":
-			if (build_nivel(L, v) > 0 || (build_es_hab(v) && build_habs(L) >= global.RUN_TUNING.slots)) break;
+			if (build_nivel(L, v) > 0 || build_gasto(L) >= BUILD_MAX || (build_es_hab(v) && build_habs(L) >= global.RUN_TUNING.slots)) break;
 			for (i = 0; i < array_length(L); i++) array_push(N, [L[i][0], L[i][1]]);
-			array_push(N, [v, 5]); plan_pon(N);
+			array_push(N, [v, min(build_es_hab(v) ? 3 : 5, BUILD_MAX - build_gasto(L))]); plan_pon(N);   // mismas reglas que el editor: 19 puntos
 			if (ST.run.skillPoints > 0) mob_compra(v); else pushToast(org_nombre(v) + " añadida a tu build");
 			break;
 		case "swap":
@@ -168,9 +168,9 @@ function mob_panel(vw, vh) {
 		gyy += cr_para(global.ORGANOS[$ q].i, tx, gyy, "#ffffff", 13, tw, "lilita", 16); gyy += cr_para(org_efecto(q, min(5, (run.cards[$ q] ?? 0) + 1)), tx, gyy, "#7dffc4", 13, tw, "lilita", 16) + 6;
 		if (build_nivel(L, q) > 0) gyy += cr_para("Ya está en tu build. Súbela desde la barra o elige otra para cambiar.", tx, gyy, "#b9a8d8", 13, tw, "lilita", 16);
 		else {
-			var hab = build_es_hab(q), cabe = !hab || build_habs(L) < global.RUN_TUNING.slots, u = 0;
+			var hab = build_es_hab(q), llena = build_gasto(L) >= BUILD_MAX, cabe = !llena && (!hab || build_habs(L) < global.RUN_TUNING.slots), u = 0;
 			if (cabe) { cr_btn(tx, gyy, min(tw, 260), 36, "+ SUMAR A MI BUILD", "mint", "mob:add:" + q, 14); gyy += 48; }
-			else gyy += cr_para("Ya llevas 3 habilidades: cambia una.", tx, gyy, "#ffd45e", 13, tw, "lilita", 16) + 4;
+			else gyy += cr_para(llena ? "Build llena (19 puntos): cambia una." : "Ya llevas 3 habilidades: cambia una.", tx, gyy, "#ffd45e", 13, tw, "lilita", 16) + 4;
 			gyy += cr_para("Cambiar por (recuperas sus puntos):", tx, gyy, "#ffffff", 13, tw, "lilita", 16) + 4;
 			var fc = max(2, floor(tw / 78));
 			for (i = 0; i < n; i++) { if (build_es_hab(L[i][0]) != hab) continue;
