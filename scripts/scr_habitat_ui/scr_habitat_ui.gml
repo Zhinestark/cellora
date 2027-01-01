@@ -241,7 +241,7 @@ function hab_sel_pet() { return arr_find_by(ST.habitatFauna, "id", ST.petSel) ??
 function hab_pet_icon(f, cx, cy, S) {
 	var d = getFaunaDef(f.type), sz = f.domesticVariant ? min(16, round(d.size * 0.72)) : d.size, sc = S / (max(10, d.size) * 3.9);
 	cv_save(); cv_translate(cx, cy); cv_scale(sc, sc);
-	drawHabitatFauna({ type: f.type, x: 0, y: 0, angle: 0, size: sz, color: f.color, accent: f.accent, domesticVariant: f.domesticVariant, anim: undefined, level: f.level, maxLevel: f.maxLevel }, 0);
+	drawHabitatFauna({ type: f.type, x: 0, y: 0, angle: 0, size: sz, color: f[$ "color"] ?? d.color, accent: f[$ "accent"] ?? d.accent, domesticVariant: f.domesticVariant, anim: undefined, level: f.level, maxLevel: f.maxLevel }, 0);
 	cv_restore();
 }
 
