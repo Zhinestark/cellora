@@ -113,7 +113,7 @@ function selftest_paso() {
 	if (f == 8) { screen_save("selftest_inicio.png"); PF.starter = global.lab_ini0 ?? "amoeba"; PF.raceCards[$ PF.starter] = 14; ST.inspectRace = ST.custom.race; }
 	if (f == 186) guide_open();
 	if (f == 194) { screen_save("selftest_guia.png"); lab_modal_close(); }
-	var shots = [[30, "play"], [60, "shop"], [90, "locker"], [120, "char"], [150, "squad"], [180, "quests"], [40, "races"], [50, "bank"], [70, "pets"], [80, "coll"], [100, "craft"], [110, "deco"]];
+	var shots = [[30, "play"], [60, "shop"], [90, "locker"], [150, "squad"], [180, "quests"], [40, "races"], [50, "bank"], [70, "pets"], [80, "coll"], [100, "craft"], [110, "deco"]];
 	for (var i = 0; i < array_length(shots); i++) {
 		if (f == shots[i][0] - 10) { global.lab.tab = shots[i][1]; if (shots[i][1] == "locker") global.lab.editorCat = "eyes"; }
 		if (f == shots[i][0]) screen_save("selftest_lab_" + shots[i][1] + ".png");
@@ -131,8 +131,9 @@ function selftest_paso() {
 	if (f == 452) { lab_modal_close(); lab_modal("more"); }
 	if (f == 455) { screen_save("selftest_mas.png"); ui_action("lab:creditos"); ui_action("lab:privacidad"); }
 	if (f == 459) screen_save("selftest_creditos.png");
-	if (f == 460) { lab_modal_close(); global.lab.tab = "char"; ST.inspectRace = "fungus"; lab_modal("rolestats", { w: 520 }); }
-	if (f == 480) screen_save("selftest_rolestats.png");
+	if (f == 460) { lab_modal_close(); global.lab.tab = "play"; }
+	if (f == 465) ui_action("lab:rol");
+	if (f == 480) screen_save("selftest_rol.png");
 	if (f == 490) { lab_modal_close(); global.lab.tab = "play"; ST.custom.role = "engineer"; ST.inspectRace = ST.custom.race; startMatch(); ST.autoFire = true; }
 	if (f == 1000 && ST.run != undefined) { ST.run.skillPoints = 3; ST.allyMother.stage = 3; global.build_open = true; }
 	if (f == 1100) { var pp = runPlayer(); if (pp != undefined) { pp.x += 900; pp.y -= 700; } }

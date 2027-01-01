@@ -5,7 +5,7 @@
 global.shop_secs = [];   // el Taller dibuja secciones aunque no se haya abierto la tienda
 global.LAB_HUBS = [
 	{ id: "play", label: "JUGAR", spr: "spr_ui_play", tabs: [["play", "JUGAR"], ["squad", "ESCUADRÓN"]] },
-	{ id: "char", label: "PERSONAJES", spr: "spr_ui_char", tabs: [["races", "PERSONAJES"], ["char", "ROL Y NIVEL"], ["locker", "COSMÉTICOS"], ["coll", "MI COLECCIÓN"], ["craft", "TALLER"]] },
+	{ id: "char", label: "PERSONAJES", spr: "spr_ui_char", tabs: [["races", "PERSONAJES"], ["locker", "COSMÉTICOS"], ["coll", "MI COLECCIÓN"], ["craft", "TALLER"]] },
 	{ id: "deco", label: "HÁBITAT", spr: "spr_cur_habitat", tabs: [["deco", "DECORAR"], ["pets", "CRIATURAS"]] },
 	{ id: "shop", label: "TIENDA", spr: "spr_ui_shop", tabs: [["shop", "COFRES"], ["bank", "NÚCLEOS Y ADN"]] },
 	{ id: "quests", label: "PREMIOS", spr: "spr_ui_quest", tabs: [["quests", "PREMIOS"]] }

@@ -125,7 +125,7 @@ function habitat_toggle(on) {
 			ST.habitatRaidTimer = max(ST.habitatRaidTimer, global.HABITAT_RAID_FIRST); ST.tameSel = undefined;
 			ST.habitatPlayer.x = 0; ST.habitatPlayer.y = 0; ST.habitatCam.x = 0; ST.habitatCam.y = 0;
 		}
-		global.lab.modal = undefined; global.lab.diffOpen = false;
+		global.lab.modal = undefined; global.lab.diffOpen = false; global.lab.rolOpen = false;
 		tex_soltar("Partida"); tex_cargar("Habitat");
 		ST.habitatMode = true; ST.habitatTool = "interact"; ST.habDrag = false;
 		hab_grow(); hab_changed();

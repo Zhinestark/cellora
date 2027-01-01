@@ -54,7 +54,7 @@ function input_clic(M) {
 	}
 	if (b != undefined) { if (b.en) { sfx_play("click"); ui_action(b.act); } }
 	else if (ST.mode == "lobby" && ST.habitatMode) habitat_click(M.x, M.y);
-	else if (ST.mode == "lobby") { lab_name_end(); global.lab.diffOpen = false; }
+	else if (ST.mode == "lobby") { lab_name_end(); global.lab.diffOpen = false; global.lab.rolOpen = false; }
 	else if (ST.mode == "playing" && ST.endInfo == undefined) {
 		var p = runPlayer();
 		if (p != undefined) {

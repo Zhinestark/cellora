@@ -136,7 +136,7 @@ function ficha_draw(vw, vh) {
 		if (yy > Y + H || yy < Y - ch) continue;
 		ui_btn(12, yy, 74, ch, "fic:c:" + K[i]);
 		cr_rrect(12, yy, 74, ch, 8, on ? "#ffab5e" : "#2f626a"); cr_rrect(14, yy + 2, 70, ch - 4, 6, "#143139");
-		drawPolishedPixelCell(49, yy + 28, 15, lookOf(K[i]), 0, 0, {});
+		drawPolishedPixelCell(49, yy + 28, 15, lookOf(K[i]), 0, current_time / 1000 + i * .37, {});
 		cr_plain(global.RACES[$ K[i]].name, 49, yy + ch - 11, "#ffffff", 11, "center", "middle", "lilita", 68); }
 	ui_clip_end();
 	ui_scroll_update("fic_razas", 12, Y, 82, H, n * (ch + 6), true);
@@ -177,7 +177,7 @@ function ficha_stats(F, X, yy, W, conBuild) {
 	var sp = R.baseSpeed * Q.speedMult * syn_get(s, "spd") * (1 + .06 * build_nivel(lv, "st_speed")), ra = R.fireRate * (Q[$ "fireMult"] ?? 1) * syn_get(s, "rate") / (1 + B.rateBonus[build_nivel(lv, "st_rate")]);
 	var vi = 100 * Q.visionMult * syn_get(s, "vis") * (1 + .08 * build_nivel(lv, "st_vision")), ca = R.baseCap * Q.cargoMult * syn_get(s, "cargo") * (1 + .15 * build_nivel(lv, "st_cargo")), cd = R.cooldown * syn_get(s, "cd") * (1 - .07 * build_nivel(lv, "st_cd")), si = (R[$ "stealth"] ?? 1) * 100;
 	yy = ficha_t(X, yy, "Combate", W);
-	yy = ficha_fila(X, yy, W, "Vida", R.baseHp, hp, 320); yy = ficha_fila(X, yy, W, "Daño", R.bulletDmg, dm, 34, false, 1); yy = ficha_fila(X, yy, W, "Cada disparo", R.fireRate, ra, .5, true, 2, " s") + 6;
+	yy = ficha_fila(X, yy, W, "Vida", R.baseHp, hp, 320); yy = ficha_fila(X, yy, W, "Daño", R.bulletDmg, dm, 34, false, 1); yy = ficha_fila(X, yy, W, "Cada disparo", R.fireRate, ra, .5, true, 2, " s"); yy = ficha_fila(X, yy, W, "DAÑO / SEG.", R.bulletDmg / R.fireRate, dm / ra, 110, false, 1) + 6;
 	yy = ficha_t(X, yy, "Movimiento y sigilo", W);
 	yy = ficha_fila(X, yy, W, "Velocidad", R.baseSpeed, sp, 430); yy = ficha_fila(X, yy, W, "Visión", 100, vi, 260, false, 0, "%"); yy = ficha_fila(X, yy, W, "Detección", si, si, 130, true, 0, "%") + 6;
 	yy = ficha_t(X, yy, "Economía y habilidad", W);
@@ -188,7 +188,11 @@ function ficha_panel(F, X, yy, W) {
 	var R = global.RACES[$ F.c], Q = global.ROLES[$ F.o], b = build_equipada(F.o), i;
 	if (F.tab == 0) {
 		var x2 = ficha_chip(X, yy, "Rol " + tr(global.FIC_NOM[$ F.o])); var ct = tr("Build") + " " + tr(b.n); global.tr_off++; ficha_chip(x2, yy, ct); global.tr_off--;
-		return ficha_stats(F, X, yy + 34, W, true);
+		yy = ficha_stats(F, X, yy + 34, W, true);
+		var TR = global.RACE_TRAITS[$ F.c] ?? { pros: [], cons: [] }, syt = raceSynergyText(F.c, F.o);
+		yy = ficha_p(X, ficha_t(X, yy, "FORTALEZAS", W), string_join_ext(" · ", TR.pros), W);
+		yy = ficha_p(X, ficha_t(X, yy, "DEFECTOS", W), string_join_ext(" · ", TR.cons), W);
+		return syt == "" ? yy : ficha_p(X, yy, "★ " + syt, W, "#7dffc4");
 	}
 	if (F.tab == 1) {
 		yy = ficha_stats(F, X, yy, W, F.wb);
