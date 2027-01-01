@@ -69,6 +69,7 @@ function juego_mundo_paso(dt) {
 	perf("s:updateNexus");
 }
 function juego_paso() {
+	gpu_set_texfilter(false);   // Android vuelve a suavizar al recuperar la pantalla; quien quiere suavizado lo activa y lo quita
 	global.t_ini = get_timer();
 	global.PIXEL_BUDGET = 0;
 	if (global.IS_TOUCH) tac_pantalla();
@@ -148,6 +149,7 @@ function selftest_paso() {
 	if (f == 1220) { screen_save("selftest_hud_ajustes.png"); game_end(); }
 }
 function juego_dibujar() {
+	gpu_set_texfilter(false);
 	global.ui_btns = [];
 	cv_reset_transform();
 	if (global.muestrario != undefined) { muestrario_dibujar(); cv_reset_transform(); return; }
