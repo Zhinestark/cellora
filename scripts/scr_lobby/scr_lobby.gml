@@ -28,7 +28,8 @@ function lab_cur_frame() { return floor(current_time / 250) mod 4; }
 function lab_init_look() {
 	if (ST._lookInit) return;
 	ST._lookInit = true;
-	var lr = sget(PF, "lookRace", "");
+	var lr = sget(PF, "lookRace", ""), ro = sget(PF, "rol", "");
+	if (is_string(ro) && ro != "" && global.ROLES[$ ro] != undefined) ST.custom.role = ro;
 	applyLook((lr != "" && global.RACES[$ lr] != undefined && arr_includes(PF.unlockedRaces, lr)) ? lr : (arr_includes(PF.unlockedRaces, ST.custom.race) ? ST.custom.race : PF.unlockedRaces[0]));
 	ST.inspectRace = ST.custom.race;
 }
@@ -241,7 +242,7 @@ function lab_tab_play(X, Y, W, H) {
 	if (L.rolOpen) {
 		var Q = ["scout", "harvester", "hunter", "engineer"], qy = by + 44, qt = ST.custom.role;
 		ui_btn(rx, qy, rw, 208, "mod:none");   // los huecos no pulsan lo de debajo
-		cr_rrect(rx, qy, rw, 4 * 34 + 10, 8, CR_OL); cr_rrect(rx + 3, qy + 3, rw - 6, 4 * 34 + 4, 6, "#2b1559");
+		cr_rrect(rx, qy, rw, 208, 8, CR_OL); cr_rrect(rx + 3, qy + 3, rw - 6, 4 * 34 + 4, 6, "#2b1559");
 		for (var q = 0; q < 4; q++) {
 			var qq = qy + 7 + q * 34;
 			if (point_in_rectangle(ST.mouse.x, ST.mouse.y, rx + 8, qq, rx + rw - 8, qq + 28)) qt = Q[q];
@@ -710,7 +711,7 @@ function lobby_action(parts) {
 	if (parts[0] == "lob") {
 		switch (parts[1]) {
 			case "race": switchRace(parts[2]); ST.inspectRace = parts[2]; sfx_play("tab"); break;
-			case "role": ST.custom.role = parts[2]; L.rolOpen = false; sfx_play("tab"); break;
+			case "role": ST.custom.role = parts[2]; L.rolOpen = false; sfx_play("tab"); saveProfile(); break;
 			case "diff": ST.difficulty = parts[2]; L.diffOpen = false; sfx_play("tab"); break;
 			case "play":
 				if (!arr_includes(PF.unlockedRaces, ST.custom.race)) { pushToast("Desbloquea este organismo primero."); return; }

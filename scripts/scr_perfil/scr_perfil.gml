@@ -229,6 +229,7 @@ function commitLook() {
 	variable_struct_remove(l, "race"); variable_struct_remove(l, "role");
 	global.profile.looks[$ c.race] = l;
 	global.profile.lookRace = c.race;
+	global.profile.rol = c.role;
 }
 function fixLookForRace(race) {
 	race = cosRace(race);
@@ -246,6 +247,7 @@ function applyLook(race) {
 	var st = sget(global.profile.looks, race, {});
 	var c = global.state.custom;
 	var b = look_copy(global.LOOK_BASE);
+	b.role = c.role;   // cambiar de personaje no cambia el rol
 	struct_merge(c, b);
 	struct_merge(c, st);
 	c.morph = struct_merge(look_copy(global.LOOK_BASE).morph, sget(st, "morph", {}));
