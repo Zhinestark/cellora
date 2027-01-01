@@ -120,7 +120,6 @@ function chest_consume(category, ri) {
 }
 
 // ---------- contenido posible de los cofres (chestPool) ----------
-function shop_tier_rarity(cost, a, b) { return cost <= a ? "Común" : (cost <= b ? "Raro" : "Épico"); }
 function chestPool() {
 	var P = [], races = lab_race_all();
 	for (var r = 0; r < array_length(races); r++) for (var g = 0; g < array_length(global.COSM); g++) {
@@ -474,15 +473,6 @@ function theme_icon_draw(th, X, Y, S) {
 		else if (d <= 8.2) col = "#080e10";
 		if (col != undefined) fill_r(X + xx * u, Y + yy * u, ceil(u), ceil(u), col);
 	}
-}
-/// Retrato de mascota (petPortrait del original).
-function pet_portrait(species, cx, cy, S, domestic) {
-	var d = getFaunaDef(species);
-	if (d == undefined) return;
-	cv_save(); cv_translate(cx, cy);
-	var sc = S / (max(10, d.size) * 3.9); cv_scale(sc, sc);
-	drawHabitatFauna({ type: d.id, x: 0, y: 0, angle: 0, size: domestic ? min(16, round(d.size * 0.72)) : d.size, color: d.color, accent: d.accent, domesticVariant: domestic, anim: undefined, level: 0, maxLevel: 0 }, current_time / 1000);
-	cv_restore();
 }
 /// Tarjeta de la tienda: C = { tit, desc, arte(cx, cy), et, der, precio, cur, p, b, a, tipo, ok, ver }
 function shop_alto(C, W) { var b = C[$ "ver"] != undefined; return pag_alto(C, W, C.ah) + (C.ah < 155 ? 47 : (C.cur != "" ? 48 : 43) + (b ? 90.5 : 49)); }

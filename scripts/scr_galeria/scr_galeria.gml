@@ -92,7 +92,6 @@ function gal_hay(it) {
 }
 function gal_deseos() { if (!is_struct(PF[$ "wish"])) PF.wish = {}; return PF.wish; }
 function gal_desea(iid) { return gal_deseos()[$ iid] ?? false; }
-function gal_nombre(it) { return it.name; }
 function gal_compra(it) {
 	if (it.p <= 0 && !gal_unico(it)) return;
 	if (gal_unico(it) && gal_hay(it) > 0) { pushToast("Ya lo tienes"); return; }

@@ -168,13 +168,8 @@ function cv_stroke_style(v) {
 }
 /// fillStyle/strokeStyle directos desde componentes (evita crear cadenas rgba dinámicas)
 function cv_fill_rgb(r, g, b, a = 1) { var s = global.cv; s.fill_c = make_color_rgb(r, g, b); s.fill_a = clamp(a, 0, 1); s.fill_g = undefined; }
-function cv_stroke_rgb(r, g, b, a = 1) { var s = global.cv; s.stroke_c = make_color_rgb(r, g, b); s.stroke_a = clamp(a, 0, 1); s.stroke_g = undefined; }
-/// "r,g,b" + alfa (patrón "rgba(" + rgb + "," + a + ")" del original)
-function cv_fill_rgbs(rgb, a) { var c = css_col("rgb(" + rgb + ")"); var s = global.cv; s.fill_c = c[0]; s.fill_a = clamp(a, 0, 1); s.fill_g = undefined; }
-function cv_stroke_rgbs(rgb, a) { var c = css_col("rgb(" + rgb + ")"); var s = global.cv; s.stroke_c = c[0]; s.stroke_a = clamp(a, 0, 1); s.stroke_g = undefined; }
 function cv_line_width(w) { global.cv.lw = w; }
 function cv_alpha(a) { global.cv.alpha = clamp(a, 0, 1); }
-function cv_get_alpha() { return global.cv.alpha; }
 function cv_line_cap(c) { global.cv.cap = c; }
 function cv_line_join(j) { global.cv.join = j; }
 function cv_line_dash(arr) { global.cv.dash = arr; }
@@ -856,17 +851,6 @@ function cv_fill_text(str, xx, yy) {
 	draw_set_alpha(1);
 }
 function cv_txt(xx, yy, str) { if (global.GUI_K == 1) draw_text(xx, yy, str); else draw_text_transformed(xx, yy, str, 1 / global.GUI_K, 1 / global.GUI_K, 0); }
-function cv_stroke_text(str, xx, yy) {
-	var s = global.cv;
-	var a = s.stroke_a * s.alpha;
-	if (a <= 0) return;
-	str = cv_menos(tr(string(str)));
-	cv_text_setup(str); yy += cv_text_dy(str);
-	draw_set_color(s.stroke_c); draw_set_alpha(a);
-	var w = max(1, round(s.lw / 2));
-	for (var ox = -w; ox <= w; ox += w) for (var oy = -w; oy <= w; oy += w) if (ox != 0 || oy != 0) cv_txt(xx + ox, yy + oy, str);
-	draw_set_alpha(1);
-}
 function cv_measure_text(str) {
 	var s = global.cv;
 	str = cv_menos(tr(string(str)));

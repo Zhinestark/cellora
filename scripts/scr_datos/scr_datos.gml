@@ -36,25 +36,15 @@ function archivo_guardar_texto(fname, txt) {
 
 // ---------- utilidades del original ----------
 #macro dist point_distance
-function rnd() { return random(1); }
-function atan2r(dy, dx) { return arctan2(dy, dx); }
 /// a[$ k] ?? df para structs que pueden no tener el campo
 function sget(s, k, df) { if (argument_count < 3) df = 0; if (!is_struct(s)) return df; var v = s[$ k]; return (v == undefined) ? df : v; }
-function arr_find(arr, fn) { var i = array_find_index(arr, fn); return i >= 0 ? arr[i] : undefined; }
 function arr_find_by(arr, key, val) { for (var i = 0; i < array_length(arr); i++) if (arr[i][$ key] == val) return arr[i]; return undefined; }
-function arr_remove_dead(arr, fn) { // filtra en el sitio (mantiene la referencia)
-	var w = 0;
-	for (var i = 0; i < array_length(arr); i++) if (fn(arr[i])) { arr[w] = arr[i]; w++; }
-	array_resize(arr, w);
-}
 function arr_includes(arr, v) { return array_get_index(arr, v) >= 0; }
 function struct_copy(s) { var o = {}; var n = struct_get_names(s); for (var i = 0; i < array_length(n); i++) o[$ n[i]] = s[$ n[i]]; return o; }
 function struct_merge(dst, src) { var n = struct_get_names(src); for (var i = 0; i < array_length(n); i++) dst[$ n[i]] = src[$ n[i]]; return dst; }
 function rand_pick(arr) { return arr[irandom(array_length(arr) - 1)]; }
 function fmt1(v) { return string_format(v, 0, 1); }
 function fmt2(v) { return string_format(v, 0, 2); }
-function str_trim_num(v) { return string(round(v)); }
-function now_ms() { return current_time; }
 
 // ---------- colores hex (mismos algoritmos que el original) ----------
 function hex_ok(h) { return is_string(h) && string_length(h) == 7 && string_char_at(h, 1) == "#"; }

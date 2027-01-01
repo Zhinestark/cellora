@@ -74,12 +74,6 @@ function ui_wrap(str, font, px, maxw) {
 	global.txt_lineas[? clave] = array_concat(lines, []);
 	return lines;
 }
-function ui_bar(xx, yy, w, h, frac, col) {
-	fill_r(xx, yy, w, h, "#0a0611");
-	fill_r(xx + 2, yy + 2, w - 4, h - 4, "#080f1b");
-	var fw = round((w - 4) * clamp(frac, 0, 1) * 8) / 8;
-	if (fw > 0) fill_r(xx + 2, yy + 2, fw, h - 4, col);
-}
 /// Botón pixel (px-btn): fondo, sombra inferior y texto centrado. Devuelve true si el ratón está encima.
 function px_button(xx, yy, w, h, label, bg, fg, act, enabled = true, px = 8) {
 	var hov = ui_btn(xx, yy, w, h, act, enabled);
@@ -92,7 +86,6 @@ function px_button(xx, yy, w, h, label, bg, fg, act, enabled = true, px = 8) {
 	cv_alpha(1);
 	return hov;
 }
-function fmt_time(t) { var m = floor(t / 60), s = floor(t mod 60); return (m < 10 ? "0" : "") + string(m) + ":" + (s < 10 ? "0" : "") + string(s); }
 
 // ---------- pestaña de mejora (sklTab): no pausa la partida; se compra con clic ----------
 function skl_toggle() { mob_abre(); }

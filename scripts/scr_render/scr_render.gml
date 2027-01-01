@@ -809,7 +809,6 @@ function renderGameplay() {
 }
 
 // ---------- radar ----------
-function radar_rect() { var s = 168; return { x: view_w() - s - 12 - 6, y: view_h() - s - 12 - 6 - 64, s: s }; }
 function renderPixelRadar(ox, oy, s) {
 	var sc = s / global.WORLD_SIZE;
 	cv_save(); cv_translate(ox, oy);
