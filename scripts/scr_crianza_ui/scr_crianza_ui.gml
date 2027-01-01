@@ -164,8 +164,8 @@ function hab_cabe(xx, yy, mirada) {
 	if (n != undefined && point_distance(0, 0, (xx - n.x) / (206 + r), (yy - n.y - 6) / (200 + r)) < 1) return false;
 	for (i = 0; i < array_length(E); i++) if (point_distance(xx, yy, E[i].x, E[i].y) < E[i].radius + r * FEET_R) return false;
 	for (i = 0; i < array_length(T); i++) if (T[i].growth >= 33.3) {
-		var k = hab_tree_px(T[i]) / 3, dx = xx - T[i].x;
-		if (point_distance(0, 0, dx / (66 * k + r * FEET_R), (yp - T[i].y + 6 * k) / (28 * k + r * FEET_R * .6)) < 1) return false;
+		var k = hab_tree_px(T[i]) / 3, dx = xx - T[i].x, ft = hab_tree_pie(T[i]);
+		if (point_distance(0, 0, (xx - ft.x) / (ft.rx + r * FEET_R), (yp - ft.y) / (ft.ry + r * FEET_R * .6)) < 1) return false;
 		if (mirada && abs(dx) < 110 * k && yy < T[i].y && yy > T[i].y - 260 * k) return false; }
 	if (mirada && hab_behind_adult({ x: xx, y: yy })) return false;
 	if (mirada) for (i = 0; i < array_length(F); i++) if (point_distance(xx, yy, F[i].x, F[i].y) < F[i].size * 1.3 + r) return false;

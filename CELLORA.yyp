@@ -331,6 +331,7 @@
     {"id":{"name":"spr_hab_suelo","path":"sprites/spr_hab_suelo/spr_hab_suelo.yy",},},
     {"id":{"name":"spr_hab_tierra","path":"sprites/spr_hab_tierra/spr_hab_tierra.yy",},},
     {"id":{"name":"spr_hab_tree","path":"sprites/spr_hab_tree/spr_hab_tree.yy",},},
+    {"id":{"name":"spr_hab_tree_copa","path":"sprites/spr_hab_tree_copa/spr_hab_tree_copa.yy",},},
     {"id":{"name":"spr_hab_vent","path":"sprites/spr_hab_vent/spr_hab_vent.yy",},},
     {"id":{"name":"spr_huevos","path":"sprites/spr_huevos/spr_huevos.yy",},},
     {"id":{"name":"spr_ico_auto","path":"sprites/spr_ico_auto/spr_ico_auto.yy",},},

@@ -90,6 +90,8 @@ function hab_grow() {
 	}
 }
 function hab_tree_px(t) { return t.growth >= 100 ? 3 : (t.growth >= 33.3 ? 2 : 1); }
+/// Huella sólida del árbol: tronco y parte gruesa de las raíces; las puntas finas se pisan
+function hab_tree_pie(t) { var k = hab_tree_px(t) / 3; return { x: t.x + 6 * k, y: t.y + 6 * k, rx: 270 * k, ry: 126 * k }; }
 function hab_tree_fits(xx, yy, me) { var T = PF.habitat.trees; for (var i = 0; i < array_length(T); i++) if (T[i] != me && point_distance(T[i].x, T[i].y, xx, yy) < TREE_GAP) return false; return true; }
 function hab_seed_at(xx, yy) { var S = PF.habitat.grass.seeds; for (var i = 0; i < array_length(S); i++) if (dist(S[i].x, S[i].y, xx, yy) < 30) return S[i]; return undefined; }
 function hab_remove_seed(s) { var S = PF.habitat.grass.seeds, i = array_get_index(S, s); if (i >= 0) { array_delete(S, i, 1); saveProfile(); sfx_play("bounce"); } }
@@ -569,12 +571,12 @@ function habitat_paso(dt) {
 	if (sel != undefined) { sel.x = sx; sel.y = sy; sel.angle = sa; }   // la mascota elegida se queda quieta
 	nido_paso(dt); decor_efectos(dt);
 	for (i = array_length(ST.habitatHearts) - 1; i >= 0; i--) { var q = ST.habitatHearts[i]; q.y -= 24 * dt; q.life -= dt; if (q.life <= 0) array_delete(ST.habitatHearts, i, 1); }
-	// choques: el tronco de los árboles ya crecidos y los corrales; decoraciones y muros se saltan
+	// choques: los árboles ya crecidos (tronco y raíces) y los corrales; decoraciones y muros se saltan
 	corral_choca(P);
 	var T = PF.habitat.trees;
 	for (var t = 0; t < array_length(T); t++) if (T[t].growth >= 33.3) {
-		var k = hab_tree_px(T[t]) / 3, ft = { x: T[t].x, y: T[t].y - 6 * k, rx: 66 * k, ry: 28 * k };
-		solid_out(P, P.radius, ft, false);
+		solid_out(P, P.radius, hab_tree_pie(T[t]), false);
+		var k = hab_tree_px(T[t]) / 3, ft = { x: T[t].x, y: T[t].y - 6 * k, rx: 66 * k, ry: 28 * k };   // mascotas e invasores solo rodean el tronco: entre las raíces puede haber cultivos
 		for (i = 0; i < array_length(ST.habitatFauna); i++) solid_out(ST.habitatFauna[i], ST.habitatFauna[i].size, ft, true);
 		for (i = 0; i < array_length(ST.habitatParasites); i++) solid_out(ST.habitatParasites[i], ST.habitatParasites[i].size, ft, true);
 	}

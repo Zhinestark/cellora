@@ -324,8 +324,7 @@ function hab_tree_front(t, items) {
 	shader_set(sh_hab_copa);
 	shader_set_uniform_f_array(shader_get_uniform(sh_hab_copa, "u_c"), U);
 	var f = floor(ST.timeElapsed / 0.22) mod 12, bx = round(t.x - 167 * px), by = round(t.y - 194 * px), al = global.cv.alpha;
-	draw_sprite_part_ext(spr_hab_tree, f, 0, 0, 333, 159, bx, by, px, px, c_white, al);
-	draw_sprite_part_ext(spr_hab_tree, f, 134, 159, 66, 43, bx + 134 * px, by + 159 * px, px, px, c_white, al);
+	draw_sprite_ext(spr_hab_tree_copa, f, bx, by, px, px, 0, c_white, al);   // copa, frutos y tronco, sin las raíces: así no se corta a nadie en línea recta
 	shader_reset();
 }
 
