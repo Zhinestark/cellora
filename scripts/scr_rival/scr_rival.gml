@@ -49,8 +49,9 @@ function rival_retrato(X, Y, r) {
 			if (sp != undefined) cont_art(0, { ref: sp.ref, r: r, name: "idle", i: 0, n: global.CONT_ANIM.idle.frames, q: 0, side: 1, boss: false });
 			break;
 		default:
-			if (u.type == "invader") drawHabitatParasite({ x: 0, y: 0, angle: 0, kind: u.kind, size: r, color: u.color, anim: u.anim, noBar: true }, t);
+			if (u.type == "invader") drawHabitatParasite({ x: 0, y: 0, angle: 0, kind: u.kind, size: r, color: u.color, anim: u.anim, boss: sget(u, "boss", false), noBar: true }, t);
 			else if (u[$ "apex"] ?? false) { cv_scale(k * 0.75, k * 0.75); cv_translate(-u.x, -u.y); apex_draw(u, t); }
+			else if (fau_de_mob(u) != "") fau_dibujar(fau_de_mob(u), "libre", r, 0, t, u.anim.hitFlash > 0);
 			else drawWildBeast(u.art ?? (u.type == "macrophage" ? "wild_macrophage" : (u.type == "protozoa" ? "wild_protozoa" : "wild_bacteria")), r, u.palette.main, u.anim.hitFlash > 0, t);
 	}
 	cv_restore();

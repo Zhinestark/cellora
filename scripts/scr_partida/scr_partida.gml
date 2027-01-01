@@ -98,7 +98,7 @@ function startMatch() {
 	if (ST.habitatMode) habitat_toggle(false);
 	hab_flush();
 	tex_soltar("Habitat");
-	tex_cargar("Partida");
+	tex_cargar("Partida"); tex_cargar("Fauna");
 	fuentes_partida();
 	global.aud.starting = true;
 	ST.mode = "playing";

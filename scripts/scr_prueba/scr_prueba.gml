@@ -321,6 +321,7 @@ function botones_paso() {
 /// -muestrario: lámina fija con todas las criaturas, razas, obras y Madres, para comparar el aspecto entre versiones
 function muestrario_dibujar() {
 	var f = global.muestrario++, t = 1.3, cx = 40, cy = 40, paso = 78, W = view_w() - 40, i;
+	if (f > 160) { muestrario_criaturas(f - 160); return; }
 	fill_r(0, 0, view_w(), view_h(), "#24404a");
 	var C = global.HABITAT_FAUNA_CATALOG;
 	for (i = 0; i < array_length(C); i++) {
@@ -337,7 +338,23 @@ function muestrario_dibujar() {
 	for (i = 0; i < 5; i++) { drawHabitatParasite({ x: cx, y: cy, size: 18, color: "#ff576d", kind: K[i], angle: 0.5, anim: undefined, hp: 60, maxHp: 100 }, t); cx += paso; if (cx > W) { cx = 40; cy += 74; } }
 	var E = ["turret", "heal", "colony", "warehouse"];
 	for (i = 0; i < 4; i++) { drawEngStruct(E[i], cx, cy, false, 0, t); cx += paso; if (cx > W) { cx = 40; cy += 74; } }
-	if (f == 160) { screen_save("selftest_muestrario.png"); game_end(); }
+	if (f == 160) screen_save("selftest_muestrario.png");
+}
+/// Segunda lámina: cada domesticable en larva, joven, adulta mal criada, adulta bien criada, salvaje libre y las tres degradadas, a su tamaño real x0,6
+function muestrario_criaturas(f) {
+	fill_r(0, 0, view_w(), view_h(), "#24404a");
+	var C = global.HABITAT_FAUNA_CATALOG, an = view_w() / 16, al = view_h() / ceil(array_length(C) / 2);
+	for (var i = 0; i < array_length(C); i++) {
+		var d = C[i], wild = sget(d, "wild", false), mx = petMax(d, wild);
+		for (var j = 0; j < 8; j++) {
+			if (!wild && j >= 3) break;
+			var dom = j >= 5, m = dom ? petMax(d, false, true) : mx, e = dom ? j - 5 : min(j, 2), lv = e == 0 ? 1 : (e == 1 ? floor(m / 2) : m), kin = (j == 3 || j == 4) ? 1 : 0;
+			cv_save(); cv_translate(((i mod 2) * 8 + j + .5) * an, ((i div 2) + .5) * al); cv_scale(.6, .6);
+			drawHabitatFauna({ type: d.id, x: 0, y: 0, angle: 0, size: petVisualSize(d, kin, lv, m, dom), color: d.color, accent: d.accent, domesticVariant: dom, untamed: j == 4, level: lv, maxLevel: m }, f / 60);
+			cv_restore();
+		}
+	}
+	if (f == 60) { screen_save("selftest_criaturas.png"); game_end(); }
 }
 /// -movil -tactil: dedos simulados que mueven, disparan, usan botones a la vez, deslizan listas y pasean por el hábitat
 function tac_prueba_paso() {

@@ -339,7 +339,9 @@ function drawHabitatParasite(par, time) {
 	var r = par.size, hit = par.anim != undefined && par.anim.hitFlash > 0;
 	cv_save(); cv_translate(par.x, par.y);
 	cv_alpha(0.22); artOval(par.color, "transparent", 0, 0, r * 1.7, r * 1.7); cv_alpha(1);
-	stampPixel("inv|" + par.kind + "|" + (hit ? "1" : "0"), r, par.angle, time, inv_stamp_fn, { par: par, hit: hit });
+	var esp = fau_de_invasor(par.kind, sget(par, "boss", false));
+	if (esp != "") fau_dibujar(esp, "libre", r, par.angle, time, hit, par[$ "src"] ?? par);
+	else stampPixel("inv|" + par.kind + "|" + (hit ? "1" : "0"), r, par.angle, time, inv_stamp_fn, { par: par, hit: hit });
 	cv_restore();
 	if (sget(par, "noBar", false)) return;
 	var by = par.y - r * 1.8 - 6;
@@ -381,7 +383,7 @@ function draw_mob(m) {
 	drawMobExtras(m);
 	if (m.type == "invader") {
 		floorShadow(m.x, m.y + m.radius * 1.15, m.radius);
-		drawHabitatParasite({ x: m.x, y: m.y, angle: m.angle, kind: m.kind, size: m.radius, color: m.color, anim: m.anim, noBar: true }, T);
+		drawHabitatParasite({ x: m.x, y: m.y, angle: m.angle, kind: m.kind, size: m.radius, color: m.color, anim: m.anim, boss: m.boss, src: m, noBar: true }, T);
 		if (m.evo > 0 && m.tagColor != undefined) {
 			cv_save();
 			var pulse = 0.5 + 0.5 * sin(T * (m.evo == 3 ? 12 : 4));
@@ -396,7 +398,9 @@ function draw_mob(m) {
 		cv_save();
 		artOval("rgba(0,0,0,.24)", "transparent", m.x + 3, m.y + 5, m.radius, m.radius * 0.65);
 		cv_translate(m.x, m.y);
-		stampPixel("mapmob|" + artType + "|" + m.palette.main + "|" + (hit ? "1" : "0"), round(m.radius), m.angle, T, mob_stamp_fn, { art: artType, r: m.radius, col: m.palette.main, hit: hit });
+		var esp = fau_de_mob(m);
+		if (esp != "") fau_dibujar(esp, "libre", m.radius, m.angle, T, hit, m);
+		else stampPixel("mapmob|" + artType + "|" + m.palette.main + "|" + (hit ? "1" : "0"), round(m.radius), m.angle, T, mob_stamp_fn, { art: artType, r: m.radius, col: m.palette.main, hit: hit });
 		cv_restore();
 	}
 	var tagColor = m.tagColor ?? (m.behavior == "boss" ? "#f3c349" : (m.behavior == "aggressive" ? "#f9924d" : "#3bceba"));
@@ -719,29 +723,22 @@ function drawGeyser(h, t) {
 	}
 }
 
-/// Fauna en batalla (mascotas desplegadas). Versión de partida: salvajes e invasores con su arte, domésticas con el de las especies.
-function fauna_stamp_fn(tt, d) {
-	drawStageLook(d, tt);
-}
+/// Mascotas: en batalla, en el hábitat y en los retratos
 function drawHabitatFauna(f, time, noShadow = false) {
 	var df = getFaunaDef(f.type);
 	if (f == undefined || df == undefined) return;
 	var r = max(8, sget(f, "size", 14));
 	var anim = sget(f, "anim", undefined);
 	var yy = f.y + (anim != undefined ? sin(anim.bobPhase) * 2 : 0);
-	var hit = anim != undefined && anim.hitFlash > 0;
-	var inv = string_pos("inv_", string(f.type)) == 1;
-	var wild = sget(df, "wild", false) || inv || string_pos("wild_", string(f.type)) == 1;
-	var wildArt = df[$ "art"] ?? f.type;
-	var dom = sget(f, "domesticVariant", false);
+	var suelta = sget(df, "wild", false) && sget(f, "untamed", false), dom = sget(f, "domesticVariant", false);
 	var stageId = (sget(f, "level", 0) != 0 && sget(f, "maxLevel", 0) != 0) ? petStage(f.level, f.maxLevel).id : "adult";
+	if (dom && global.FAU_CELDAS[$ f.type][$ "d_adult"] != undefined) stageId = "d_" + stageId;
+	else if (suelta && stageId == "adult") stageId = "libre";
 	cv_save();
 	if (!noShadow) artOval("rgba(0,0,0,.24)", "transparent", f.x + 3, yy + 5, r, r * 0.65);
-	if (wild && sget(f, "untamed", false)) artOval("rgba(255,87,109,.14)", "rgba(255,87,109,.3)", f.x, yy, r * 1.7, r * 1.7, 1);
+	if (suelta) artOval("rgba(255,87,109,.14)", "rgba(255,87,109,.3)", f.x, yy, r * 1.7, r * 1.7, 1);
 	cv_translate(f.x, yy);
-	var key = (dom ? "petdom_" + f.type : (wild ? wildArt : f.type)) + "|" + string(f.color) + "|" + (hit ? "1" : "0") + "|" + stageId;
-	stampPixel(key, round(r), f.type == "diatom" ? time * 0.6 : sget(f, "angle", 0), time, fauna_stamp_fn,
-		{ inv: inv, kind: inv ? sget(df, "kind", "larva") : undefined, type: f.type, art: wildArt, r: r, col: f.color, acc: sget(f, "accent", f.color), hit: hit, wild: wild, dom: dom, stage: stageId });
+	fau_dibujar(f.type, stageId, r, sget(f, "angle", 0), time, anim != undefined && anim.hitFlash > 0, f);
 	cv_restore();
 }
 

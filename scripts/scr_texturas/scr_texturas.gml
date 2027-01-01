@@ -4,6 +4,7 @@
 ///   Portada  escena de inicio: se suelta al entrar en el laboratorio
 ///   Partida  obras, herramientas de rol, escenarios y ápices: se carga al empezar y se suelta al volver al laboratorio
 ///   Habitat  comidas, terreno, decoraciones y huevos: se carga al abrir el hábitat y se suelta al empezar una partida
+///   Fauna    domesticables y salvajes en todas sus etapas: lo usan la partida y el hábitat, así que no se suelta
 /// Si una pantalla dibuja algo de un grupo suelto (la tienda enseña decoraciones, la ficha enseña obras), GameMaker lo sube en ese momento.
 /// Un sprite nuevo va en el grupo de la pantalla que lo usa, no en Default.
 ///
