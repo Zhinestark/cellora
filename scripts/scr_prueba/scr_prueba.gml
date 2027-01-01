@@ -340,21 +340,27 @@ function muestrario_dibujar() {
 	for (i = 0; i < 4; i++) { drawEngStruct(E[i], cx, cy, false, 0, t); cx += paso; if (cx > W) { cx = 40; cy += 74; } }
 	if (f == 160) screen_save("selftest_muestrario.png");
 }
-/// Segunda lámina: cada domesticable en larva, joven, adulta mal criada, adulta bien criada, salvaje libre y las tres degradadas, a su tamaño real x0,6
+/// Láminas selftest_criaturas_1 a 3: cada domesticable en larva, joven, adulta mal criada, adulta bien criada, salvaje libre y las tres
+/// degradadas, todas a la misma escala dentro de cada lámina
 function muestrario_criaturas(f) {
 	fill_r(0, 0, view_w(), view_h(), "#24404a");
-	var C = global.HABITAT_FAUNA_CATALOG, an = view_w() / 16, al = view_h() / ceil(array_length(C) / 2);
-	for (var i = 0; i < array_length(C); i++) {
+	var C = global.HABITAT_FAUNA_CATALOG, N = array_length(C), pag = min(2, (f - 1) div 30), por = ceil(N / 3), a = pag * por, b = min(N, a + por), an = view_w() / 8, suma = 0, mayor = 0, i, j, R = [];
+	for (i = a; i < b; i++) { R[i] = (global.WILD_FULL[$ C[i].id] ?? C[i].size) * 3.6; suma += R[i]; mayor = max(mayor, R[i]); }
+	var s = min(an / mayor, view_h() / suma), yy = (view_h() - suma * s) / 2;
+	for (i = a; i < b; i++) {
 		var d = C[i], wild = sget(d, "wild", false), mx = petMax(d, wild);
-		for (var j = 0; j < 8; j++) {
+		yy += R[i] * s / 2;
+		for (j = 0; j < 8; j++) {
 			if (!wild && j >= 3) break;
 			var dom = j >= 5, m = dom ? petMax(d, false, true) : mx, e = dom ? j - 5 : min(j, 2), lv = e == 0 ? 1 : (e == 1 ? floor(m / 2) : m), kin = (j == 3 || j == 4) ? 1 : 0;
-			cv_save(); cv_translate(((i mod 2) * 8 + j + .5) * an, ((i div 2) + .5) * al); cv_scale(.6, .6);
+			cv_save(); cv_translate((j + .5) * an, yy); cv_scale(s, s);
 			drawHabitatFauna({ type: d.id, x: 0, y: 0, angle: 0, size: petVisualSize(d, kin, lv, m, dom), color: d.color, accent: d.accent, domesticVariant: dom, untamed: j == 4, level: lv, maxLevel: m }, f / 60);
 			cv_restore();
 		}
+		yy += R[i] * s / 2;
 	}
-	if (f == 60) { screen_save("selftest_criaturas.png"); game_end(); }
+	if (f mod 30 == 0) screen_save("selftest_criaturas_" + string(f div 30) + ".png");
+	if (f >= 90) game_end();
 }
 /// -movil -tactil: dedos simulados que mueven, disparan, usan botones a la vez, deslizan listas y pasean por el hábitat
 function tac_prueba_paso() {

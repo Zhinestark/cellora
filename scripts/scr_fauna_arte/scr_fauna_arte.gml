@@ -32,14 +32,15 @@ function fau_escala(especie, etapa, r) {
 	if (etapa == "young" || etapa == "d_young") return k / .9;
 	return k;
 }
-/// Qué está haciendo: [animación, segundos desde que empezó]. Ataca cuando su espera entre ataques vuelve a empezar
+/// Qué está haciendo: [animación, segundos desde que empezó]. Ataca cuando su espera entre ataques vuelve a empezar; las que embisten
+/// (mobChargeAI), al lanzarse y en cada golpe de contacto
 function fau_accion(e, t) {
 	if (e == undefined) return ["idle", t];
-	var c = e[$ "fireTimer"] ?? e[$ "attackCd"];
+	var c = e[$ "fireTimer"] ?? e[$ "attackCd"], g = e[$ "contactCd"] ?? 0, s = e[$ "chState"] ?? 0;
 	if (c != undefined) {
-		if (c > (e[$ "_fauC"] ?? c) + .05) e._fauT = t;
-		e._fauC = c;
 		var d = t - (e[$ "_fauT"] ?? -99);
+		if (c > (e[$ "_fauC"] ?? c) + .05 || (s == 2 && (e[$ "_fauS"] ?? 0) != 2) || (g > (e[$ "_fauG"] ?? g) + .05 && (d < 0 || d >= FAU_ATAQUE))) { e._fauT = t; d = 0; }
+		e._fauC = c; e._fauG = g; e._fauS = s;
 		if (d >= 0 && d < FAU_ATAQUE) return ["attack", d];
 	}
 	return [point_distance(0, 0, e[$ "vx"] ?? 0, e[$ "vy"] ?? 0) > 8 ? "move" : "idle", t];
@@ -51,7 +52,7 @@ function fau_dibujar(especie, etapa, r, ang, t, hit, ent = undefined) {
 	var A = global.FAU_CELDAS[$ especie], E = A[$ etapa] ?? A.adult, q = fau_accion(ent, t), n = q[0];
 	var C = E[$ n] ?? E.idle;
 	var i = n == "attack" ? min(5, floor(q[1] / FAU_ATAQUE * 6)) : floor(max(0, q[1]) * (n == "move" ? 10 : 6)) mod 6;
-	var k = fau_escala(especie, etapa, r), stp = ((round((ang ?? 0) / TAU * 24) mod 24) + 24) mod 24;
+	var k = fau_escala(especie, etapa, r) * (E[$ "esc"] ?? 1), stp = ((round((ang ?? 0) / TAU * 24) mod 24) + 24) mod 24;
 	// reducido en pantalla se suaviza, para no perder píxeles sueltos (ojos, contorno); a su tamaño o ampliado, píxel nítido
 	var fino = k * cv_scale_factor() * surface_get_width(application_surface) / max(1, view_w()) < 1, antes = gpu_get_texfilter();
 	if (fino != antes) gpu_set_texfilter(fino);
