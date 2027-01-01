@@ -184,7 +184,7 @@ function contamAbility(c, targets, dt) {
 		m.id = c.uid; m.special = sp; m.specialCd = 3; m.fire = 1.2; m.dash = 0; m.dashCd = 2; m.dx = 0; m.dy = 0;
 		m.bulletDmg = max(def != undefined ? sget(def, "bulletDmg", 8) : 8, round(c.atk * 0.5));
 		m.type = "contaminado";
-		c.ai = m;
+		c.ai = m; m.due = c;   // quién dispara de verdad (flecha_ataca)
 	}
 	m.x = c.x; m.y = c.y; m.radius = c.radius; m.angle = c.angle; m.hp = c.hp; m.maxHp = c.maxHp; m.vx = 0; m.vy = 0;
 	m.fire -= dt; m.dashCd -= dt;
