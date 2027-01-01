@@ -153,7 +153,6 @@
     {"id":{"name":"sh_pixel","path":"shaders/sh_pixel/sh_pixel.yy",},},
     {"id":{"name":"sh_radial","path":"shaders/sh_radial/sh_radial.yy",},},
     {"id":{"name":"sh_suelo","path":"shaders/sh_suelo/sh_suelo.yy",},},
-    {"id":{"name":"sh_territorio","path":"shaders/sh_territorio/sh_territorio.yy",},},
     {"id":{"name":"mus_combat","path":"sounds/mus_combat/mus_combat.yy",},},
     {"id":{"name":"mus_explore","path":"sounds/mus_explore/mus_explore.yy",},},
     {"id":{"name":"mus_habitat","path":"sounds/mus_habitat/mus_habitat.yy",},},

@@ -261,7 +261,7 @@ function drawMapDecor() {
 	cv_font("ps2p", 14); cv_text_align("center"); cv_text_baseline("alphabetic"); cv_fill_style("rgba(248,250,252,.16)");
 	var S = global.MAP_SECTORS;
 	for (var i = 0; i < array_length(S); i++) if (inViewPad(S[i].x, S[i].y - S[i].r + 34, 240)) cv_fill_text(S[i].name, S[i].x, S[i].y - S[i].r + 34);
-	perf("f:sectores"); territorios_dibujar(v); perf("f:territorios"); esc_hazard_base(m);
+	perf("f:sectores"); esc_hazard_base(m);
 	cv_save(); cv_alpha(.75); drawMapHazards(v.x0, v.x1, v.y0, v.y1); cv_restore();
 	perf("f:peligros"); esc_react(m); perf("f:grietas");
 	drawMembrana();
