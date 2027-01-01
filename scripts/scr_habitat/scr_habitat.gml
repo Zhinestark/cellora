@@ -565,7 +565,7 @@ function habitat_paso(dt) {
 	hab_physics(dt); habfx_paso(dt);
 	hab_bolts(dt);
 	var sel = hab_quieta(), sx = 0, sy = 0, sa = 0; if (sel != undefined) { sx = sel.x; sy = sel.y; sa = sel.angle; }
-	hab_fauna(dt);
+	hab_fauna(dt); corral_separa();
 	if (sel != undefined) { sel.x = sx; sel.y = sy; sel.angle = sa; }   // la mascota elegida se queda quieta
 	nido_paso(dt); decor_efectos(dt);
 	for (i = array_length(ST.habitatHearts) - 1; i >= 0; i--) { var q = ST.habitatHearts[i]; q.y -= 24 * dt; q.life -= dt; if (q.life <= 0) array_delete(ST.habitatHearts, i, 1); }
@@ -636,6 +636,22 @@ function hab_bolts(dt) {
 			break;
 		}
 		if (hit) array_delete(B, i, 1);
+	}
+}
+/// Las crías de un mismo corral se apartan unas de otras en vez de encimarse; si no caben sueltas, hasta donde da el corral
+function corral_separa() {
+	var F = ST.habitatFauna, C = [], i, j, v;
+	for (i = 0; i < array_length(F); i++) if (F[i].untamed && (F[i][$ "penId"] ?? "") != "") array_push(C, F[i]);
+	if (array_length(C) < 2) return;
+	repeat (3) {
+		for (i = 0; i < array_length(C); i++) for (j = i + 1; j < array_length(C); j++) { var a = C[i], b = C[j]; if (a.penId != b.penId) continue;
+			var E = arr_find_by(PF.habitat.enclosures, "id", a.penId); if (E == undefined) continue;
+			var mr = max(0, E.radius - max(a.size, b.size) - 8), mn = min((a.size + b.size) * 1.2, mr * 1.6), dx = b.x - a.x, dy = b.y - a.y, d = point_distance(0, 0, dx, dy);
+			if (d >= mn) continue;
+			if (d < .5) { dx = cos(i * 2.1 + j); dy = sin(i * 2.1 + j); d = 1; }
+			v = (mn - d) * .5; a.x -= dx / d * v; a.y -= dy / d * v; b.x += dx / d * v; b.y += dy / d * v; }
+		for (i = 0; i < array_length(C); i++) { var o = C[i], P = arr_find_by(PF.habitat.enclosures, "id", o.penId); if (P == undefined) continue;
+			var q = dist(o.x, o.y, P.x, P.y), lim = P.radius - o.size - 8; if (q > lim && q > 0) { o.x = P.x + (o.x - P.x) / q * lim; o.y = P.y + (o.y - P.y) / q * lim; } }
 	}
 }
 /// IA de la fauna: crías salvajes, defensores, cultivadores y mascotas
