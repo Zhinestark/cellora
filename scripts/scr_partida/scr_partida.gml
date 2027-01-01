@@ -381,6 +381,7 @@ function damageAgent(agent, amount, attacker) {
 	dmg *= (1 - getGuardReduction(agent));
 	agent.hp -= dmg;
 	agent.anim.hitFlash = 0.25;
+	if (agent.isPlayer && attacker != undefined && attacker != agent) attacker._alJug = ST.timeElapsed + 2;   // quien te hiere sigue a la vista un momento
 	if (attacker != undefined && attacker != agent) { if (sget(attacker, "isPlayer", false)) rival_golpe("agent", agent); else if (agent.isPlayer && attacker[$ "baseSpeed"] != undefined) rival_golpe("agent", attacker); }
 	if (attacker != undefined && attacker[$ "id"] != undefined && sget(attacker, "team", "") != agent.team) { agent.foeId = attacker.id; agent.foeT = 4; }
 	if (agent.isPlayer) { ST.screenShake = min(12, ST.screenShake + 4); sfx_play("hurt"); }

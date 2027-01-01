@@ -1413,7 +1413,7 @@ function updateMobsAndMinions(dt) {
 			var hunted = m.threat != undefined ? updateAggro(m, dt) : undefined;
 			if (hunted != undefined) targetAgent = hunted;
 			if (isInv) m.chaseId = targetAgent != undefined ? targetAgent.id : undefined;
-			if (targetAgent != undefined) { if (m._aggro == 0) m._aggro = 1; } else m._aggro = 0;
+			if (targetAgent != undefined) { if (m._aggro == 0) m._aggro = 1; if (targetAgent.isPlayer) m._alJug = ST.timeElapsed; } else m._aggro = 0;
 		}
 		if (m.special != undefined) mobSpecialAI(m, targetAgent, dt);
 		if (isInvM) updateInvaderObjective(m, targetAgent, dt);

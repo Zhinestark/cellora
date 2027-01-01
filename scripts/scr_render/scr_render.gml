@@ -437,7 +437,7 @@ function draw_minion(mn) {
 }
 /// Se ve si algún punto del cuerpo toca la zona
 function mob_explored(m) {
-	if (isPointExplored(m.x, m.y)) return true;
+	if (isPointExplored(m.x, m.y) || isPointVisibleToAlly(m.x, m.y)) return true;
 	var r = m.radius;
 	for (var i = 0; i < 12; i++) { var a = i / 12 * TAU; if (isPointExplored(m.x + cos(a) * r, m.y + sin(a) * r)) return true; }
 	return false;
@@ -588,7 +588,7 @@ function drawAgents() {
 function drawProjectilesAndEffects() {
 	for (var i = 0, _q13 = ST.bullets; i < array_length(_q13); i++) { var b = _q13[i];
 		if (!inViewPad(b.x, b.y, 80)) continue;
-		if (b.team != "ally" && !(b.team == "neutral_mob" ? isPointExplored(b.x, b.y) : isPointVisibleToAlly(b.x, b.y))) continue;
+		if (b.team != "ally" && !(isPointVisibleToAlly(b.x, b.y) || (b.team == "neutral_mob" && isPointExplored(b.x, b.y)))) continue;
 		var s = b.radius * 2, byy = b.y - liftAt(b.x, b.y) - shot_height(b), x0 = round(b.x - s / 2), y0 = round(byy - s / 2), k0 = max(2, round(s / 4));
 		fill_r(x0 - 2, y0 - 2, s + 4, s + 4, "#080e10"); fill_r(x0, y0, s, s, b.color);
 		// esquinas recortadas y brillo: se lee como proyectil y no como un cuadro suelto

@@ -47,6 +47,38 @@ function isPointSeenByScout(wx, wy) {
 		if (bc.team == "ally" && dist(bc.x, bc.y, wx, wy) <= bc.radius) return true; }
 	return false;
 }
+/// Despeja la vista alrededor de un punto sin darlo por explorado (no cuenta como exploración)
+function fog_destapa(wx, wy, radius) {
+	var cs = global.FOG_CELL_SIZE, gx = wx / cs - 0.5, gy = wy / cs - 0.5, r = max(100, radius) / cs;
+	ds_grid_set_disk(global.fogVis, gx, gy, r, 1);
+	array_push(global.fogCircles, gx, gy, r);
+}
+/// Nada te ataca desde la niebla sin verse: quien te persigue, te tiene a tiro o te acaba de herir queda a la vista, y también lo que te dispara.
+/// Hay criaturas que alcanzan más lejos (300-800) que tu círculo de visión (330-370)
+function fog_atacantes() {
+	var p = runPlayer(), t = ST.timeElapsed, L, i, e, d;
+	if (p == undefined || p.respawnTimer > 0) return;
+	L = ST.mobs;
+	for (i = 0; i < array_length(L); i++) { e = L[i]; if (e.hp > 0 && !e.entering && t - (e[$ "_alJug"] ?? -9) < .3) fog_destapa(e.x, e.y, e.radius + 60); }
+	L = ST.agents;
+	for (i = 0; i < array_length(L); i++) { e = L[i]; if (e.team == "ally" || e.respawnTimer > 0) continue;
+		d = dist(e.x, e.y, p.x, p.y);
+		if (t < (e[$ "_alJug"] ?? -9) || (d < 640 && e._if && abs(angle_difference(radtodeg(e.angle), radtodeg(arctan2(p.y - e.y, p.x - e.x)))) < 12)) fog_destapa(e.x, e.y, e.radius + 60); }
+	L = ST.minions;
+	for (i = 0; i < array_length(L); i++) { e = L[i]; if (e.team != "ally" && e.hp > 0 && dist(e.x, e.y, p.x, p.y) < 290) fog_destapa(e.x, e.y, 0); }
+	L = ST.contaminados;
+	if (is_array(L)) for (i = 0; i < array_length(L); i++) { e = L[i]; if (!e.dead && dist(e.x, e.y, p.x, p.y) < global.CONT_CFG.aggro + p.radius) fog_destapa(e.x, e.y, e.radius + 60); }
+	L = ST.organs;
+	for (i = 0; i < array_length(L); i++) { e = L[i]; if (e.team == "ally" || e.type != "turret" || e.hp <= 0) continue;
+		d = dist(e.x, e.y, p.x, p.y);
+		if (d < (sget(e, "guardian", false) ? global.SPECIAL_BUILDS.heavy.range : 340) * org_range(e) || (d < 640 && sget(e, "aggroT", 0) > 0 && e.aggroId == p.id)) fog_destapa(e.x, e.y, 110); }
+	e = ST.enemyMother;
+	if (e != undefined && e.hp > 0 && dist(e.x, e.y, p.x, p.y) < e.radius + 580) fog_destapa(e.x, e.y, e.radius * 1.3);
+	L = ST.bullets;   // los disparos que vienen hacia ti
+	for (i = 0; i < array_length(L); i++) { e = L[i]; if (e.team == "ally") continue;
+		var dx = p.x - e.x, dy = p.y - e.y, v = max(1, point_distance(0, 0, e.vx, e.vy)), av = (dx * e.vx + dy * e.vy) / v;
+		if (av > 0 && av < 800 && abs(dx * e.vy - dy * e.vx) / v < p.radius + 60) fog_destapa(e.x, e.y, 0); }
+}
 function updateFogOfWar(dt) {
 	var tm = ST.tacticalMarkers;
 	for (var t = array_length(tm) - 1; t >= 0; t--) { tm[t].life -= dt; if (tm[t].life <= 0) array_delete(tm, t, 1); }
@@ -100,6 +132,7 @@ function updateFogOfWar(dt) {
 			}
 		}
 	}
+	fog_atacantes();
 	// si la Madre rival asoma un borde, se despeja entera (dibujo, minimapa y apuntado)
 	var mom = ST.enemyMother;
 	if (mom != undefined) {
