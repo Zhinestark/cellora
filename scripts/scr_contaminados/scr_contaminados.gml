@@ -220,6 +220,7 @@ function damageContaminado(c, amount, attacker) {
 		addFloatingText(c.x, c.y - c.radius - 30, "¡CONTAMINADO ELIMINADO!", "#ff9ae0");
 		return;
 	}
+	c.golpeEn = ST.timeElapsed;   // el empujón del golpe se ve también en pleno ataque, sin cortarlo
 	if (c.anim != "attack") cont_play(c, "hurt", 3 / 12);
 }
 
@@ -237,7 +238,7 @@ function draw_contaminado(c) {
 	if (!c.dead) cv_translate(0, -hopOf(c).z);
 	cv_save(); cv_translate(c.x, c.y);
 	if (c.dead) fau_morir(c.type, "virus", c.radius, c[$ "_fau"] != undefined ? c._fau.a : c.angle, clamp(c.t / FAU_MUERTE, 0, .999));
-	else fau_dibujar(c.type, "virus", c.radius, c.angle, ST.timeElapsed, c.anim == "hurt" ? max(0, FAU_GOLPE - c.t) : 0, c);
+	else fau_dibujar(c.type, "virus", c.radius, c.angle, ST.timeElapsed, max(0, FAU_GOLPE - (ST.timeElapsed - (c[$ "golpeEn"] ?? -99))), c);
 	cv_restore();
 	if (!c.dead) {
 		var w = round(clamp(c.radius * 2, 44, 160)), yy = c.y - c.radius * 1.4 - 12;

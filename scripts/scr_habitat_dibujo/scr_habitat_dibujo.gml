@@ -366,7 +366,7 @@ function hab_scene(vw, vh) {
 	for (i = 0; i < array_length(M); i++) { o = M[i]; if (!hab_behind_adult(o) && !(o != P && o[$ "untamed"] != undefined && parc_tipo(o.x, o.y + o.size * .35) > 1)) { var sr = o[$ "radius"] ?? o.size; hab_oval("rgba(0,4,12,.42)", o.x, o.y + sr * 1.55, sr * 0.8, sr * 0.26); } }
 	hab_wake(M);
 	for (i = 0; i < array_length(h.decors); i++) { o = h.decors[i]; if (hab_seen(o.x, o.y, 140)) { var dh = global.DECOR_HEIGHT[$ o.type]; array_push(Q, { k: 0, o: o, y: o.y + 7, half: 34, tall: is_array(dh) ? dh[0] : 85 }); } }
-	if (h[$ "nido"] != undefined && hab_seen(h.nido.x, h.nido.y, 300)) array_push(Q, { k: 10, o: h.nido, y: h.nido.y - 200, half: 0, tall: 0 });
+	if (h[$ "nido"] != undefined && hab_seen(h.nido.x, h.nido.y, 300)) array_push(Q, { k: 10, o: h.nido, y: h.nido.y - 240, half: 0, tall: 0 });
 	for (i = 0; i < array_length(h.enclosures); i++) { o = h.enclosures[i]; if (hab_seen(o.x, o.y, o.radius + 50)) array_push(Q, { k: 1, o: o, y: o.y - 20, half: 0, tall: 0 }); }
 	for (i = 0; i < array_length(h.walls); i++) { o = h.walls[i]; if (hab_seen(o.x, o.y, 50)) array_push(Q, { k: 3, o: o, y: o.y + 7, half: 19, tall: 34 }); }
 	for (i = 0; i < array_length(ST.habitatFood); i++) { o = ST.habitatFood[i]; if (hab_seen(o.x, o.y, 20)) array_push(Q, { k: 4, o: o, y: o.y + 6, half: 0, tall: 0 }); }

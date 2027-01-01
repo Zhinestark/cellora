@@ -1,5 +1,6 @@
 /// scr_crianza_ui — Ficha de cada mascota (resumen, habilidades y adaptación), Almacén y Corral de Apareamiento con sus cunas.
 #macro NIDO_MAX 3
+#macro NIDO_PASO 50     // hueco que deja alrededor para que tu célula pase
 #macro NIDO_R 225      // radio del corral de apareamiento
 global.HAB_SK = { voraz: ["VORAZ", "+15% ataque"], coraza: ["CORAZA", "+20% vida"], agil: ["ÁGIL", "+15% velocidad"] };
 
@@ -84,11 +85,11 @@ function nido_normalizar(h) {
 function nido_acomoda() {
 	var h = PF.habitat, n = h[$ "nido"]; if (n == undefined) return;
 	syncHabitatSize();
-	var L = global.HABITAT_RADIUS - NIDO_R - 12, E = h.enclosures, nuevo = n[$ "amplio"] != true, O = nuevo ? array_concat(h.trees, h.crops, h.decors, h.walls) : [], i, j;
+	var L = global.HABITAT_RADIUS - NIDO_R - NIDO_PASO, E = h.enclosures, nuevo = n[$ "amplio"] != true, O = nuevo ? array_concat(h.trees, h.crops, h.decors, h.walls) : [], i, j;
 	n.amplio = true;
 	var coste = function(xx, yy, tope, n, E, O) {
 		var c = point_distance(xx, yy, n.x, n.y), i;
-		for (i = 0; i < array_length(E) && c < tope; i++) if (point_distance(xx, yy, E[i].x, E[i].y) < E[i].radius + NIDO_R + 8) c += 1000000;
+		for (i = 0; i < array_length(E) && c < tope; i++) if (point_distance(xx, yy, E[i].x, E[i].y) < E[i].radius + NIDO_R + NIDO_PASO) c += 1000000;
 		for (i = 0; i < array_length(O) && c < tope; i++) if (point_distance(xx, yy, O[i].x, O[i].y) < NIDO_R + 20) c += 10000;
 		return c;
 	};
@@ -102,9 +103,9 @@ function nido_acomoda() {
 }
 /// Tamaño de una mascota mientras se aparea: el suyo, salvo que no quepa en su cuna. Devuelve [radio, separación del centro]
 function nido_medida(p) {
-	static LARGO = [220, 165, 130], ANCHO = [440, 350, 310];   // por nivel: lo más que mide una mascota y lo que ocupa la pareja
+	static LARGO = [200, 165, 130], ANCHO = [440, 350, 310];   // por nivel: lo más que mide una mascota y lo que ocupa la pareja
 	var lv = nido_nivel() - 1, r = min(petVisualSize(getFaunaDef(p.type), p.kin, p.level, p.maxLevel, p.domesticVariant), LARGO[lv] / 3.12);
-	return [r, clamp(ANCHO[lv] / 2 - r * 1.56, r * 1.25, r * 1.56 + 6)];
+	return [r, clamp(ANCHO[lv] / 2 - r * 1.56, r * 1.25, r * 1.56 + 20)];
 }
 function nido_punto(i) { var n = PF.habitat.nido, S = nido_puntos(); return [n.x + S[i][0], n.y + S[i][1]]; }
 function nido_ocupada(k) {
@@ -156,10 +157,51 @@ function corral_choca(P) {
 	if (n != undefined) solid_out(P, P.radius, { x: n.x, y: n.y + 6 + dy, rx: 206, ry: 200 }, false);
 	hab_limit(P, P.radius + 12);
 }
+/// ¿Cabe tu célula en (xx, yy)? mirada = true: además, que nada la tape y que no haya una mascota encima
+function hab_cabe(xx, yy, mirada) {
+	var P = ST.habitatPlayer, h = PF.habitat, n = h[$ "nido"], r = P.radius, yp = yy + r * FEET_DY, E = h.enclosures, T = h.trees, F = ST.habitatFauna, i;
+	if (habDist(xx, yy) > global.HABITAT_RADIUS - r - 12) return false;
+	if (n != undefined && point_distance(0, 0, (xx - n.x) / (206 + r), (yy - n.y - 6) / (200 + r)) < 1) return false;
+	for (i = 0; i < array_length(E); i++) if (point_distance(xx, yy, E[i].x, E[i].y) < E[i].radius + r * FEET_R) return false;
+	for (i = 0; i < array_length(T); i++) if (T[i].growth >= 33.3) {
+		var k = hab_tree_px(T[i]) / 3, dx = xx - T[i].x;
+		if (point_distance(0, 0, dx / (66 * k + r * FEET_R), (yp - T[i].y + 6 * k) / (28 * k + r * FEET_R * .6)) < 1) return false;
+		if (mirada && abs(dx) < 110 * k && yy < T[i].y && yy > T[i].y - 260 * k) return false; }
+	if (mirada && hab_behind_adult({ x: xx, y: yy })) return false;
+	if (mirada) for (i = 0; i < array_length(F); i++) if (point_distance(xx, yy, F[i].x, F[i].y) < F[i].size * 1.3 + r) return false;
+	return true;
+}
+/// ¿Se puede salir andando de (xx, yy)? Recorre los alrededores a pasos de 40: un rincón cerrado se acaba enseguida
+function hab_sale(xx, yy) {
+	var Q = [[0, 0]], V = {}, q = 0; V[$ "0_0"] = true;
+	while (q < array_length(Q) && q < 160) {
+		var c = Q[q++];
+		for (var i = 0; i < 4; i++) {
+			var a = c[0] + (i == 0) - (i == 1), b = c[1] + (i == 2) - (i == 3), k = string(a) + "_" + string(b);
+			if (V[$ k] != undefined) continue;
+			V[$ k] = true;
+			if (hab_cabe(xx + a * 40, yy + b * 40, false)) array_push(Q, [a, b]);
+		}
+	}
+	return q >= 160;
+}
+/// Al entrar al hábitat: si tu célula quedaría dentro de algo, tapada o encerrada, pasa al sitio libre más cercano
+function hab_jugador_libre() {
+	var P = ST.habitatPlayer, x0 = P.x, y0 = P.y;
+	for (var v = 1; v >= 0; v--) for (var R = 0; R <= global.HABITAT_RADIUS * 2; R += 50) {
+		var m = R == 0 ? 1 : 16;
+		for (var i = 0; i < m; i++) {
+			var a = pi / 2 + ((i & 1) ? 1 : -1) * ceil(i / 2) * TAU / 16, xx = x0 + cos(a) * R, yy = y0 + sin(a) * R;
+			if (!hab_cabe(xx, yy, v == 1) || !hab_sale(xx, yy)) continue;
+			if (R > 0) { P.x = xx; P.y = yy; P.vx = 0; P.vy = 0; ST.habitatCam.x = xx; ST.habitatCam.y = yy; }
+			return;
+		}
+	}
+}
 function corral_apretado(xx, yy, R = global.HABITAT_ENCLOSURE_DEF.radius) {
 	var E = PF.habitat.enclosures, n = PF.habitat[$ "nido"];
-	for (var i = 0; i < array_length(E); i++) if (point_distance(xx, yy, E[i].x, E[i].y) < E[i].radius + R + 8) return true;
-	return n != undefined && point_distance(xx, yy, n.x, n.y) < n.radius + R + 8;
+	for (var i = 0; i < array_length(E); i++) if (point_distance(xx, yy, E[i].x, E[i].y) < E[i].radius + R + (R == NIDO_R ? NIDO_PASO : 8)) return true;
+	return n != undefined && point_distance(xx, yy, n.x, n.y) < n.radius + R + NIDO_PASO;
 }
 function nido_paso(dt) {
 	static beat = 0;
@@ -189,7 +231,7 @@ function nido_click(wx, wy, tool) {
 			if (dist(wx, wy, f.x, f.y) < f.size + 18 || (pen != undefined && f[$ "penId"] == pen.id)) { ST.tameOff = ""; ST.tameSel = f.id; hab_ctx_close(); sfx_play("tab"); return true; } } }
 	if (tool == "place_nest") {
 		if (corral_apretado(wx, wy, R)) { pushToast("Los corrales no pueden encimarse. Elige otro sitio."); return true; }
-		if (habDist(wx, wy) > global.HABITAT_RADIUS - R - 12) { pushToast("Coloca el corral completamente dentro de la Placa de Petri."); return true; }
+		if (habDist(wx, wy) > global.HABITAT_RADIUS - R - NIDO_PASO) { pushToast("Coloca el corral completamente dentro de la Placa de Petri."); return true; }
 		h.nido = { x: round(wx), y: round(wy), radius: R, amplio: true, slots: [] }; nido_normalizar(h); ST.habitatTool = "interact"; saveProfile(); hab_changed(); sfx_play("deposit"); return true;
 	}
 	if (n == undefined || dist(wx, wy, n.x, n.y) >= n.radius) return false;
