@@ -105,6 +105,7 @@
     {"id":{"name":"scr_fauna_arte","path":"scripts/scr_fauna_arte/scr_fauna_arte.yy",},},
     {"id":{"name":"scr_ficha","path":"scripts/scr_ficha/scr_ficha.yy",},},
     {"id":{"name":"scr_galeria","path":"scripts/scr_galeria/scr_galeria.yy",},},
+    {"id":{"name":"scr_guardado","path":"scripts/scr_guardado/scr_guardado.yy",},},
     {"id":{"name":"scr_hab_combate","path":"scripts/scr_hab_combate/scr_hab_combate.yy",},},
     {"id":{"name":"scr_habitat_dibujo","path":"scripts/scr_habitat_dibujo/scr_habitat_dibujo.yy",},},
     {"id":{"name":"scr_habitat_ui","path":"scripts/scr_habitat_ui/scr_habitat_ui.yy",},},

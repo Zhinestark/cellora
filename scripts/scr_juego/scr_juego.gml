@@ -28,10 +28,12 @@ function juego_iniciar() {
 		if (parameter_string(i) == "-tactil") { global.selftest = 0; global.prueba_tac = 0; }
 		if (parameter_string(i) == "-cupula") { global.selftest = 0; global.prueba_cup = 0; }
 		if (parameter_string(i) == "-ficha") { global.selftest = 0; global.prueba_fic = 0; }
+		if (parameter_string(i) == "-guardado") { global.selftest = 0; guard_prueba(); game_end(); }
 		if (parameter_string(i) == "-botones") { global.selftest = 0; botones_iniciar(); }
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
 	if (global.selftest >= 0) exception_unhandled_handler(function(e) { show_debug_message("ERROR " + e.longMessage); return 1; });   // en las pruebas, el fallo sale por la consola
+	else { exception_unhandled_handler(guard_fallo); guard_arranque(); }
 	if (idi != "") idioma_poner(idi, false); else if (global.selftest < 0) idioma_iniciar();   // las pruebas van en español salvo -idioma=xx
 	if (global.selftest < 0 || global.prueba_po) portada_iniciar();
 }
@@ -90,6 +92,7 @@ function juego_paso() {
 	starter_guard();
 	hud_tick(dt);
 	audio_paso();
+	if (global.selftest < 0) guard_paso();
 	if (global.prueba_tac != undefined) tac_prueba_paso();
 	else if (global.prueba_cup != undefined) cupula_prueba_paso();
 	else if (global.prueba_fic != undefined) ficha_prueba_paso();
