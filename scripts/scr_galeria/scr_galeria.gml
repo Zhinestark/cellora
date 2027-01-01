@@ -300,7 +300,7 @@ function gal_carta(it, X, Y, W, H) {
 	// estado o precio
 	if (it.p > 0 && !mio) pag_precio(xx, b0 - 20, it.cur, it.p);
 	else if (mio) cr_plain(it.g == "pal" ? "GRATIS" : "EN COLECCIÓN", xx, b0 - 17, "#e6c779", 12, "left", "middle", "silkb", w);
-	else { var nd = it.g == "race" ? unlockNeed() : (it.g == "cos" ? global.FRAG_NEED[$ it.r] ?? 1 : 0), hv = it.g == "race" ? min(nd, raceCardsOf(it.key)) : (it.g == "cos" ? fragCount(it.cat, gal_def(it)) : 0); cr_crudo(tr("EN COFRES") + (nd > 0 ? " · " + string(hv) + "/" + string(nd) : ""), xx, b0 - 17, "#e6c779", 12, "left", "middle", "silkb", w); }
+	else { var nd = it.g == "race" ? unlockNeed() : (it.g == "cos" ? (global.FRAG_NEED[$ it.r] ?? 1) : 0), hv = it.g == "race" ? min(nd, raceCardsOf(it.key)) : (it.g == "cos" ? fragCount(it.cat, gal_def(it)) : 0); cr_crudo(tr("EN COFRES") + (nd > 0 ? " · " + string(hv) + "/" + string(nd) : ""), xx, b0 - 17, "#e6c779", 12, "left", "middle", "silkb", w); }
 	// botones
 	if (it.g == "race") { if (mio) pag_boton(xx, b0, w, 35, uso ? "EN USO" : "ELEGIR", "gal:usa:" + it.key, "oro", !uso); else pag_boton(xx, b0, w, 35, "EN COFRES", "gal:cofres:creatures", "oro_off"); }
 	else if (it.g == "cos" || it.g == "pal") { var mf = it.cat == "morphs"; if (mio) pag_boton(xx, b0, w, 35, mf ? (uso ? "DESACTIVAR" : "ACTIVAR") : (uso ? "EQUIPADO" : "EQUIPAR"), "lab:opt:" + (it.g == "pal" ? "palette" : it.cat) + ":" + it.key, "oro", mf || !uso); else pag_boton(xx, b0, w, 35, "EN COFRES", "gal:cofres:cosmetic", "oro_off"); }
