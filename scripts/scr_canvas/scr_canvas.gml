@@ -23,7 +23,6 @@ function cv_init() {
 		lilita: "fonts/lilitaone.ttf",
 		lob: "fonts/lilitaone.ttf"   // la misma letra, medida en píxeles exactos como en el original
 	};
-	global.cv_measure_font = -1;
 	draw_set_circle_precision(64);
 }
 
@@ -35,7 +34,7 @@ function cv_state_new() {
 		lw: 1, alpha: 1,
 		cap: "butt", join: "miter",
 		dash: [],
-		font_key: "ps2p", font_px: 10, font_bold: false, font: -1,
+		font_key: "ps2p", font_px: 10, font: -1,
 		align: "start", baseline: "alphabetic",
 		add: false
 	};

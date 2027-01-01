@@ -107,7 +107,6 @@ function updateFogOfWar(dt) {
 		for (var q = 0; q < 24 && !see; q++) { var qa = q / 24 * TAU; see = isPointVisibleToAlly(mom.x + cos(qa) * mom.radius * 1.1, mom.y + sin(qa) * mom.radius * 1.1); }
 		if (see) revealFogCircle(mom.x, mom.y, mom.radius * 1.3);
 	}
-	ST.fogDirty = true;
 }
 
 /// Prepara la textura de niebla (96x96) a partir de las máscaras

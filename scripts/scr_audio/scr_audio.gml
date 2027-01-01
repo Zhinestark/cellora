@@ -160,7 +160,7 @@ function audio_paso() {
 	if (A.tickT > 0) return;
 	A.tickT = 0.4;
 	var want = music_desired(), key = want[0], lvl = want[1];
-	if (key == undefined) { if (A.active != undefined) { audio_sound_gain(A.active.inst, 0, 1200); A.active.dying = true; A.active = undefined; } return; }
+	if (key == undefined) { if (A.active != undefined) { audio_sound_gain(A.active.inst, 0, 1200); A.active = undefined; } return; }
 	if (A.active == undefined || A.active.key != key) {
 		var old = A.active, f = music_fades(old != undefined ? old.key : undefined, key);
 		var M = global.MUSIC[$ key];

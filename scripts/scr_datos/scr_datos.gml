@@ -7,14 +7,11 @@ function datos_cargar() {
 	var d = json_parse(txt);
 	var names = struct_get_names(d);
 	for (var i = 0; i < array_length(names); i++) variable_global_set(names[i], d[$ names[i]]);
-	global.DATOS = d;
 	// Valores que en el original se recalculan en tiempo de partida
 	global.WORLD_SIZE = global.WORLD_BASE;
 	global.MAP_SCALE = 1;
 	global.FOG_CELL_SIZE = global.WORLD_SIZE / global.FOG_GRID;
 	global.IS_TOUCH = (os_type == os_android || os_type == os_ios);
-	// Copia de los sectores de diseño (los biomas los reescalan)
-	global.MAP_SECTORS_BASE = json_parse(json_stringify(global.MAP_SECTORS));
 	// Cofres
 	var cm = archivo_leer_texto("data/chest_meta.json");
 	global.CHEST_META = (cm != "") ? json_parse(cm) : {};

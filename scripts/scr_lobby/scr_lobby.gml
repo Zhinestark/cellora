@@ -553,7 +553,6 @@ function lobby_action(parts) {
 	if (L.editName && !(parts[0] == "lab" && parts[1] == "name")) lab_name_end();
 	if (parts[0] == "lob") {
 		switch (parts[1]) {
-			case "race": switchRace(parts[2]); ST.inspectRace = parts[2]; sfx_play("tab"); break;
 			case "role": ST.custom.role = parts[2]; L.rolOpen = false; sfx_play("tab"); saveProfile(); break;
 			case "diff": ST.difficulty = parts[2]; L.diffOpen = false; sfx_play("tab"); break;
 			case "play":

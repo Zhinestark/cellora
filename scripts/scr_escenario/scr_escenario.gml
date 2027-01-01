@@ -134,7 +134,7 @@ function esc_build() {
 		gw: gw, grid: array_create(gw * gw, undefined), cgw: cgw, crackGrid: array_create(cgw * cgw, undefined), crackCh: array_create(gw * gw, undefined),
 		terr: array_create(gw * gw, undefined), relGrid: array_create(cgw * cgw, undefined), ogw: ogw, occ: array_create(ogw * ogw, undefined),
 		hzc: [], fgw: fgw, feet: array_create(fgw * fgw, undefined), hops: array_create(fgw * fgw, undefined), solid: array_create(gw * gw, undefined),
-		chunks: array_create(gw * gw, -1), chTick: array_create(gw * gw, 0), chN: 0, tick: 0, fx: [], relief: [], cracks: [], zones: [], haz: [], keep: [], lastT: 0 };
+		chunks: array_create(gw * gw, -1), chTick: array_create(gw * gw, 0), chN: 0, tick: 0, fx: [], relief: [], zones: [], haz: [], keep: [], lastT: 0 };
 	m.bs = [AB.x / ESC_S, AB.y / ESC_S, EB.x / ESC_S, EB.y / ESC_S];
 	m.nn = ceil(N / 56) + 3; m.n4 = array_create(m.nn * m.nn); m.n5 = array_create(m.nn * m.nn);
 	for (i = 0; i < m.nn; i++) for (j = 0; j < m.nn; j++) { m.n4[i * m.nn + j] = esc_h2(i, j, 4); m.n5[i * m.nn + j] = esc_h2(i, j, 5); }

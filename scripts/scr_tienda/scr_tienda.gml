@@ -722,7 +722,6 @@ function reveal_action(a) {
 		case "otro": var C = R.chest; reveal_cierra(); openChest(C.cat, C.ri, "stock"); if (global.reveal != undefined) reveal_carga(); break;
 		case "done": reveal_cierra(); break;
 		case "esc": if (R.p == "drop" || R.p == "sum") reveal_cierra(); else reveal_resumen(); break;
-		case "none": break;
 		case "bg":
 			if (R.p == "drop") { if (R.tm > .5) reveal_carga(); }
 			else if (R.p == "charge") reveal_estalla();

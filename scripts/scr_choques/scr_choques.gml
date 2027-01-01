@@ -6,7 +6,6 @@
 
 global.hop_top = 0;
 global.hop_base = 0;
-global.hopTeam = "";
 global.hopSelf = undefined;
 global.HOP_BIG = { turret: [16, 44, 15, 62], heal: [16, 52, 16, 72], warehouse: [38, 52, 18, 64], colony: [24, 50, 20, 40], ampliada: [30, 130, 58, 40] };
 
@@ -129,7 +128,6 @@ function groundKind(xx, yy, prev, hab = 0) {
 }
 /// Salto de una criatura en este fotograma: { z, sx, sy, baseY }. Solo es el dibujo.
 function hopOf(e, hab = 0) {
-	global.hopTeam = e[$ "team"] ?? "";
 	var t = ST.timeElapsed, p = e[$ "_hj"];
 	if (p == undefined) { p = { x: e.x, y: e.y, t: t, dx: 0, dy: 0, kind: groundKind(e.x, e.y, 0, hab), u: -1, dur: .5, high: 0, goal: 0, perch: 0, hover: 0, landed: 9, baseY: 0, z: 0, sx: 1, sy: 1 }; e._hj = p; }
 	var dt = t - p.t;

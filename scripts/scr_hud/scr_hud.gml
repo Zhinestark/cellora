@@ -4,7 +4,6 @@
 
 global.ui_btns = [];
 global.ui_prev = [];
-global.ui_hover = undefined;
 global.ui_k = 1;      // zoom de la interfaz mientras se dibuja un panel ampliado
 
 // ---------- utilidades ----------
@@ -902,9 +901,6 @@ function ui_action(act) {
 			else if (parts[1] == "build") global.build_open = !global.build_open;
 			break;
 		case "tac": break;   // FUEGO se mantiene pulsado: lo lleva scr_input
-		case "skl":
-			runBuySkill(parts[1]);
-			break;
 		case "mob": mob_action(parts); break;
 		case "tut": tut_action(parts[1]); break;
 		case "hcfg": hud_cfg_action(parts[1]); break;

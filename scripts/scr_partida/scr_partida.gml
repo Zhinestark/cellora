@@ -75,9 +75,9 @@ function createAgent(opts) {
 		carriedEggs: [], anim: createCellAnimState(),
 		aiTimer: 0, aiGoal: { x: global.WORLD_SIZE / 2, y: global.WORLD_SIZE / 2 },
 		// campos que el original añade sobre la marcha
-		manualAngle: undefined, aimLock: undefined, trailTimer: 0, mitosisClones: [], minionCd: 0,
-		botStage: 0, intent: undefined, shield: 0, lastHitBy: undefined, dashAng: 0, pingCd: 0,
-		auraT: 0, enemyBuildT: 0, stuckT: 0, lastPos: undefined, buildCd: 0, engAccT: 0, ramCd: 0,
+		manualAngle: undefined,
+		botStage: 0, shield: 0, pingCd: 0,
+		ramCd: 0,
 		// 1.5.41-1.9.x
 		spawnGrace: 0, hurtT: -99, foeId: undefined, foeT: 0, markedUntil: 0, slowUntil: 0, abTick: 0, fly: undefined, _fly: false, _air: false, _z: 0,
 		plan: undefined, supportGoal: undefined, supportGoalWhy: "", _lvToast: -9999, _planT: -9, _th: 1, _ix: 0, _iy: 0, _if: false
@@ -176,8 +176,8 @@ function spawnMob(typeKey, xx, yy) {
 		kind: undefined, boss: false, species: undefined, color: undefined, mother: undefined, reward: 0,
 		evo: 0, evoBase: undefined, evoMass: 0, evoNeed: [], evoCd: 0, evoStrength: 1, baseName: "", berserk: false,
 		guard: false, post: undefined, postIdx: -1, centerRaid: undefined, entering: false, entryTarget: undefined,
-		pLvl: -1, b0: undefined, dmgK: 1, infectOwner: undefined, ownerTeam: undefined, minionRole: undefined, squadOwner: undefined,
-		lastAttackerId: undefined, retargetT: 0, targetRef: undefined, forage: undefined,
+		pLvl: -1, b0: undefined, dmgK: 1,
+		targetRef: undefined, forage: undefined,
 		// 1.5.20-1.9.x: asedio, antiencierro, agresión, guerra entre mobs, ápice
 		siegeClock: undefined, retreatT: 0, retreating: false, ignoreId: undefined, ignoreT: 0, scatterT: 0, chaseId: undefined,
 		threat: undefined, aggroT: 0, provoked: false, warCd: 0, warT: 0, warWith: undefined, duelCd: 0, roamer: false,

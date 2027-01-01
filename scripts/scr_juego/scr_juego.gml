@@ -13,7 +13,6 @@ function juego_iniciar() {
 	pixel_init();
 	audio_iniciar();
 	fog_init();
-	global.hudTick = 0;
 	global.selftest = -1; global.muestrario = undefined; global.prueba_tac = undefined; global.prueba_cup = undefined; global.prueba_fic = undefined; global.cup_prueba = {}; global.estres = undefined; global.botones = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;

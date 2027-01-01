@@ -5,7 +5,6 @@
 global.FIC_ROLES = ["hunter", "harvester", "scout", "engineer"];
 global.FIC_NOM = { hunter: "Cazador", harvester: "Recolector", scout: "Explorador", engineer: "Ingeniero", stats: "Atributos" };
 global.FIC_COL = { hunter: "#bd7a84", harvester: "#7aab91", scout: "#7d9fba", engineer: "#9b8dbd" };
-global.FIC_BALA = { amoeba: "#ff8fa9", virus: "#4ddb8f", fungus: "#b092f7", parasite: "#f3c349", leukocyte: "#8cd9f8" };
 
 function org_nombre(sid) { var o = global.ORGANOS[$ sid]; return o != undefined ? o.n : sid; }
 function org_efecto(sid, l) { var o = global.ORGANOS[$ sid]; return (o != undefined && l > 0) ? o.l + ": " + o.v[clamp(l, 1, 5) - 1] : ""; }
