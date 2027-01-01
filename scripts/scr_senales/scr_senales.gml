@@ -229,6 +229,7 @@ global.flechas_t = 0;
 /// u dispara, embiste o hiere al jugador
 function flecha_ataca(u) {
 	if (u == undefined) return;
+	u = u[$ "due"] ?? u;   // las contaminadas disparan con un molde de salvaje
 	var L = global.flechas, t = ST.timeElapsed;
 	for (var i = 0; i < array_length(L); i++) if (L[i].u == u) { L[i].at = t; return; }
 	var tipo = "mob", peso = 2;
@@ -253,7 +254,7 @@ function flecha_circ(x0, y0, c, s, cx, cy, r) {
 }
 /// Lo que no se puede tapar: [0, x1, y1, x2, y2] o [1, cx, cy, r], ya con el margen m
 function flecha_estorbos(vw, vh, m) {
-	var k = hud_k(), R = global.radar_px, A = hud_sitios(), B = ["skill", "dash", "role", "inf", "auto", "paso", "flip", "build", "fuego"], T = global.tac, np = 0, i;
+	var k = hud_k(), R = global.radar_px, A = hud_sitios(), B = ["skill", "dash", runPlayer().role == "engineer" ? "obras" : "role", "inf", "auto", "paso", "flip", "build", "fuego"], T = global.tac, np = 0, i;
 	var O = [[0, -99, -99, vw + 99, max(hud_techo(), rival_hueco()) + m], [0, -99, -99, hud_izq() * k + m, 90 * k + m], [0, vw - 52 * k - m, -99, vw + 99, 134 * k + m]];
 	if (R[2] > 0) array_push(O, [0, -99, -99, R[0] + R[2] + 4 * k + m, R[1] + R[2] + 4 * k + m]);
 	for (i = 0; i < array_length(ST.battlePets); i++) if (ST.battlePets[i].hp > 0) np++;
@@ -298,9 +299,9 @@ function flechas_draw(vw, vh) {
 	for (i = 0; i < array_length(V); i++) { e = V[i];
 		e.sx = vw / 2 + (e.u.x - C.x) * C.zoom; e.sy = vh / 2 + (e.u.y - liftAt(e.u.x, e.u.y) - C.y) * C.zoom;
 		var an = arctan2(e.sy - y0, e.sx - x0), q = flecha_sitio(x0, y0, an, vw, vh, m + 3 * k, O, 130 * k), junto = false, pegado = false;
-		for (j = 0; j < array_length(P) && !junto; j++) if (point_distance(P[j].tx, P[j].ty, q[0], q[1]) < r * 2.6) {
-			pegado = true;
-			if (abs(angle_difference(radtodeg(an), radtodeg(P[j].an))) < 40) { P[j].n++; junto = true; } }   // los del mismo lado van en una sola cara: la del más peligroso
+		for (j = 0; j < array_length(P) && !junto; j++) { var lejos = point_distance(P[j].tx, P[j].ty, q[0], q[1]), cerca = lejos < r * 2.6;
+			if (cerca) pegado = true;
+			if (lejos < r * 7.5 && abs(angle_difference(radtodeg(an), radtodeg(P[j].an))) < (cerca ? 40 : 30)) { P[j].n++; junto = true; } }   // los del mismo lado van en una sola cara: la del más peligroso
 		if (pegado && !junto) q = flecha_sitio(x0, y0, an, vw, vh, m + 3 * k, array_concat(O, F), 130 * k);   // viene de otro lado: no encima de la otra cara
 		if (junto || array_length(P) >= FLECHA_MAX) { e.x = undefined; continue; }
 		e.n = 1; e.tx = q[0]; e.ty = q[1]; e.an = an; array_push(F, [1, q[0], q[1], r * 2.6]);
