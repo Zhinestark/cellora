@@ -1,9 +1,9 @@
 /// scr_hab_combate — Combate del hábitat: inercia, choques y efectos, y la vida de tu célula (si muere, se cierra 5 minutos).
 #macro HAB_LIFE 120
 #macro HAB_LOCK_MS 300000
-global.habfx = { parts: [], rings: [], texts: [], splats: [], dead: [], shake: 0 };
+global.habfx = { parts: [], rings: [], texts: [], splats: [], shake: 0 };
 
-function habfx_reset() { global.habfx = { parts: [], rings: [], texts: [], splats: [], dead: [], shake: 0 }; }
+function habfx_reset() { global.habfx = { parts: [], rings: [], texts: [], splats: [], shake: 0 }; }
 function hab_burst(xx, yy, col, n, spd, ang = undefined) {
 	var P = global.habfx.parts;
 	for (var i = 0; i < n && array_length(P) < 260; i++) {
@@ -24,7 +24,7 @@ function hab_death(p) {
 	var F = global.habfx;
 	hab_burst(p.x, p.y, p.color, 26, 260); hab_burst(p.x, p.y, "#ffffff", 8, 150); hab_ring(p.x, p.y, p.size * 3.4, p.color);
 	array_push(F.splats, { x: p.x, y: p.y, r: p.size * 1.3, color: p.color, life: 3, seed: random(6) });
-	array_push(F.dead, { p: p, t: .22 });
+	fau_muere(fau_de_invasor(p.kind, false), "libre", p, p.size, ST.timeElapsed);
 	F.shake = min(12, F.shake + 4 + p.size / 5);
 }
 /// Separa dos cuerpos según su masa; devuelve si se tocan
@@ -64,7 +64,6 @@ function habfx_paso(dt) {
 	for (i = array_length(F.rings) - 1; i >= 0; i--) { q = F.rings[i]; q.r += (q.maxR - q.r) * min(1, 12 * dt); q.life -= dt; if (q.life <= 0) array_delete(F.rings, i, 1); }
 	for (i = array_length(F.texts) - 1; i >= 0; i--) { q = F.texts[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 330 * dt; q.life -= dt; if (q.life <= 0) array_delete(F.texts, i, 1); }
 	for (i = array_length(F.splats) - 1; i >= 0; i--) { q = F.splats[i]; q.life -= dt; if (q.life <= 0) array_delete(F.splats, i, 1); }
-	for (i = array_length(F.dead) - 1; i >= 0; i--) { q = F.dead[i]; q.t -= dt; if (q.t <= 0) array_delete(F.dead, i, 1); }
 	F.shake = max(0, F.shake - 30 * dt);
 }
 
@@ -97,7 +96,7 @@ function habfx_manchas() {
 }
 function habfx_dibujar() {
 	var F = global.habfx, i, q;
-	for (i = 0; i < array_length(F.dead); i++) { q = F.dead[i]; var k = clamp(q.t / .22, 0, 1), p = q.p; cv_save(); cv_alpha(k); cv_translate(p.x, p.y); cv_scale(1 + (1 - k) * .9, k * .8 + .2); cv_translate(-p.x, -p.y); p.anim.hitFlash = .1; drawHabitatParasite(p, ST.timeElapsed); cv_restore(); }
+	fau_muertes_dibujar(ST.timeElapsed, false);
 	for (i = 0; i < array_length(F.rings); i++) { q = F.rings[i]; cv_alpha(min(1, q.life / .35)); ring_stroke(q.x, q.y, q.r, q.color, 3); }
 	for (i = 0; i < array_length(F.parts); i++) { q = F.parts[i]; cv_alpha(q.life / q.mx); fill_r(round(q.x), round(q.y), q.size, q.size, q.color); }
 	for (i = 0; i < array_length(F.texts); i++) { q = F.texts[i]; cv_alpha(min(1, q.life / .4)); px_text(q.text, round(q.x), round(q.y), q.color, q.size, 2); }

@@ -881,7 +881,7 @@ function returnToLab() {
 	global.hud_cfg_open = false; global.build_open = false;
 	simulateAwayHabitatRaid(away);
 	saveProfile();
-	tex_soltar("Partida");
+	tex_soltar("Partida"); tex_soltar("Fauna"); fau_texturas([], true);
 	pul_limpia(); membrana("#8cd9f8", 600);
 }
 

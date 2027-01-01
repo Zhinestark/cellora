@@ -45,8 +45,7 @@ function rival_retrato(X, Y, r) {
 			break;
 		case "minion": drawUnitLook(u[$ "stats"] != undefined ? u.stats.look : minionLook(u), 0, 0, r, t); break;
 		case "contam":
-			var sp = global.cont_species[$ u.type];
-			if (sp != undefined) cont_art(0, { ref: sp.ref, r: r, name: "idle", i: 0, n: global.CONT_ANIM.idle.frames, q: 0, side: 1, boss: false });
+			fau_dibujar(u.type, "virus", r, 0, t, 0);
 			break;
 		default:
 			if (u.type == "invader") drawHabitatParasite({ x: 0, y: 0, angle: 0, kind: u.kind, size: r, color: u.color, anim: u.anim, boss: sget(u, "boss", false), noBar: true }, t);

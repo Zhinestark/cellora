@@ -1,13 +1,11 @@
 /// scr_contaminados — Mascotas contaminadas del bando vírico (modules/contaminados.js, 1.9.25-1.9.32).
 /// Cada virus lleva mascotas según la dificultad; una sola tanda por partida (no reaparecen).
-/// Arte: la criatura libre con el tono vírico, tejido infectado, cristales, ojos encendidos y esporas,
-/// pasada por el mismo pixelado que la fauna (stampPixel).
+/// Arte: hojas spr_fau_<especie>_virus, con la animación de toda la fauna (scr_fauna_arte).
 
 global.CONT_CFG = { hpMul: 1.15, atkMul: 1.15, spdMul: 1.15, aggro: 460, leash: 900, cooldown: 0.9,
 	count: { normal: 0, hard: 1, nightmare: 2, extinction: 3 },
 	size: 1.15, cargo: 60, mark: 2500, markEvery: 6, heal: 0.08, healEvery: 3.2,
 	bosses: ["reina", "coloso", "inv_titan", "inv_queen"], bossFrom: ["nightmare", "extinction"] };
-global.CONT_ANIM = { idle: { frames: 6, fps: 8 }, move: { frames: 6, fps: 12 }, attack: { frames: 6, fps: 14 }, hurt: { frames: 3, fps: 12 }, death: { frames: 8, fps: 12 } };
 global.CONT_IDS = ["wild_bacteria", "wild_protozoa", "wild_macrophage", "euglena", "volvox", "ameba", "bacilo", "bacilo_ambar", "arquea", "flagelado", "caldera", "reina", "coloso", "inv_larva", "inv_tick", "inv_worm", "inv_spiky", "inv_giant", "inv_titan", "inv_queen"];
 
 function contamFoes(team) {
@@ -74,6 +72,7 @@ function initContaminados() {
 			lead.type = bid; lead.radius = round(bs.radius * C.size); lead.hp = bhp; lead.maxHp = bhp; lead.atk = round(bs.baseAtk * C.atkMul); lead.speed = bs.speed * C.spdMul;
 		}
 	}
+	fau_texturas(fau_especies(ST.contaminados), true);
 }
 function cont_play(p, a, lock = 0) { if (p.anim != a) { p.anim = a; p.t = 0; } p.lock = lock; }
 function cont_target_list() {
@@ -165,6 +164,7 @@ function updateContaminados(dt) {
 	for (var c = 0; c < array_length(R); c++) if (!R[c].dead) contamAbility(R[c], targets, dt);
 	for (var g = array_length(R) - 1; g >= 0; g--) if (R[g].gone) array_delete(R, g, 1);
 }
+function cont_ataca(c) { if (c[$ "_fau"] != undefined) c._fau.at = ST.timeElapsed; }   // disparos y embestidas: también mueven el cuerpo
 /// Las especies con disparo o habilidad propia también las usan contaminadas (contra el bando aliado).
 function contamAbility(c, targets, dt) {
 	var t = undefined, best = 400;
@@ -197,8 +197,8 @@ function contamAbility(c, targets, dt) {
 		var ang = arctan2(t.y - c.y, t.x - c.x);
 		if (m.charge != undefined && m.dashCd <= 0 && best > 80 && best < 300) {
 			m.dashCd = sget(m.charge, "cd", 2.4); m.dash = sget(m.charge, "dur", 0.5);
-			var csp = sget(m.charge, "speed", 520); m.dx = cos(ang) * csp; m.dy = sin(ang) * csp;
-		} else if (m.fire <= 0 && !(m.specialState != 0) && best > c.radius + 30) { m.fire = max(1.2, m.fireRate != 0 ? m.fireRate : 1.6); mobFire(m, ang); c.angle = ang; }
+			var csp = sget(m.charge, "speed", 520); m.dx = cos(ang) * csp; m.dy = sin(ang) * csp; cont_ataca(c);
+		} else if (m.fire <= 0 && !(m.specialState != 0) && best > c.radius + 30) { m.fire = max(1.2, m.fireRate != 0 ? m.fireRate : 1.6); mobFire(m, ang); c.angle = ang; cont_ataca(c); }
 	}
 	ST.agents = agAll;
 	for (var b = before; b < array_length(ST.bullets); b++) { ST.bullets[b].team = "enemy"; ST.bullets[b].siege = false; ST.bullets[b].war = false; }
@@ -224,59 +224,6 @@ function damageContaminado(c, amount, attacker) {
 }
 
 // ---------- dibujo ----------
-global.CONT_EYES = { wild_euglena: [[0.62, -0.14]], wild_bacteria: [[0.52, -0.34], [0.52, 0.34]], wild_protozoa: [[0.52, -0.34], [0.52, 0.34]],
-	wild_macrophage: [[0.52, -0.34], [0.52, 0.34]], wild_caldera: [[0.55, -0.38], [0.55, 0.38]], inv: [[0.84, -0.34], [0.84, 0.34]], other: [[0.52, -0.24], [0.52, 0.24]] };
-/// Dibuja la criatura contaminada centrada en (0,0) mirando a +x. data = { c, ref, name, i, n, q, side, boss }
-function cont_art(tt, D) {
-	var ref = D.ref, r = D.r, n = D.n, i = D.i, name = D.name;
-	var k = i / n, ph = k * TAU, t = ph / 9 * (name == "move" ? 2 : 1);
-	var lunge = name == "attack" ? sin(pi * i / max(1, n - 1)) : 0;
-	var shk = [-0.12, 0.1, -0.05];
-	var shake = name == "hurt" ? shk[min(2, i)] : 0, sq = sin(ph) * (name == "move" ? 0.06 : 0.03);
-	var inv = ref.art == "inv", col = ref.color, side = D.side;
-	var body = inv ? "#a39079" : mixHex(col, "#3a1448", 0.36);   // hueso (invasor) o el color libre virado a púrpura
-	cv_save();
-	cv_translate((lunge * 0.3 + shake) * r, 0);
-	cv_scale(1 + sq + lunge * 0.1, 1 - sq);
-	if (inv) invaderBody({ kind: ref.kind, size: r, color: body, angle: 0, anim: { bobPhase: ph, hitFlash: 0 } }, t, false);
-	else drawWildBeast(ref.art, r, body, false, t);
-	// tejido infectado en la grupa (mancha ondulada)
-	cv_fill_style("rgba(94,23,84,0.78)");
-	cv_begin();
-	for (var s = 0; s <= 20; s++) {
-		var th = s / 20 * TAU, rr = (0.6 + 0.11 * sin(th * 5 + D.q)) * r * 0.62;
-		var px = -0.62 * r + cos(th) * rr, py = side * 0.32 * r + sin(th) * rr;
-		if (s == 0) cv_move(px, py); else cv_line(px, py);
-	}
-	cv_fill();
-	// venas hacia la cabeza
-	cv_stroke_style("#e8579f"); cv_line_width(max(2, r * 0.06));
-	cv_begin(); cv_move(-0.55 * r, side * 0.3 * r); cv_line(-0.25 * r, side * 0.16 * r); cv_line(0, side * 0.3 * r); cv_line(0.22 * r, side * 0.2 * r); cv_stroke();
-	cv_begin(); cv_move(-0.55 * r, side * 0.3 * r); cv_line(-0.4 * r, -side * 0.05 * r); cv_line(-0.12 * r, -side * 0.16 * r); cv_stroke();
-	// cristales víricos que brotan del borde
-	var shards = [[2.45, 0.9, 0.24], [2.95, 0.6, 0.2], [1.85, 0.55, 0.19], [-2.65, 0.42, 0.16]];
-	if (D.boss) { array_push(shards, [1.3, 0.4, 0.17]); array_push(shards, [-2.1, 0.55, 0.18]); }
-	for (var h = 0; h < array_length(shards); h++) {
-		var an = shards[h][0] * side, ux = cos(an), uy = sin(an), w = shards[h][2];
-		var L = shards[h][1] * (1 + 0.07 * sin(ph + shards[h][0] * 3)), b = 0.72;
-		var bx = ux * b * r, by = uy * b * r, tx = ux * (b + 0.28 + L) * r, ty = uy * (b + 0.28 + L) * r;
-		var mx = ux * (b + L * 0.3) * r, my = uy * (b + L * 0.3) * r;
-		cv_fill_style("#9c2a72"); cv_begin(); cv_move(bx, by); cv_line(mx - uy * w * r, my + ux * w * r); cv_line(tx, ty); cv_close(); cv_fill();
-		cv_fill_style("#e8579f"); cv_begin(); cv_move(bx, by); cv_line(mx + uy * w * r, my - ux * w * r); cv_line(tx, ty); cv_close(); cv_fill();
-	}
-	// ojos encendidos, rasgados, con cuenca
-	var es = global.CONT_EYES[$ inv ? "inv" : ref.art] ?? global.CONT_EYES.other, er = max(3, r * 0.13);
-	for (var e = 0; e < array_length(es); e++) {
-		var ex = es[e][0] * r, ey = es[e][1] * r;
-		cv_fill_style("#190818"); cv_begin(); cv_ellipse(ex, ey, er * 1.25, er * 1.05, 0, 0, TAU); cv_fill();
-		cv_fill_style("#ff4466"); cv_begin(); cv_ellipse(ex, ey, er, er * 0.83, 0, 0, TAU); cv_fill();
-		cv_fill_style("#ffd7de"); cv_fill_rect(ex - er * 0.6, ey - er * 0.55, er * 0.4, er * 0.4);
-	}
-	// esporas en órbita
-	cv_fill_style("#e8579f");
-	for (var j = 0; j < 3; j++) { var sa = ph * ((j mod 2) ? 1 : -1) / 3 + j * 2.1 + D.q; cv_fill_rect(cos(sa) * 1.7 * r - 3, sin(sa) * 1.45 * r - 3, 6, 6); }
-	cv_restore();
-}
 function drawContaminados() {
 	if (sget(ST, "contamKey", undefined) != ST.enemyMother || !is_array(ST.contaminados)) return;
 	for (var i = 0, _q7 = ST.contaminados; i < array_length(_q7); i++) { var c = _q7[i];
@@ -288,15 +235,9 @@ function draw_contaminado(c) {
 	cv_save(); cv_translate(0, -liftAt(c.x, c.y));
 	cv_fill_style("rgba(0,0,0,.28)"); cv_begin(); cv_ellipse(c.x, c.y + c.radius * 1.05, c.radius * 1.3, c.radius * 0.4, 0, 0, TAU); cv_fill();
 	if (!c.dead) cv_translate(0, -hopOf(c).z);
-	var A = global.CONT_ANIM[$ c.anim], f = floor(c.t * A.fps);
-	f = (c.anim == "idle" || c.anim == "move") ? f mod A.frames : min(f, A.frames - 1);
-	var q = array_get_index(global.CONT_IDS, c.type);
-	var D = { ref: sp.ref, r: c.radius, name: c.anim, i: f, n: A.frames, q: q, side: (q mod 2) ? 1 : -1, boss: arr_includes(C.bosses, c.type) };
 	cv_save(); cv_translate(c.x, c.y);
-	if (c.dead) cv_alpha(max(0, 1 - f / (A.frames - 1) * 0.92));   // se deshace
-	if (c.anim == "hurt" && f == 0) gpu_set_fog(true, c_white, 0, 0);
-	stampPixel("cont_" + c.type + "_" + c.anim + string(f), c.radius, c.angle, 0, cont_art, D);
-	if (c.anim == "hurt" && f == 0) gpu_set_fog(false, c_white, 0, 0);
+	if (c.dead) fau_morir(c.type, "virus", c.radius, c[$ "_fau"] != undefined ? c._fau.a : c.angle, clamp(c.t / FAU_MUERTE, 0, .999));
+	else fau_dibujar(c.type, "virus", c.radius, c.angle, ST.timeElapsed, c.anim == "hurt" ? max(0, FAU_GOLPE - c.t) : 0, c);
 	cv_restore();
 	if (!c.dead) {
 		var w = round(clamp(c.radius * 2, 44, 160)), yy = c.y - c.radius * 1.4 - 12;

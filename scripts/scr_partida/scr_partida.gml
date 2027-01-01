@@ -99,6 +99,7 @@ function startMatch() {
 	hab_flush();
 	tex_soltar("Habitat");
 	tex_cargar("Partida"); tex_cargar("Fauna");
+	fau_texturas(fau_especies(PF.habitat.fauna, "deployed")); fau_texturas([], true); global.fau_muertes = [];
 	fuentes_partida();
 	global.aud.starting = true;
 	ST.mode = "playing";
@@ -466,6 +467,7 @@ function damageMob(mob, amount, attacker) {
 	}
 	if (mob.hp <= 0) {
 		if (mob.apex) apex_die(mob, ST.timeElapsed);
+		else fau_muere(mob.type == "invader" ? fau_de_invasor(mob.kind, mob.boss) : fau_de_mob(mob), "libre", mob, mob.radius, ST.timeElapsed);
 		var isHunter = attacker != undefined && sget(attacker, "role", "") == "hunter";
 		var HT = global.ROLE_TUNING.hunter, kL = runLv(attacker, "hn_loot");
 		var totalOrbs = mob.orbs + (isHunter ? HT.lootOrbs + (kL >= 3 ? 1 : 0) + (kL >= 5 ? 1 : 0) : 0);
@@ -613,7 +615,7 @@ function damageBattlePet(pet, amount) {
 	if (raza_tiene(pet, "cor")) amount *= .75;
 	pet.hp -= amount; pet.anim.hitFlash = 0.25;
 	if (pet.hp <= 0) {
-		pet.hp = 0;
+		pet.hp = 0; fau_muere(pet.type, fau_etapa_de(pet), pet, pet.size, ST.timeElapsed);
 		spawnParticles(pet.x, pet.y, "#ff576d", 18, 160); spawnShockwave(pet.x, pet.y, 75, "#ff576d");
 		addFloatingText(pet.x, pet.y - 20, "☠ " + string_upper(pet.name) + " MURIÓ", "#ff576d");
 		pushToast("☠ PERMADEATH: " + pet.name + " (Nv." + string(pet.level) + ") cayó en combate para siempre.");
