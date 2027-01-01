@@ -527,7 +527,7 @@ function updateSquadMinionAI(mn, owner, dt) {
 			mn.squadState = "COMBATE";
 			squadHuntMove(mn, combat, owner, dt);
 			squadFireAt(mn, combat, dt, 1.12, 8);
-		} else if (tactical != undefined && (tactical.kind == "support" || tactical.kind == "danger" || tactical.kind == "rally" || tactical.kind == "defend") && ownerDistance <= S.gatherLeash) {
+		} else if (tactical != undefined && (tactical.kind == "attack" || tactical.kind == "support" || tactical.kind == "danger" || tactical.kind == "rally" || tactical.kind == "defend") && ownerDistance <= S.gatherLeash) {
 			mn.squadState = "ORDEN";
 			squadMoveToward(mn, tactical.x, tactical.y, dt, 174, tactical.kind == "defend" ? 42 : 24);
 			mn.fireTimer = max(0, mn.fireTimer - dt);
@@ -896,6 +896,7 @@ function thinkBotIntent(a, dt, intent) {
 		}
 	}
 	if (a.role == "engineer") { var arreglo = cup_ia_meta(a); if (arreglo != undefined) a.aiGoal = arreglo; }
+	var senal = allyPingGoal(a); if (senal != undefined) a.aiGoal = { x: senal.x, y: senal.y };   // las señales del jugador mandan
 	var dx = a.aiGoal.x - a.x, dy = a.aiGoal.y - a.y, len = point_distance(0, 0, dx, dy);
 	if (len > 18) { moveX = dx / len; moveY = dy / len; }
 	var nearestFoe = undefined, nearD = 430;
@@ -1608,6 +1609,7 @@ function updateEntities(dt) {
 				if (abs(mn.x - b.x) > 60 || mn.hp <= 0 || mn.team == b.team || (mn.squadOwnerId == undefined && b.team == "neutral_mob" && !sget(b, "war", false))) continue;
 				if (dist(b.x, b.y, mn.x, mn.y) <= mn.radius + b.radius) {
 					if (mn.squadOwnerId != undefined) mn.hp -= b.dmg * 0.6; else mn.hp -= b.dmg;
+					if (b.ownerId == "player") rival_golpe("minion", mn);
 					mn.killedByUnit = b.team != "neutral_mob" && b.ownerId != "minion";   // los choques entre oleadas no dejan masa
 					if (mn.team != "enemy") spawnParticles(b.x, b.y, "#ff576d", 4, 80);
 					else {
@@ -1649,7 +1651,7 @@ function updateEntities(dt) {
 			} }
 		if (!hit && b.team != "neutral_mob") {
 			var tmom = b.team == "ally" ? ST.enemyMother : ST.allyMother;
-			if (dist(b.x, b.y, tmom.x, tmom.y) <= tmom.radius + b.radius) { tmom.hp -= b.dmg * (b.team == "enemy" ? global.RIVAL_RAID.motherDmg : 1); tmom.hitFlash = 0.25; spawnParticles(b.x, b.y, b.color, 6, 95); hit = true; }
+			if (dist(b.x, b.y, tmom.x, tmom.y) <= tmom.radius + b.radius) { tmom.hp -= b.dmg * (b.team == "enemy" ? global.RIVAL_RAID.motherDmg : 1); tmom.hitFlash = 0.25; if (b.ownerId == "player") rival_golpe("mother", tmom); spawnParticles(b.x, b.y, b.color, 6, 95); hit = true; }
 		}
 		if (hit) array_delete(_q59, bi, 1);
 	}

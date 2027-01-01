@@ -49,7 +49,7 @@ function estado_crear() {
 		evoCountdown: 75,
 		allyMother: undefined, enemyMother: undefined,
 		agents: [], battlePets: [], battleEggs: [], mobs: [], beacons: [], collectors: [],
-		mobSpawnTimer: 0, minions: [], minionSeq: 0, tacticalMarkers: [], tacticalMarkerMode: undefined,
+		mobSpawnTimer: 0, minions: [], minionSeq: 0, tacticalMarkers: [],
 		organs: [], bullets: [], biomassOrbs: [], sporeClouds: [], particles: [], shockwaves: [],
 		trailParticles: [], dashGhosts: [], floatingTexts: [], hazards: [],
 		fogExplored: array_create(global.FOG_GRID * global.FOG_GRID, 0),
@@ -65,7 +65,7 @@ function estado_crear() {
 		mapTheme: "abismo", mapSeed: 0,
 		lockTarget: undefined, squadPending: undefined, squadNearby: undefined,
 		toasts: [],
-		endInfo: undefined, mapBanner: undefined, tacticalHint: "",
+		endInfo: undefined, mapBanner: undefined,
 		_lookInit: false
 	};
 }

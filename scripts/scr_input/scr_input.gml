@@ -18,15 +18,18 @@ function input_paso() {
 	if (ST.mode == "lobby" && !typing && !lab_modal_open()) { var wasHab = ST.habitatMode; habitat_input(); if (ST.habitatMode != wasHab) return; }
 	if (ST.mode == "lobby" && !ST.habitatMode && keyboard_check_pressed(vk_escape) && !typing) { if (global.reveal != undefined) reveal_action("esc"); else if (global.lab.modal != undefined) lab_modal_close(); }
 
+	ping_vigila();
 	if (global.IS_TOUCH) { tac_paso(M); return; }
 	// clic: primero los botones del HUD
-	if (mouse_check_button_pressed(mb_left)) input_clic(M);
+	if (mouse_check_button_pressed(mb_left) && !ping_toca(0, M.x, M.y)) input_clic(M);
+	if (global.sen.dedo >= 0) { if (mouse_check_button(mb_left)) ping_mueve(M.x, M.y); else ping_suelta(M.x, M.y); }
 	if (mouse_check_button_released(mb_left)) M.down = false;
 	if (ST.mode != "playing" || ST.endInfo != undefined) { M.down = false; return; }
 	var p2 = runPlayer();
 	if (p2 == undefined) return;
 	if (mouse_check_button_pressed(mb_right)) triggerDash(p2);
 
+	if ((global.sen.mapa || global.sen.rueda != undefined) && keyboard_check_pressed(vk_escape)) { ping_cerrar(); return; }
 	if (keyboard_check_pressed(ord("V"))) { mob_abre(); return; }
 	if (global.mob.open && keyboard_check_pressed(vk_escape)) { global.mob.open = false; return; }
 	if (mob_teclas()) return;
@@ -118,6 +121,7 @@ function tac_paso(M) {
 				if (T.lib < 0) { T.lib = d; T.ox = xx; T.oy = yy; T.ux = xx; T.uy = yy; T.mov = 0; M.x = xx; M.y = yy; }
 				continue;
 			}
+			if (ping_toca(d, xx, yy)) continue;
 			var b = ui_hit(xx, yy);
 			if (b != undefined && b.act == "tac:fuego") { T.fuego = d; continue; }
 			if (b == undefined && T.joy < 0 && xx < view_w() * 0.46 && yy > view_h() * 0.12) {
@@ -131,7 +135,8 @@ function tac_paso(M) {
 			if (b == undefined && !coloca) T.mundo = d;
 			if (ST.mode != "playing") return;
 		} else if (on) {   // dedo que se mueve
-			if (d == T.joy) {
+			if (d == global.sen.dedo) ping_mueve(xx, yy);
+			else if (d == T.joy) {
 				var len = tac_palanca(xx, yy);
 				ST.touch.dx = T.dx; ST.touch.dy = T.dy;
 				if (p != undefined && len > 0.15) { p.angle = arctan2(T.dy, T.dx); p.manualAngle = p.angle; }
@@ -145,7 +150,8 @@ function tac_paso(M) {
 				T.ux = xx; T.uy = yy;
 			}
 		} else {   // dedo que se levanta
-			if (d == T.joy) {
+			if (d == global.sen.dedo) ping_suelta(xx, yy);
+			else if (d == T.joy) {
 				var corto = T.mov < 14 && current_time - T.t0 < 350;
 				tac_soltar();
 				if (corto && p != undefined && (ST.placingOrganType != undefined || ST.placingRoleTool != undefined)) {   // la zona de la palanca también sirve para colocar

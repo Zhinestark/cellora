@@ -107,7 +107,7 @@ function startMatch() {
 	ST.stats = { bioDeposited: 0, kills: 0, organsBuilt: 0, bounty: 0 };
 	ST.bullets = []; ST.biomassOrbs = []; ST.sporeClouds = []; ST.particles = []; ST.shockwaves = [];
 	ST.trailParticles = []; ST.dashGhosts = []; ST.floatingTexts = []; ST.organs = []; ST.minions = [];
-	ST.minionSeq = 0; ST.tacticalMarkers = []; ST.tacticalMarkerMode = undefined;
+	ST.minionSeq = 0; ST.tacticalMarkers = []; ping_cerrar(); global.sen.mas = false; global.rival.u = undefined; global.rival.visto = undefined;
 	org_reset();
 	ST.virusFx = []; ST.prog = undefined; ST.motherAlertAt = -99; ST.nexus = undefined; ST.rivalRaid = undefined;
 	ST.contaminados = []; ST.contamKey = undefined; ST.roamToastDone = false;
@@ -379,6 +379,7 @@ function damageAgent(agent, amount, attacker) {
 	dmg *= (1 - getGuardReduction(agent));
 	agent.hp -= dmg;
 	agent.anim.hitFlash = 0.25;
+	if (attacker != undefined && attacker != agent) { if (sget(attacker, "isPlayer", false)) rival_golpe("agent", agent); else if (agent.isPlayer && attacker[$ "baseSpeed"] != undefined) rival_golpe("agent", attacker); }
 	if (attacker != undefined && attacker[$ "id"] != undefined && sget(attacker, "team", "") != agent.team) { agent.foeId = attacker.id; agent.foeT = 4; }
 	if (agent.isPlayer) { ST.screenShake = min(12, ST.screenShake + 4); sfx_play("hurt"); }
 	if (agent.hp <= 0) {
@@ -449,6 +450,7 @@ function damageMob(mob, amount, attacker) {
 	if (armor > 0) amount = max(amount * global.BAL.armorMinFrac, amount - armor);
 	mob.hp -= amount;
 	mob.anim.hitFlash = 0.25;
+	if (attacker != undefined && sget(attacker, "isPlayer", false)) rival_golpe("mob", mob);
 	if (mob.behavior == "neutral") {
 		mob.fleeTimer = 2.6;
 		if (attacker != undefined) mob.angle = arctan2(mob.y - attacker.y, mob.x - attacker.x);

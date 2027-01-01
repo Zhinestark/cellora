@@ -431,17 +431,6 @@ function drawMobsAndMinions() {
 	drawTacticalMarkersWorld();
 	drawLockReticle();
 }
-global.MARKER_STYLE = { support: ["+", "#4fc1ee"], collect: ["B", "#4ddb8f"], danger: ["!", "#ff576d"], rally: ["R", "#f3c349"], defend: ["D", "#b092f7"] };
-function drawTacticalMarkersWorld() {
-	for (var i = 0, _q9 = ST.tacticalMarkers; i < array_length(_q9); i++) { var mk = _q9[i];
-		if (mk.life <= 0 || !isPointVisibleToAlly(mk.x, mk.y) || !inViewPad(mk.x, mk.y, 90)) continue;
-		var st = global.MARKER_STYLE[$ mk.kind] ?? global.MARKER_STYLE.support, pulse = 1 + sin(ST.timeElapsed * 4) * 0.06;
-		cv_save(); cv_alpha(min(0.85, mk.life / 4 + 0.2));
-		ring_stroke(mk.x, mk.y, 46 * pulse, st[1], 2, [6, 5]);
-		cv_fill_style("rgba(10,10,20,.75)"); cv_circle(mk.x, mk.y, 12);
-		cv_fill_style(st[1]); cv_font("silkb", 12); cv_text_align("center"); cv_text_baseline("middle"); cv_fill_text(st[0], mk.x, mk.y + 1);
-		cv_restore(); }
-}
 function drawLockReticle() {
 	var t = ST.lockTarget;
 	if (t == undefined || !((global.IS_TOUCH && ST.autoAim) || ST.autoFire) || ST.mode != "playing" || !(t.hp > 0)) return;
@@ -844,14 +833,7 @@ function renderPixelRadar(ox, oy, s) {
 		draw_surface_stretched(global.fogSurfOut, 0, 0, s, s);
 		gpu_set_texfilter(false);
 	}
-	for (var k = 0, _q26 = ST.tacticalMarkers; k < array_length(_q26); k++) { var mk = _q26[k];
-		if (!isPointVisibleToAlly(mk.x, mk.y)) continue;
-		var st = global.MARKER_STYLE[$ mk.kind] ?? global.MARKER_STYLE.support, px = mk.x * sc, py = mk.y * sc;
-		cv_alpha(min(1, mk.life / 5 + 0.25));
-		ring_stroke(px, py, 5 + (1 - mk.life / mk.maxLife) * 3, st[1], 1.5);
-		fill_r(px - 4, py - 4, 8, 8, "#101018");
-		cv_fill_style(st[1]); cv_font("silkb", 8); cv_text_align("center"); cv_text_baseline("middle"); cv_fill_text(st[0], px, py + 0.5);
-		cv_alpha(1); }
+	ping_radar(sc);
 	var pl = runPlayer();
 	if (pl != undefined && pl.respawnTimer <= 0) {
 		var near = undefined, nd = infinity;

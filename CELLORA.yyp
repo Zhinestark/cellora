@@ -131,6 +131,8 @@
     {"id":{"name":"scr_prueba","path":"scripts/scr_prueba/scr_prueba.yy",},},
     {"id":{"name":"scr_recorrido","path":"scripts/scr_recorrido/scr_recorrido.yy",},},
     {"id":{"name":"scr_render","path":"scripts/scr_render/scr_render.yy",},},
+    {"id":{"name":"scr_rival","path":"scripts/scr_rival/scr_rival.yy",},},
+    {"id":{"name":"scr_senales","path":"scripts/scr_senales/scr_senales.yy",},},
     {"id":{"name":"scr_territorios","path":"scripts/scr_territorios/scr_territorios.yy",},},
     {"id":{"name":"scr_texturas","path":"scripts/scr_texturas/scr_texturas.yy",},},
     {"id":{"name":"scr_tienda","path":"scripts/scr_tienda/scr_tienda.yy",},},

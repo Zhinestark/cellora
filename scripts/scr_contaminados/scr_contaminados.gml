@@ -211,7 +211,7 @@ function spawn_mob_template(typeKey) {
 }
 function damageContaminado(c, amount, attacker) {
 	if (c.dead) return;
-	if (attacker != undefined) { c.foe = attacker; c.foeT = 4; }
+	if (attacker != undefined) { c.foe = attacker; c.foeT = 4; if (sget(attacker, "isPlayer", false)) rival_golpe("contam", c); }
 	c.hp -= amount;
 	if (c.hp <= 0) {
 		c.hp = 0; c.dead = true; c.anim = "death"; c.t = 0;

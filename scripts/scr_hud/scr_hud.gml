@@ -6,7 +6,6 @@ global.ui_btns = [];
 global.ui_prev = [];
 global.ui_hover = undefined;
 global.ui_k = 1;      // zoom de la interfaz mientras se dibuja un panel ampliado
-global.MARKER_NAMES = { support: "APOYO", collect: "BIO", danger: "PELIGRO", rally: "REUNIR", defend: "DEFENSA" };
 
 // ---------- utilidades ----------
 /// Quita los caracteres que las fuentes pixel no tienen (emojis y selectores de variante)
@@ -205,7 +204,9 @@ function hud_draw() {
 		}
 	}
 	global.ui_btns = array_concat(own, D[0].b, D[1].b);
+	ping_bordes(w, h);
 	perf("hud:resto"); cv_draw_canvas(D[0], 0, 0, D[0].w / global.GUI_K, D[0].h / global.GUI_K); cv_draw_canvas(D[1], 0, 0, D[1].w / global.GUI_K, D[1].h / global.GUI_K); perf("hud:estampa");
+	ping_draw(w, h);
 	if (global.IS_TOUCH) tac_draw(w, h);
 	global.hud_fase = (global.hud_fase + 1) mod (global.IS_TOUCH ? 3 : 2);
 }
@@ -226,8 +227,8 @@ function hud_pintar() {
 	var vw = view_w(), vh = view_h(), p = runPlayer(), am = ST.allyMother, em = ST.enemyMother, H = hud_prefs(), k = H.scale;
 	if (am == undefined) return;
 	if (H.versus) {   // barra de Madres
-		hud_zoom_on(k);
-		var tw = 460, tx = round(vw / k / 2 - tw / 2) , ty = 4;
+		var tw = 460, ty = 4, RB = rival_barra(vw / k, tw, (vw - (global.IS_TOUCH ? 228 : 154)) / k), tx = RB[0] / RB[1];   // en combate deja el centro a la tarjeta del rival
+		hud_zoom_on(k * RB[1]);
 		cr_rrect(tx, ty, tw, 25, 8, "#0a1220"); cr_rrect(tx + 2, ty + 2, tw - 4, 21, 6, "#080f1b");
 		ui_text_sh("MADRE ALIADA", tx + 10, ty + 5, "#8cd9f8", 6.4); ui_text_sh("ETAPA " + string(am.stage) + "/5", tx + 194, ty + 5, "#ffd45e", 6.4, "right");
 		hud_bar_madre(tx + 10, ty + 13, 184, am.hp / am.maxHp, "#4fc1ee");
@@ -236,13 +237,15 @@ function hud_pintar() {
 		hud_bar_madre(tx + 266, ty + 13, 184, em.hp / em.maxHp, "#ff6b7a");
 		hud_zoom_off();
 	}
+	hud_zoom_on(k); rival_draw(vw / k); hud_zoom_off();
 	perf("hud:madres"); org_panel_draw();
 	if (p == undefined) return;
 	if (H.pill && !global.tut.active) {   // texto de objetivo
 		var O = hud_objetivo(p);
 		cv_font("ps2p", 7.4); var pw = round(cv_measure_text(txt_clean(O[0]))) + 24, px = round(vw / 2 - pw / 2);
-		fill_r(px, 44, pw, 21, O[2] ? O[1] : "#34195d"); fill_r(px + 2, 46, pw - 4, 17, "#080f1b");
-		ui_text(O[0], vw / 2, 51, O[1], 7.4, "center");
+		var oy = max(44, rival_hueco());
+		fill_r(px, oy, pw, 21, O[2] ? O[1] : "#34195d"); fill_r(px + 2, oy + 2, pw - 4, 17, "#080f1b");
+		ui_text(O[0], vw / 2, oy + 7, O[1], 7.4, "center");
 	}
 	// arriba a la derecha: ajustes de la interfaz, sonido y LAB
 	var bx = vw - 6 - 40;
@@ -266,7 +269,7 @@ function hud_pintar_abajo() {
 	hud_bottom_dock(p, vw, vh); perf("hud:barra");
 	mob_draw(p, vw, vh); perf("hud:mejoras");
 	if (ST.squadPending != undefined) hud_recruit_choice(vw, vh);
-	hud_toasts(vw);
+	hud_toasts(vw, max(58, rival_hueco()));
 	if (!global.tut.active) hud_map_banner(vw);
 	zona_draw(vw, vh);
 	if (global.hud_cfg_open) hud_cfg_draw(vw);
@@ -461,9 +464,9 @@ function hud_bottom_dock(p, vw, vh) {
 }
 global.radar_px = [0, 0, 118];
 function hud_radar(vw, vh, H) {
-	var k = H.scale, meR = runPlayer(), s = 118;
-	var tools = H.tools && !(meR != undefined && ST.allyMother.stage < 3 && array_length(squadMinionsFor(meR)) == 0);   // al principio las órdenes estorban
-	var bw = tools ? 170 : 126, bh = tools ? 197 : 126, bx = vw / k - 6 - bw, by = 40;
+	var k = H.scale, s = 118;
+	var tools = H.tools;
+	var bw = tools ? 170 : 126, bh = tools ? (global.sen.mas ? 208 : 170) : 126, bx = vw / k - 6 - bw, by = 40;
 	if (!global.sq_open && array_length(ST.battlePets) > 0) by = 64;
 	hud_zoom_on(k);
 	cr_rrect(bx, by, bw, bh, 8, "#0a1220"); cr_rrect(bx + 2, by + 2, bw - 4, bh - 4, 6, "#0a1322");
@@ -472,17 +475,7 @@ function hud_radar(vw, vh, H) {
 	global.radar_px = [rx * k, ry * k, s * k];
 	ui_btn(rx, ry, s, s, "radar");
 	if (tools) {
-		var keys = ["support", "collect", "danger", "rally", "defend"], ty = by + 127;
-		for (var i = 0; i < 6; i++) {
-			var cx = bx + 4 + (i mod 3) * 55, cy = ty + floor(i / 3) * 27, isClear = i == 5, kk = isClear ? "" : keys[i];
-			var on = !isClear && ST.tacticalMarkerMode == kk, hov = ui_btn(cx, cy, 52, 24, isClear ? "tm:clear" : "tm:" + kk);
-			cr_rrect(cx, cy, 52, 24, 3, on ? "#f3c349" : "#465664"); cr_rrect(cx + 1, cy + 1, 50, 22, 2, on ? "#44331a" : (hov ? "#2a2340" : "#171321"));
-			var c = on ? "#ffe39a" : "#c9d4df";
-			if (isClear) { cv_stroke_style(c); cv_line_width(1.4); cv_begin(); cv_move(cx + 5, cy + 10); cv_line(cx + 9, cy + 14); cv_move(cx + 9, cy + 10); cv_line(cx + 5, cy + 14); cv_stroke(); }
-			ui_text(isClear ? "BORRAR" : global.MARKER_NAMES[$ kk], cx + (isClear ? 30 : 26), cy + 12, c, 7, "center", "silkb", "middle");
-		}
-		var hint = ST.tacticalHint != "" ? ST.tacticalHint : "Elige una orden y toca el minimapa";
-		ui_text(hint, bx + bw / 2, by + 183, "#9ba9b9", 6, "center", "silk");
+		ping_barra(bx, by + 124, bw);
 	}
 	var B = sget(ST, "mapBanner", undefined);   // nombre del escenario, solo al principio
 	if (B != undefined && sget(B, "tag", 0) > 0) { var nm = string_upper(mapTheme().short); cv_font("ps2p", 6); var nw = cv_measure_text(nm) + 10; cv_alpha(clamp(B.tag / 0.6, 0, 1));
@@ -690,27 +683,13 @@ function ui_action(act) {
 			if (parts[1] == "toggle") global.sq_open = !global.sq_open;
 			else if (parts[1] == "release") { var mine = squadMinionsFor(p), ix = real(parts[2]); if (ix < array_length(mine)) { releaseSquadMinion(mine[ix]); pushToast("Unidad liberada del escuadrón."); } }
 			break;
-		case "tm":
-			if (parts[1] == "clear") { ST.tacticalMarkers = []; ST.tacticalMarkerMode = undefined; ST.tacticalHint = "Órdenes borradas"; }
-			else { ST.tacticalMarkerMode = ST.tacticalMarkerMode == parts[1] ? undefined : parts[1]; ST.tacticalHint = ST.tacticalMarkerMode != undefined ? "Toca el minimapa para " + global.MARKER_NAMES[$ parts[1]] : ""; }
-			break;
-		case "radar": radar_click(); break;
+		case "ping": ping_action(parts[1]); break;
+		case "radar": global.sen.mapa = true; break;
+		case "mapa": break;
 		case "end":
 			if (parts[1] == "again") { ST.endInfo = undefined; startMatch(); }
 			else returnToLab();
 			break;
 		default: lobby_action(parts);
 	}
-}
-function radar_click() {
-	if (ST.tacticalMarkerMode == undefined || ST.mode != "playing") return;
-	var rx = global.radar_px[0], ry = global.radar_px[1], s = global.radar_px[2];
-	var wx = clamp((ST.mouse.x - rx) / s * global.WORLD_SIZE, 0, global.WORLD_SIZE), wy = clamp((ST.mouse.y - ry) / s * global.WORLD_SIZE, 0, global.WORLD_SIZE);
-	if (!isPointVisibleToAlly(wx, wy)) { ST.tacticalHint = "Solo puedes marcar zonas descubiertas"; return; }
-	array_push(ST.tacticalMarkers, { id: "tm_" + string(current_time) + "_" + string(irandom(9999)), kind: ST.tacticalMarkerMode, x: wx, y: wy, life: 32, maxLife: 32, team: "ally" });
-	if (array_length(ST.tacticalMarkers) > 5) array_delete(ST.tacticalMarkers, 0, 1);
-	var k = ST.tacticalMarkerMode;
-	ST.tacticalMarkerMode = undefined;
-	ST.tacticalHint = "Orden enviada · dura 32 s";
-	pushToast("Orden táctica: " + global.MARKER_NAMES[$ k]);
 }
