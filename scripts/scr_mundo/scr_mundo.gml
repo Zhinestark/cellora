@@ -1023,6 +1023,7 @@ function updateAgents(dt) {
 			a._th += dt;
 			if (a._th >= 0.03) { thinkBotIntent(a, min(a._th, 0.05), intent); a._th = 0; a._ix = intent.x; a._iy = intent.y; a._if = intent.fire; }
 			else { intent.x = a._ix; intent.y = a._iy; intent.fire = a._if; }
+			bot_desatasca(a, intent, dt);
 		}
 		var moveX = intent.x, moveY = intent.y, wantsFire = intent.fire;
 		var mLen = point_distance(0, 0, moveX, moveY);

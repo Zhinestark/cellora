@@ -23,10 +23,29 @@ function solid_out(a, r, f, steer) {
 	var vx = a[$ "vx"] ?? 0, vy = a[$ "vy"] ?? 0, vn = vx * nx + vy * ny;
 	if (vn < 0) { a.vx = vx - vn * nx; a.vy = vy - vn * ny; }
 	if (!steer) return;
+	a._roce = ST.timeElapsed;
 	var crs = nx * vy - ny * vx, sd = a[$ "_side"] ?? 0;
 	if (sd == 0 || abs(crs) > abs(vn) * .8) { sd = crs > 0 ? 1 : (crs < 0 ? -1 : choose(1, -1)); a._side = sd; }
 	var s = min(pen, 12) * .9 * sd;
 	a.x += -ny * s; a.y += nx * s;
+}
+/// Un bot que empuja contra el escenario y no avanza (rincón entre dos piezas) se aparta un momento; si vuelve al mismo sitio, insiste más y prueba por el otro lado
+function bot_desatasca(a, intent, dt) {
+	var k = a[$ "_atas"];
+	if (k == undefined || point_distance(a.x, a.y, k.x, k.y) > 40) {
+		if (k == undefined) { k = { x: a.x, y: a.y, t: 0, huye: 0, n: 0, sx: -9999, sy: 0, st: 0 }; a._atas = k; }
+		k.x = a.x; k.y = a.y; k.t = 0;
+	}
+	if (k.huye <= 0) {
+		if ((intent.x == 0 && intent.y == 0) || ST.timeElapsed - (a[$ "_roce"] ?? -9) > .2) { k.t = 0; return; }
+		k.t += dt;
+		if (k.t < 1.2) return;
+		k.n = (point_distance(a.x, a.y, k.sx, k.sy) < 300 && ST.timeElapsed - k.st < 15) ? k.n + 1 : 0;
+		k.sx = a.x; k.sy = a.y; k.st = ST.timeElapsed; k.t = 0; k.huye = min(4, .8 + k.n * .5);
+	}
+	k.huye -= dt;
+	var g = (k.n div 2) mod 2 == 0 ? 1.9 : -1.9, c = cos(g), s = sin(g), ix = intent.x;
+	intent.x = ix * c - intent.y * s; intent.y = ix * s + intent.y * c;
 }
 function esc_feet(m, xx, yy) { return esc_cell(m.feet, m.fgw, floor(xx / ESC_FINO), floor(yy / ESC_FINO)); }
 /// Altura de la pieza baja que hay bajo los pies (0 = ninguna)
