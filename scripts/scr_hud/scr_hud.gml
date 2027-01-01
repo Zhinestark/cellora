@@ -269,7 +269,7 @@ function hud_pintar_abajo() {
 	hud_bottom_dock(p, vw, vh); perf("hud:barra");
 	mob_draw(p, vw, vh); perf("hud:mejoras");
 	if (ST.squadPending != undefined) hud_recruit_choice(vw, vh);
-	hud_toasts(vw, max(58, rival_hueco()));
+	hud_toasts(vw, hud_avisos_y(p));
 	if (!global.tut.active) hud_map_banner(vw);
 	zona_draw(vw, vh);
 	if (global.hud_cfg_open) hud_cfg_draw(vw);
@@ -279,6 +279,14 @@ function hud_ico_sonido(X, Y, mudo) {
 	var R = ["...X...", "..XX...", "XXXX.X.", "XXXX..X", "XXXX.X.", "..XX...", "...X..."], c = mudo ? "#a58cc8" : "#f9f7fd";
 	for (var j = 0; j < 7; j++) for (var i = 0; i < (mudo ? 4 : 7); i++) if (string_char_at(R[j], i + 1) == "X") fill_r(X + i * 2, Y + j * 1.6, 2, 1.6, c);
 	if (mudo) { fill_r(X + 9, Y + 3, 2, 2, "#ff576d"); fill_r(X + 13, Y + 3, 2, 2, "#ff576d"); fill_r(X + 11, Y + 5, 2, 2, "#ff576d"); fill_r(X + 9, Y + 7, 2, 2, "#ff576d"); fill_r(X + 13, Y + 7, 2, 2, "#ff576d"); }
+}
+/// Con la tarjeta del rival a la vista, todo lo de arriba al centro baja: objetivo, compañeros y avisos, en ese orden
+function hud_franja_y(k) { var h = rival_hueco(); return h > 0 ? max(104, (h + 25) / k) : 104; }
+function hud_avisos_y(p) {
+	var h = rival_hueco(), H = hud_prefs();
+	if (h <= 0) return 58;
+	if (H.strip && array_length(squadMinionsFor(p)) > 0) return (hud_franja_y(H.scale) + 21) * H.scale;
+	return max(58, h + (H.pill && !global.tut.active ? 25 : 0));
 }
 /// Franja de compañeros: función, vida, carga y qué hacen
 function hud_strip(p, vw, k) {
@@ -291,7 +299,7 @@ function hud_strip(p, vw, k) {
 		var w1 = cv_measure_text(t1), w2 = t2 == "" ? 0 : cv_measure_text(t2) + 5, w3 = cv_measure_text(t3), w = 18 + w1 + 5 + 36 + 5 + w2 + w3;
 		array_push(P, [t1, t2, t3, w1, w2, w, hv ? "#4ddb8f" : "#f3c349", clamp(m.hp / max(1, m.maxHp), 0, 1)]); tot += w + 6; }
 	var xx = vw / k / 2 - tot / 2;
-	for (var j = 0; j < n; j++) { var o = P[j], y0 = 104;
+	for (var j = 0; j < n; j++) { var o = P[j], y0 = hud_franja_y(k);
 		fill_r(xx, y0, o[5], 17, "#0a0611"); fill_r(xx + 2, y0 + 2, o[5] - 4, 13, "rgba(11,19,33,.88)");
 		var cx = xx + 9;
 		ui_text(o[0], cx, y0 + 5, o[6], 6.7); cx += o[3] + 5;
