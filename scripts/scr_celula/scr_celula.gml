@@ -165,7 +165,8 @@ function drawPolishedPixelCell(xx, yy, radius, custom, aimAngle = 0, time = 0, o
 	var K = "#080e10";
 
 	// 1. Halo
-	if (F.halo) {
+	var hd = opts[$ "hd"] ?? false;   // lobby: píxel fino y sin halo
+	if (F.halo && !hd) {
 		cv_alpha(0.18);
 		cv_fill_style(isEnemy ? "#ff576d" : pal.halo);
 		cv_circle(cx, cy, px * 12);
@@ -189,7 +190,7 @@ function drawPolishedPixelCell(xx, yy, radius, custom, aimAngle = 0, time = 0, o
 	cv_alpha(1);
 	if (F.d == undefined) F.d = { race: race, pal: pal, isHit: isHit, isEnemy: isEnemy, pattern: pattern, R: R };
 	F.d.isHit = isHit; F.d.R = R;
-	stampPixel(isHit ? F.k1 : F.k0, R, aimAngle, time, cell_body_draw, F.d, false, cx, cy);
+	stampPixel(isHit ? F.k1 : F.k0, R, aimAngle, time, cell_body_draw, F.d, false, cx, cy, hd);
 
 	// 4-6. Ojos, boca, placas y sombrero: se pintan una vez por combinación y se guardan como sprite
 	var lookX = round(cos(aimAngle) * 1.1), lookY = round(sin(aimAngle) * 1.1);

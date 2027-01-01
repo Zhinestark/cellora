@@ -19,7 +19,8 @@ function cv_init() {
 		ps2p: "fonts/pressstart2p.ttf",
 		silk: "fonts/silkscreen.ttf",
 		silkb: "fonts/silkscreen_bold.ttf",
-		lilita: "fonts/lilitaone.ttf"
+		lilita: "fonts/lilitaone.ttf",
+		lob: "fonts/lilitaone.ttf"   // la misma letra, medida en píxeles exactos como en el original
 	};
 	global.cv_measure_font = -1;
 	draw_set_circle_precision(64);
@@ -195,7 +196,7 @@ function cv_get_font(key, px) {
 		px = max(1, round(px * global.GUI_K));   // en el móvil la letra se crea al tamaño real de la pantalla
 		if (file == undefined) file = global.cv_font_files.ps2p;
 		// font_add mide en puntos: 0,75 pt = 1 px. Las fuentes del laboratorio (lilita, crs) ya llevan sus medidas ajustadas.
-		f = font_add(file, (key == "ps2p" || key == "silk" || key == "silkb") ? px * 0.75 : px, false, false, 32, 0x24FF);
+		f = font_add(file, (key == "ps2p" || key == "silk" || key == "silkb" || key == "lob") ? px * 0.75 : px, false, false, 32, 0x24FF);
 		if (f == -1) f = fnt_fallback_get();
 		global.cv_fonts[? fid] = f;
 	}

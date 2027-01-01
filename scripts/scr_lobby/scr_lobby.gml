@@ -55,28 +55,17 @@ function lobby_draw() {
 	var vw = view_w(), vh = view_h(), L = global.lab;
 	if (ST.inspectRace == undefined || global.RACES[$ ST.inspectRace] == undefined) ST.inspectRace = ST.custom.race;
 	if (sget(ST, "habitatMode", false)) { var ty = habitat_draw(vw, vh); lab_tour_draw(vw, vh); hud_toasts(vw, ty); return; }
-	// fondo del laboratorio: #0f0620 con resplandor violeta y rombos diagonales
-	fill_r(0, 0, vw, vh, "#0f0620");
-	var g = cv_radial(vw / 2, vh * 0.42, 10, vw / 2, vh * 0.42, max(vw, vh) * 0.7).add(0, "rgba(106,47,214,0.42)").add(1, "rgba(106,47,214,0)");
-	cv_fill_style(g); cv_fill_rect(0, 0, vw, vh);
-	var W = min(vw - 24, 1180), X = round((vw - W) / 2);
-	var topY = 11, topH = 53, bodyY = 72, bodyH = vh - 8 - bodyY;
-	// cuerpo
-	cr_rrect(X, bodyY, W, bodyH, 6, CR_OL);
-	cr_rrect(X + 3, bodyY + 3, W - 6, bodyH - 6, 4, "#3a1a6b", "#2a1250");
-	var g2 = cv_radial(X + W * 0.55, bodyY + bodyH * 0.35, 10, X + W * 0.55, bodyY + bodyH * 0.35, W * 0.6).add(0, "rgba(140,80,230,0.35)").add(1, "rgba(140,80,230,0)");
-	cv_fill_style(g2); cv_fill_rect(X + 3, bodyY + 3, W - 6, bodyH - 6);
-	ui_clip_begin(X + 3, bodyY + 3, W - 6, bodyH - 6);
-	cv_stroke_style("rgba(255,255,255,0.035)"); cv_line_width(2); cv_begin();
-	for (var d = -bodyH; d < W; d += 54) { cv_move(X + d, bodyY); cv_line(X + d + bodyH, bodyY + bodyH); cv_move(X + d + bodyH, bodyY); cv_line(X + d, bodyY + bodyH); }
-	cv_stroke();
-	ui_clip_end();
-	lab_topbar(X, topY, W, topH);
-	lab_nav(X + 3, bodyY + 3, 92, bodyH - 6);
-	var cx = X + 108, cy = bodyY + 9, cw = W - 108 - 12, ch = bodyH - 18;
+	// marco de la 1.9.184: barra de arriba, menú de 92 px y zona de trabajo con rombos; 1180 px como mucho
+	var W = min(vw, 1180), X = round((vw - W) / 2), bodyY = 74, bodyH = vh - 8 - bodyY, mx = X + 100, mw = W - 100;
+	fill_r(0, 0, vw, vh, "#150a28");
+	cr_rrect(X, 0, W, vh, 0, "#3d2168", "#24123f");
+	lab_fondo(mx, bodyY, mw, bodyH);
+	lab_topbar(X, 8, W, 58);
+	lab_nav(X, bodyY, 92, bodyH);
+	var cx = mx + 14, cy = bodyY + 14, cw = mw - 28, ch = bodyH - 28;
 	if (L.tab != L.lastTab) { L.lastTab = L.tab; L.diffOpen = false; L.rolOpen = false; }
 	var HB = global.LAB_HUBS[lab_hub_de(L.tab)];
-	if (array_length(HB.tabs) > 1) { hub_tabs(cx, cy, cw, 36, HB.tabs, L.tab); cy += 46; ch -= 46; }
+	if (array_length(HB.tabs) > 1 && L.tab != "play") { hub_tabs(cx, cy, cw, 36, HB.tabs, L.tab); cy += 46; ch -= 46; }
 	switch (L.tab) {
 		case "races": lab_tab_races(cx, cy, cw, ch); break;
 		case "coll": lab_tab_coll(cx, cy, cw, ch); break;
@@ -97,48 +86,63 @@ function lobby_draw() {
 	hud_toasts(vw);
 }
 
+/// Zona de trabajo: violeta con rombos tenues y luz arriba en el centro
+function lab_fondo(X, Y, W, H) {
+	cr_rrect(X - 3, Y - 3, W + 6, H + 6, 0, "#12081f"); fill_r(X, Y, W, H, "#3a1a6b");
+	ui_clip_begin(X, Y, W, H);
+	cv_stroke_style("rgba(255,255,255,0.055)"); cv_line_width(2); cv_begin();
+	for (var d = -H; d < W; d += 36.8) { cv_move(X + d, Y); cv_line(X + d + H, Y + H); cv_move(X + d + H, Y); cv_line(X + d, Y + H); }
+	cv_stroke();
+	var r = point_distance(0, 0, W / 2, H * .7), g = cv_radial(X + W / 2, Y + H * .3, 0, X + W / 2, Y + H * .3, r).add(0.000, "rgba(180,108,255,0.38)").add(0.205, "rgba(118,68,177,0.52)").add(0.410, "rgba(82,44,131,0.65)").add(0.615, "rgba(59,29,101,0.79)").add(0.820, "rgba(42,18,80,0.92)").add(1, "rgba(42,18,80,0.92)");
+	cv_fill_style(g); cv_fill_rect(X, Y, W, H);
+	ui_clip_end();
+}
+/// 189644 -> "189.644"
+function lab_miles(n) { var s = string(floor(n)), o = ""; while (string_length(s) > 3) { o = "." + string_copy(s, string_length(s) - 2, 3) + o; s = string_copy(s, 1, string_length(s) - 3); } return s + o; }
 function lab_topbar(X, Y, W, H) {
-	cr_rrect(X, Y, W, H, 6, CR_OL);
-	cr_rrect(X + 3, Y + 3, W - 6, H - 6, 4, "#4b2394", "#2a1250");
-	cv_alpha(0.12); cr_rrect(X + 3, Y + 3, W - 6, round((H - 6) * 0.45), 4, "#ffffff"); cv_alpha(1);
+	cr_rrect(X, Y + 3, W, H, 0, "rgba(0,0,0,0.35)");
+	cr_rrect(X, Y, W, H, 0, "#4b2394", "#2a1250");
 	// avatar con la célula del jugador
-	var ax = X + 8, ay = Y + 5;
-	ui_mark("perfil", ax, ay, 162, 43);
-	cr_rrect(ax, ay, 43, 43, 8, CR_OL);
-	cr_rrect(ax + 3, ay + 3, 37, 37, 6, "#7dffc4", "#2fd196");
-	cr_rrect(ax + 5, ay + 5, 33, 33, 5, "#ffd6e6", "#ff9ac4");
-	ui_clip_begin(ax + 5, ay + 5, 33, 33);
-	drawPolishedPixelCell(ax + 21.5, ay + 26, 17, ST.custom, 0.35, 0);
+	var ax = X + 10, ay = Y + 5;
+	ui_mark("perfil", ax, ay, 213, 48);
+	cr_rrect(ax, ay, 48, 48, 10, "#7be6b4"); cr_rrect(ax + 3, ay + 3, 42, 42, 8, "#1c0f33");
+	ui_clip_begin(ax + 3, ay + 3, 42, 42);
+	drawPolishedPixelCell(ax + 24, ay + 24, 13, ST.custom, 0.35, current_time / 1000, { hd: true });
 	ui_clip_end();
 	// nivel + XP
-	var lx = ax + 50;
-	cr_rrect(lx, Y + 15, 46, 22, 7, CR_OL); cr_rrect(lx + 2, Y + 17, 42, 18, 6, "#8d5cf0", "#5a2bc0");
-	cr_text("NV. " + string(PF.level), lx + 23, Y + 26, "#ffffff", 11, "center", "middle");
-	cr_bar(lx + 52, Y + 21, 58, 10, PF.xp / max(1, PF.level * 150), "#7dffc4");
+	cr_rrect(X + 66, Y + 16, 69, 26, 7, "#7c4dd8"); cr_plain("NV. " + string(PF.level), X + 100, Y + 29, "#ffffff", PF.level > 99 ? 11 : 14, "center", "middle", "silkb");
+	cr_rrect(X + 143, Y + 24, 80, 10, 5, "#140a24"); var xw = 80 * clamp(PF.xp / max(1, PF.level * 150), 0, 1); if (xw >= 4) cr_rrect(X + 143, Y + 24, xw, 10, 5, "#7dffc4");
 	// píldoras de moneda
-	var px0 = X + 230, pr = X + W - 250, gap = 8, pw = floor((pr - px0 - gap) / 2);
-	lab_pill(px0, Y + 5, pw, 42, "spr_cur_dna", PF.dna);
-	ui_mark("p_dna", px0, Y + 5, pw, 42); ui_mark("p_gem", px0 + pw + gap, Y + 5, pw, 42);
-	lab_pill(px0 + pw + gap, Y + 5, pw, 42, "spr_cur_gem", PF.gems);
+	var px0 = X + 231, pw = floor((W - 479) / 2);
+	lab_pill(px0, Y + 8, pw, 42, "spr_cur_dna", PF.dna, "ADN"); lab_pill(px0 + pw + 8, Y + 8, pw, 42, "spr_cur_gem", PF.gems, "NÚCLEOS");
+	ui_mark("p_dna", px0, Y + 8, pw, 42); ui_mark("p_gem", px0 + pw + 8, Y + 8, pw, 42);
 	// hábitat, sonido y recorrido
-	var bx = X + W - 244;
-	cr_btn(bx, Y + 4, 40, 38, "", "pink", "lab:habitat", 10);
-	lab_spr("spr_cur_habitat", bx + 6, Y + 8, 28, lab_cur_frame()); ui_mark("p_hab", bx, Y + 4, 40, 42);
-	cr_btn(bx + 48, Y + 7, 34, 32, "", "violet", "hud:mute", 10);
-	lab_speaker(bx + 65, Y + 23, global.audio_cfg.muted);
-	if (!ayuda_vista("lab")) cr_rrect(bx + 86, Y + 3, 42, 40, 10, cv_rgba(125, 255, 196, 0.25 + 0.25 * sin(current_time / 160)));
-	cr_btn(bx + 90, Y + 7, 34, 32, "?", "mint", "lab:tour", 14);
-	reset_btn_draw(bx + 132, Y + 7, 106, 34);
+	var bx = X + W - 232, hv = ui_btn(bx, Y + 6, 48, 46, "lab:habitat");
+	cr_plano(bx, Y + 6, 48, 46, hv ? "#ee78ae" : "#df5c99", 10, "#140a24", "#bc4e81"); lab_spr("spr_cur_habitat", bx + 5, Y + 10, 38, lab_cur_frame()); ui_mark("p_hab", bx, Y + 6, 48, 46);
+	hv = ui_btn(bx + 56, Y + 6, 48, 46, "hud:mute");
+	cr_plano(bx + 56, Y + 6, 48, 46, hv ? "#8a60de" : "#774ad0", 10, "#140a24", "#643eaf"); lab_altavoz(bx + 66, Y + 15, global.audio_cfg.muted);
+	if (!ayuda_vista("lab")) cr_rrect(bx + 108, Y + 4, 118, 50, 12, cv_rgba(125, 255, 196, 0.25 + 0.25 * sin(current_time / 160)));
+	hv = ui_btn(bx + 112, Y + 8, 110, 42, "lab:tour");
+	cr_plano(bx + 112, Y + 8, 110, 42, hv ? "#3fcf9a" : "#2db885", 10, "#140a24", "#27a073"); cr_plain("? RECORRIDO", bx + 167, Y + 29, "#ffffff", 14, "center", "middle", "lob", 100);
 }
-function lab_pill(xx, yy, w, h, spr, val) {
-	cr_rrect(xx, yy, w, h, 14, CR_OL);
-	cr_rrect(xx + 2, yy + 2, w - 4, h - 4, 12, "#2c1556", "#1a0b2e");
-	cr_rstroke(xx + 2, yy + 2, w - 4, h - 4, 12, "rgba(180,108,255,0.35)", 2);
-	var s = string(val);
-	cv_font("lilita", 14); var tw = cv_measure_text(s);
-	var ix = round(xx + w / 2 - (30 + 6 + tw) / 2);
-	lab_spr(spr, ix, yy + 6, 30, lab_cur_frame());
-	cr_text(s, ix + 36, yy + h / 2, "#ffffff", 14, "left", "middle");
+function lab_pill(xx, yy, w, h, spr, val, nom = "") {
+	cr_rrect(xx, yy, w, h, 14, "#1a0b2e");
+	cr_rrect(xx + 2, yy + 2, w - 4, h - 4, 12, "#5b318f", "#50287d"); cr_rrect(xx + 4, yy + 4, w - 8, h - 8, 10, "#2c1556", "#1a0b2e");
+	var s = lab_miles(val) + (nom == "" ? "" : " " + tr(nom)), px = 17;
+	cv_font("lob", px); var tw = cv_measure_text(s);
+	if (tw > w - 48) { px = 17 * (w - 48) / tw; tw = w - 48; }
+	var ix = round(xx + w / 2 - (30 + tw) / 2);
+	lab_spr(spr, ix, yy + 10, 22, lab_cur_frame());
+	cr_crudo(s, ix + 30, yy + h / 2, "#ffffff", px, "left", "middle", "lob");
+}
+/// Altavoz de píxeles de 28 x 28
+function lab_altavoz(X, Y, mudo) {
+	static P = [[10, 0, 8, 28], [7, 3, 11, 22], [0, 7, 18, 14]], B = [[12, 2, 4, 24], [9, 5, 7, 18], [2, 9, 14, 10]];
+	for (var i = 0; i < 3; i++) fill_r(X + P[i][0], Y + P[i][1], P[i][2], P[i][3], "#180c28");
+	for (var j = 0; j < 3; j++) fill_r(X + B[j][0], Y + B[j][1], B[j][2], B[j][3], "#eeecf0");
+	fill_r(X + 12, Y + 19, 4, 7, "#bda9d8");
+	if (mudo) { for (var k = 0; k < 4; k++) { fill_r(X + 19 + k * 2, Y + 10 + k * 2, 3, 3, "#ff576d"); fill_r(X + 25 - k * 2, Y + 10 + k * 2, 3, 3, "#ff576d"); } }
+	else { fill_r(X + 19, Y + 9, 4, 10, "#77eebb"); fill_r(X + 23, Y + 5, 3, 4, "#77eebb"); fill_r(X + 23, Y + 19, 3, 4, "#6cdcaa"); fill_r(X + 25, Y + 9, 3, 10, "#77eebb"); }
 }
 function lab_speaker(cx, cy, muted) {
 	fill_r(cx - 7, cy - 3, 4, 6, "#ffffff");
@@ -147,25 +151,23 @@ function lab_speaker(cx, cy, muted) {
 	else { fill_r(cx + 4, cy - 2, 2, 4, "#ffffff"); fill_r(cx + 7, cy - 4, 2, 8, "#ffffff"); }
 }
 function lab_nav(X, Y, W, H) {
-	fill_r(X, Y, W, H, "#241046");
-	fill_r(X + W, Y, 5, H, "#4a2a8a");
-	fill_r(X + W + 5, Y, 2, H, CR_OL);
-	var n = array_length(global.LAB_HUBS), ih = H / n, act = lab_hub_de(global.lab.tab);
+	cr_rrect(X, Y, W + 4, H, 0, "#372661", "#20133c"); fill_r(X + W + 4, Y, 4, H, "#12081f");
+	var n = array_length(global.LAB_HUBS), ih = min(104, H / n), act = lab_hub_de(global.lab.tab);
 	for (var i = 0; i < n; i++) {
-		var T = global.LAB_HUBS[i], iy = round(Y + i * ih), on = act == i;
-		var hov = ui_btn(X, iy, W, ih, "lab:tab:" + T.tabs[0][0]);
-		ui_mark("nav_" + T.id, X + 4, iy + 4, W - 8, ih - 8);
+		var T = global.LAB_HUBS[i], iy = round(Y + i * ih), h = round(Y + (i + 1) * ih) - iy, on = act == i;
+		var hov = ui_btn(X, iy, W, h, "lab:tab:" + T.tabs[0][0]);
+		ui_mark("nav_" + T.id, X + 4, iy + 4, W - 8, h - 8);
 		if (on) {
-			fill_r(X, iy, W, ceil(ih), "#4a2a8a");
+			fill_r(X, iy, W, h, "#4a2a8a");
 			var gg = cv_linear(X, 0, X + W, 0).add(0, "rgba(125,255,196,0.30)").add(0.92, "rgba(125,255,196,0)");
-			cv_fill_style(gg); cv_fill_rect(X, iy, W, ceil(ih));
-			fill_r(X, iy, 4, ceil(ih), "#7dffc4");
-		} else if (hov && !lab_modal_open()) fill_r(X, iy, W, ceil(ih), "rgba(255,255,255,0.05)");
-		if (i > 0) fill_r(X + 6, iy, W - 12, 2, "rgba(10,4,22,0.55)");
-		var sz = on ? 32 : 28;
-		lab_spr(T.spr, X + W / 2 - sz / 2, iy + ih * 0.42 - sz / 2, sz);
-		cr_plain(T.label, X + W / 2, iy + ih * 0.42 + sz / 2 + 5, on ? "#7dffc4" : "#efe6ff", 7, "center", "top", "crs");
-		if (T.id == "shop" || T.id == "quests") { var nb = T.id == "shop" ? shop_badge_count() : lab_ready_quests(); if (nb > 0) { cr_rrect(X + W - 24, iy + 6, 16, 16, 3, "#ff576d"); cr_plain(string(nb), X + W - 16, iy + 14, "#ffffff", 8, "center", "middle", "crs"); } }
+			cv_fill_style(gg); cv_fill_rect(X, iy, W, h);
+			fill_r(X, iy, 5, h, "#7dffc4");
+		} else if (hov && !lab_modal_open()) fill_r(X, iy, W, h, "rgba(255,255,255,0.06)");
+		fill_r(X, iy + h - 2, W, 2, "rgba(18,8,31,0.5)");
+		var ty = iy + (h - 60) / 2;
+		lab_spr(T.spr, X + 32, ty, 40);
+		cr_plain(T.label, X + 46, ty + 50, on ? "#7dffc4" : "#d9c9f5", 10, "center", "middle", "lob", W - 10);
+		if (T.id == "shop" || T.id == "quests") { var nb = T.id == "shop" ? shop_badge_count() : lab_ready_quests(); if (nb > 0) { cr_rrect(X + W - 24, iy + 6, 18, 18, 9, "#140a24"); cr_rrect(X + W - 22, iy + 8, 14, 14, 7, "#ff576d"); cr_plain(string(nb), X + W - 15, iy + 15, "#ffffff", 10, "center", "middle", "lob"); } }
 	}
 }
 
@@ -174,96 +176,97 @@ function lab_nav(X, Y, W, H) {
 // =====================================================================================
 function lab_tab_play(X, Y, W, H) {
 	var L = global.lab, T = current_time / 1000;
-	var sw = round(W * 0.47), sh = clamp(H, 162, 460);
+	var sw = round((W - 18) * .5556), sh = min(H, 270), rx = X + sw + 18, rw = W - sw - 18, y0 = Y;
 	ui_mark("escenario", X, Y, sw, sh);
 	// escenario con la célula
-	cr_rrect(X, Y, sw, sh, 10, CR_OL);
-	cr_rrect(X + 3, Y + 3, sw - 6, sh - 6, 8, "#cfc4ee");
-	cr_rrect(X + 6, Y + 6, sw - 12, sh - 12, 6, "#2b1559", "#1a0b2e");
-	var ps = min(sw, sh) - 26, pxx = round(X + sw / 2 - ps / 2), pyy = round(Y + sh / 2 - ps / 2);
-	lab_agua(X + 6, Y + 6, sw - 12, sh - 12, T);
-	var M = ST.mouse, aim = point_direction(pxx + ps / 2, pyy + ps / 2, M.x, M.y);
-	ui_btn(pxx, pyy, ps, ps, "lab:poke");
-	drawPolishedPixelCell(pxx + ps / 2, pyy + ps / 2 + round(sin(T * 2) * 3) * 2, clamp(ps * .24, 40, 92), ST.custom, -degtorad(aim), T, { anim: ST.scopeAnim });
-	cr_btn(X + sw - 46, Y + 10, 34, 32, "=", "violet", "lab:more", 14);
+	cr_rrect(X, Y + 4, sw, sh, 12, "rgba(0,0,0,0.40)");
+	cr_rrect(X, Y, sw, sh, 12, "#1a0b2e"); cr_rrect(X + 3, Y + 3, sw - 6, sh - 6, 9, "#87789d"); cr_rrect(X + 6, Y + 6, sw - 12, sh - 12, 6, "#180b2c");
+	var ccx = X + sw / 2, ccy = Y + sh / 2, g = cv_radial(ccx, Y + sh * .45, 0, ccx, Y + sh * .45, point_distance(0, 0, sw / 2, sh * .55)).add(0, "#3d1b66").add(1, "#150a28");
+	cv_fill_style(g); cv_fill_rect(X + 7, Y + 7, sw - 14, sh - 14);
+	var ps = min(sw, sh) - 14;
+	lab_agua(ccx - ps / 2, ccy - ps / 2, ps, ps, T);
+	var M = ST.mouse, aim = point_direction(ccx, ccy, M.x, M.y);
+	ui_btn(ccx - ps / 2, ccy - ps / 2, ps, ps, "lab:poke");
+	drawPolishedPixelCell(ccx, ccy + round(sin(T * 2) * 2) * 2, 50 * sh / 270, ST.custom, -degtorad(aim), T, { anim: ST.scopeAnim, hd: true });
+	var hm = ui_btn(X + sw - 48, Y + 12, 36, 34, "lab:more");
+	cr_plano(X + sw - 48, Y + 12, 36, 34, hm ? "#8a60de" : "#7046c4"); for (var b = 0; b < 3; b++) fill_r(X + sw - 38, Y + 22 + b * 5, 16, 3, "#ffffff");
 	var rq = lab_ready_quests();
-	if (rq > 0) { cr_rrect(X + sw - 20, Y + 4, 16, 16, 8, "#ff576d"); cr_plain(string(rq), X + sw - 12, Y + 12, "#fff", 8, "center", "middle", "crs"); }
-	// columna derecha
-	var rx = X + round(W * 0.52), rw = X + W - rx;
-	if (!global.IS_TOUCH) cr_plain("ENTER · JUGAR · M · SONIDO", rx + rw / 2, Y + 4, "#c5b4ec", 7, "center", "top", "crs");
+	if (rq > 0) { cr_rrect(X + sw - 20, Y + 6, 16, 16, 8, "#ff576d"); cr_plain(string(rq), X + sw - 12, Y + 14, "#fff", 10, "center", "middle", "lob"); }
+	// columna derecha: si no cabe (móvil) se desliza
+	ui_clip_begin(rx - 6, Y - 10, rw + 12, H + 24);
+	Y -= ui_scroll_get("jugar");
+	if (!global.IS_TOUCH) { cr_plain("ENTER ▸ JUGAR · M ▸ SONIDO", rx + rw / 2, Y + 8, "#cdb8f2", 11, "center", "middle", "silk"); Y += 40; }
 	var R = global.RACES[$ ST.custom.race], RO = global.ROLES[$ ST.custom.role];
-	var by = Y + 30;
-	ui_mark("titulo", rx, by, rw, 40);
-	cr_rrect(rx, by, rw, 40, 9, CR_OL);
-	cr_rrect(rx + 3, by + 3, rw - 6, 34, 7, "#b98cff", "#7a3fe0");
-	cv_alpha(0.3); cr_rrect(rx + 3, by + 3, rw - 6, 15, 7, "#ffffff"); cv_alpha(1);
-	cr_text(R.name, rx + 12, by + 13, "#ffffff", 15, "left", "middle"); cr_plain(R.species, rx + 12, by + 27, "#efe6ff", 8, "left", "middle", "crs");
-	var rt = tr(RO.name) + " ▾"; cv_font("lilita", 13); var bw = cv_measure_text(rt) + 16, rh = ui_btn(rx + rw - bw - 16, by, bw + 16, 40, "lab:rol");
-	cr_rrect(rx + rw - bw - 10, by + 7, bw, 26, 8, rh ? "#4a2a8a" : CR_OL);
-	global.tr_off++; cr_text(rt, rx + rw - bw / 2 - 10, by + 20, "#7dffc4", 13, "center", "middle"); global.tr_off--;
-	lab_level_strip(rx, Y + 74, rw);
+	ui_mark("titulo", rx, Y, rw, 107);
+	cr_placa(rx, Y, rw, 107, "violet");
+	cr_text(R.name, rx + 15, Y + 23, "#ffffff", 20, "left", "middle", "lob"); cr_text(R.species, rx + 15, Y + 45, "#ffffff", 11, "left", "middle", "silkb");
+	var rt = tr(RO.name) + " ▾"; cv_font("silkb", 13); var bw = cv_measure_text(rt) + 20, rh = ui_btn(rx + rw - bw - 24, Y + 6, bw + 20, 44, "lab:rol");
+	cr_rrect(rx + rw - bw - 15, Y + 19, bw, 24, 8, rh ? "#35195c" : "#180c28");
+	cr_crudo(rt, rx + rw - bw / 2 - 15, Y + 31, "#8cf3c8", 13, "center", "middle", "silkb");
+	lab_level_strip(rx + 15, Y + 56, rw - 30);
+	Y += 121;
+	if (L.rolOpen) Y += lab_opciones(rx, Y, rw, "rol");
+	var he = ui_btn(rx, Y, rw, 42, "fic:abrir");
+	cr_plano(rx, Y, rw, 42, he ? "#3d2a62" : "#311f4f", 12); cr_sombra("ESTADÍSTICAS Y HABILIDADES", rx + rw / 2, Y + 21, "#ffffff", 18, "center", "middle", "lob", rw - 16);
+	Y += 56;
 	// JUGAR + JUGAR CON ALIADOS
-	var jy = Y + 142, jw = round(rw * 0.66);
-	cr_btn(rx, jy, jw, 56, "JUGAR", "mint", "lob:play", 22);
-	var ax = rx + jw + 8, aw = rw - jw - 8;
-	var ah = ui_btn(ax, jy, aw, 56, "lab:tab:squad");
-	ui_mark("aliados", ax, jy, aw, 56);
-	cr_rrect(ax, jy, aw, 56, 10, "#ff7ab8"); cr_rrect(ax + 3, jy + 3, aw - 6, 50, 8, ah ? "#4a1f5e" : "#3a1a6b");
-	cr_plain("⚑ JUGAR CON ALIADOS", ax + aw / 2, jy + 28, "#ff9ac9", 7, "center", "middle", "crs", aw - 10);
-	cr_btn(rx, Y + 104, rw, 34, "ESTADÍSTICAS Y HABILIDADES", "violet", "fic:abrir", 14);
+	var aw = clamp(round(rw * .283), 90, 130), jw = rw - aw - 12, ax = rx + jw + 12;
+	cr_btn(rx, Y, jw, 88, "JUGAR", "mint", "lob:play", 28, true, "lob");
+	var ah = ui_btn(ax, Y, aw, 88, "lab:tab:squad");
+	ui_mark("aliados", ax, Y, aw, 88);
+	cr_rstroke(ax, Y, aw, 88, 12, "#f07fb4", 3); cr_rrect(ax + 3, Y + 3, aw - 6, 82, 9, ah ? "rgba(90,40,110,0.55)" : "rgba(26,11,46,0.35)");
+	var AL = ui_wrap("⚑ JUGAR CON ALIADOS", "lob", 13, aw - 26), na = array_length(AL);
+	for (var i = 0; i < na; i++) cr_plain(AL[i], ax + aw / 2, Y + 44 + (i - (na - 1) / 2) * 18, "#f5a3c9", 13, "center", "middle", "lob");
+	Y += 130;
 	// dificultad
-	var dy = Y + 202;
-	cr_btn(rx, dy, rw, 34, "DIFICULTAD: " + global.DIFF_LABEL[$ ST.difficulty] + " ▾", "violet", "lab:diff", 13);
+	cr_btn(rx, Y, rw, 55, "DIFICULTAD: " + global.DIFF_LABEL[$ ST.difficulty] + " ▾", "violet", "lab:diff", 18, true, "lob");
+	Y += 70;
+	if (L.diffOpen) Y += lab_opciones(rx, Y, rw, "dif");
 	// nombre
-	var ny = Y + 240;
-	ui_btn(rx, ny, rw, 34, "lab:name");
-	cr_rrect(rx, ny, rw, 34, 8, CR_OL);
-	cr_rrect(rx + 3, ny + 3, rw - 6, 28, 6, L.editName ? "#ffffff" : "#f4ecff");
+	ui_btn(rx, Y, rw, 52, "lab:name");
+	cr_plano(rx, Y, rw, 52, L.editName ? "#ffffff" : "#f4ecff", 12);
 	var nm = string(PF.name) + ((L.editName && (current_time div 400) mod 2 == 0) ? "|" : "");
-	cr_plain(nm, rx + rw / 2, ny + 17, "#2a1250", 14, "center", "middle", "lilita");
+	cr_crudo(nm, rx + rw / 2, Y + 26, "#2a1250", 18, "center", "middle", "lob");
+	Y += 66;
 	// tutorial
-	if (!ayuda_vista("tutorial")) cr_rrect(rx - 4, Y + 280, rw + 8, 50, 12, cv_rgba(125, 255, 196, 0.25 + 0.25 * sin(current_time / 160)));   // brilla hasta hacerlo una vez
-	cr_btn(rx, Y + 284, rw, 42, "> TUTORIAL DE PARTIDA", "mint", "lab:tutorial", 14);
-	// desplegable de dificultad (por encima del resto)
-	if (L.diffOpen) {
-		var D = ["normal", "hard", "nightmare", "extinction"];
-		var oy = dy + 38;
-		var tip = ST.difficulty;
-		cr_rrect(rx, oy, rw, 4 * 34 + 10, 8, CR_OL); cr_rrect(rx + 3, oy + 3, rw - 6, 4 * 34 + 4, 6, "#2b1559");
-		for (var i = 0; i < 4; i++) {
-			var on = ST.difficulty == D[i];
-			if (point_in_rectangle(ST.mouse.x, ST.mouse.y, rx + 8, oy + 7 + i * 34, rx + rw - 8, oy + 35 + i * 34)) tip = D[i];
-			cr_btn(rx + 8, oy + 7 + i * 34, rw - 16, 28, global.DIFF_LABEL[$ D[i]], on ? "gold" : "dark", "lob:diff:" + D[i], 12);
-		}
-		cr_rrect(rx, oy + 150, rw, 58, 8, CR_OL); cr_rrect(rx + 3, oy + 153, rw - 6, 52, 6, "#1d0e36");
-		cr_para(global.DIFF_TEXT[$ tip], rx + 12, oy + 161, "#efe6ff", 8, rw - 24, "crs", 13);
-	}
-	// desplegable de rol, igual que el de dificultad
-	if (L.rolOpen) {
-		var Q = ["scout", "harvester", "hunter", "engineer"], qy = by + 44, qt = ST.custom.role;
-		ui_btn(rx, qy, rw, 208, "mod:none");   // los huecos no pulsan lo de debajo
-		cr_rrect(rx, qy, rw, 208, 8, CR_OL); cr_rrect(rx + 3, qy + 3, rw - 6, 4 * 34 + 4, 6, "#2b1559");
-		for (var q = 0; q < 4; q++) {
-			var qq = qy + 7 + q * 34;
-			if (point_in_rectangle(ST.mouse.x, ST.mouse.y, rx + 8, qq, rx + rw - 8, qq + 28)) qt = Q[q];
-			cr_btn(rx + 8, qq, rw - 16, 28, (arr_includes(R.affinities, Q[q]) ? "★ " : "") + tr(global.ROLES[$ Q[q]].name), ST.custom.role == Q[q] ? "gold" : "dark", "lob:role:" + Q[q], 12);
-			role_icon_draw(Q[q], rx + 16, qq + 4, 20);
-		}
-		cr_rrect(rx, qy + 150, rw, 58, 8, CR_OL); cr_rrect(rx + 3, qy + 153, rw - 6, 52, 6, "#1d0e36");
-		cr_para(global.ROLES[$ qt].shortPerk, rx + 12, qy + 161, "#efe6ff", 8, rw - 24, "crs", 13);
-	}
+	if (!ayuda_vista("tutorial")) cr_rrect(rx - 4, Y - 4, rw + 8, 64, 13, cv_rgba(125, 255, 196, 0.25 + 0.25 * sin(current_time / 160)));   // brilla hasta hacerlo una vez
+	cr_btn(rx, Y, rw, 52, "▶ TUTORIAL DE PARTIDA", "mint", "lab:tutorial", 18, true, "lob");
+	Y += 70;
+	reset_btn_draw(rx + rw - 130, Y, 130, 34);
+	Y += 34 + ui_scroll_get("jugar");
+	ui_clip_end();
+	ui_scroll_update("jugar", rx - 6, y0 - 10, rw + 12, H + 24, Y - y0 + 22, false, "rgba(214,190,140,0.5)", 3);
 }
-/// Agua del Abismo detrás de la célula: sedimento, destellos y burbujas
-function lab_agua(X, Y, W, H, t) {
-	ui_clip_begin(X, Y, W, H);
-	cr_rrect(X, Y, W, H, 6, "#10233a", "#0b1220");
-	var g = cv_radial(X + W / 2, Y + H * .45, 6, X + W / 2, Y + H * .45, max(W, H) * .6).add(0, "rgba(60,140,190,.45)").add(1, "rgba(10,20,40,0)"); cv_fill_style(g); cv_fill_rect(X, Y, W, H);
-	var R = function(n) { return frac(abs(sin(n * 127.1) * 43758.5)); }, i, xx, yy;
-	for (i = 0; i < 34; i++) { var d = i mod 10 < 7 ? 1 : (i mod 10 < 9 ? 2 : 3); xx = (R(i) * W + t * (5 + d * 5) + sin(t + i) * 5) mod W; yy = (R(i + 60) * H + 4 * d * t) mod H; cv_alpha((d == 1 ? .32 : (d == 2 ? .5 : .65)) * (.6 + .4 * sin(t * 1.5 + i))); fill_r(X + floor(xx / 2) * 2, Y + floor(yy / 2) * 2, d > 2 ? 4 : 2, d > 2 ? 4 : 2, "#bef0ff"); }
-	for (i = 0; i < 7; i++) { xx = X + floor(((R(i + 7) * W + sin(t * .8 + i) * 16 + W) mod W) / 2) * 2; yy = Y + floor(((R(i + 31) * H - t * 9) mod H + H) mod H / 2) * 2; var c = i mod 2 ? "#ff8cc8" : "#5fffdc", al = .45 + .4 * sin(t * 2 + i * 2); cv_alpha(al * .35); fill_r(xx - 2, yy, 6, 2, c); fill_r(xx, yy - 2, 2, 6, c); cv_alpha(al); fill_r(xx, yy, 2, 2, c); }
-	for (var k = 0; k < 2; k++) for (i = 0; i < 4; i++) { var p = frac(t * .22 + i / 4 + k * .4), rr = 4 + (i mod 3) * 3; cv_alpha(min(1, p * 6) * (1 - p) * .8); ring_stroke(X + W * (k ? .84 : .15) + sin(p * 12.5 + i) * 9, Y + H * .97 - p * H * .8, rr, "#aaebff", 2); }
+/// Lista que se abre en la columna de JUGAR (dos por fila, con la explicación debajo). Devuelve la altura usada.
+function lab_opciones(X, Y, W, que) {
+	var esR = que == "rol", K = esR ? ["scout", "harvester", "hunter", "engineer"] : ["normal", "hard", "nightmare", "extinction"], act = esR ? ST.custom.role : ST.difficulty, tip = act, bw = (W - 8) / 2, af = global.RACES[$ ST.custom.race].affinities;
+	static COL = { normal: "#7dffc4", hard: "#ffd45e", nightmare: "#ff9ecb", extinction: "#ff8795" };
+	for (var i = 0; i < 4; i++) {
+		var xx = X + (i mod 2) * (bw + 8), yy = Y + (i div 2) * 56, on = K[i] == act, h = ui_btn(xx, yy, bw, 48, (esR ? "lob:role:" : "lob:diff:") + K[i]);
+		if (h) tip = K[i];
+		cr_rrect(xx, yy + 4, bw, 48, 12, "#0c0616"); cr_plano(xx, yy, bw, 48, h ? "#452488" : "#35196b", 12, on ? "#7dffc4" : "#140a24");
+		cr_crudo(esR ? (arr_includes(af, K[i]) ? "★ " : "") + tr(global.ROLES[$ K[i]].name) : tr(global.DIFF_LABEL[$ K[i]]), xx + bw / 2 + (esR ? 12 : 0), yy + 24, esR ? "#ffffff" : COL[$ K[i]], 15, "center", "middle", "lob", bw - 20);
+		if (esR) role_icon_draw(K[i], xx + 12, yy + 13, 22);
+	}
+	var tx = esR ? global.ROLES[$ tip].shortPerk : global.DIFF_TEXT[$ tip], n = array_length(ui_wrap(tx, "silk", 11, W - 26)), ih = n * 16 + 18;
+	cr_plano(X, Y + 114, W, ih, "#1d0e36", 10); cr_para(tx, X + 13, Y + 123, "#efe6ff", 11, W - 26, "silk", 16);
+	return 114 + ih + 14;
+}
+/// Agua del Abismo alrededor de la célula: sedimento, destellos, burbujas y corrientes (s = lado, r = radio de la célula)
+function lab_agua(X, Y, s, _h, t, r = 50) {
+	ui_clip_begin(X, Y, s, _h);
+	static R = function(n) { return lab_mod(sin(n * 127.1) * 43758.5, 1); };
+	static P = function(xx, yy, w, h, c, al) { cv_alpha(clamp(al, 0, 1)); fill_r(round(xx / 2) * 2, round(yy / 2) * 2, w * 2, h * 2, c); };
+	static ves = function(xx, yy, n, al, P) { for (var j = 0; j < n * 7; j++) { var q = j / (n * 7) * TAU; P(xx + round(cos(q) * n) * 2, yy + round(sin(q) * n) * 2, 1, 1, "#aaebff", al * .7); } P(xx - n * .8, yy - n * .8, 1, 1, "#ffffff", al); };
+	var n, p, xx, yy, al, k, j;
+	for (n = 0; n < 20; n++) { var d = n mod 10 < 7 ? 1 : (n mod 10 < 9 ? 2 : 3); P(X + lab_mod(R(n) * s + t * (5 + d * 5) + sin(t + n) * 5, s), Y + lab_mod(R(n + 60) * s + 4 * d * t, s), d > 2 ? 2 : 1, d > 2 ? 2 : 1, "#bef0ff", (d == 1 ? .32 : (d == 2 ? .5 : .65)) * (.6 + .4 * sin(t * 1.5 + n))); }
+	for (n = 0; n < 5; n++) { xx = X + lab_mod(R(n + 7) * s + sin(t * .8 + n) * 16, s); yy = Y + lab_mod(R(n + 31) * s - t * 9, s); var c = n mod 2 ? "#ff8cc8" : "#5fffdc"; al = .45 + .4 * sin(t * 2 + n * 2); P(xx - 2, yy, 3, 1, c, al * .3); P(xx, yy - 2, 1, 3, c, al * .3); P(xx, yy, 1, 1, c, al); }
+	for (k = 0; k < 2; k++) for (n = 0; n < 3; n++) { p = frac(t * .35 + n / 3 + k * .4); ves(X + s * (k ? .82 : .16) + sin(p * 12.5 + n) * 7, Y + s * .95 - p * 150, 1 + n mod 3, min(1, p * 6) * (1 - p), P); }
+	for (n = 0; n < 3; n++) { p = frac(t * .2 + n / 3); xx = X + R(n + 90) * s + p * 130 - 40; al = sin(pi * p) * .24; for (j = 0; j < 14; j++) P(xx + j * 4, Y + s * (.2 + n * .3) + sin((j + p * 16) * .45) * 5, 2, 1, "#beF0ff", al * j / 14); }
+	for (n = 0; n < 6; n++) { p = frac(t / 1.1 + n / 6); xx = X + s / 2 + (R(n + 3) - .5) * r * 1.6 + sin(p * 9 + n) * 4; yy = Y + s / 2 + r * .7 - p * 38; al = .7 * (1 - p); P(xx, yy - 2, 1, 1, "#cdf0ff", al); P(xx - 2, yy, 1, 1, "#cdf0ff", al); P(xx + 2, yy, 1, 1, "#cdf0ff", al); P(xx, yy + 2, 1, 1, "#cdf0ff", al); }
 	cv_alpha(1); ui_clip_end();
 }
+function lab_mod(v, m) { var q = v mod m; return q < 0 ? q + m : q; }
 function lab_ready_quests() {
 	var n = 0;
 	for (var i = 0; i < array_length(PF.quests); i++) { var q = PF.quests[i]; if (!q.claimed && q.progress >= q.target) n++; }
@@ -289,18 +292,21 @@ function lab_name_end() {
 
 /// Nivel del personaje en la pestaña JUGAR: cinco casillas y lo que cuesta el siguiente; abre la ventana para subirlo
 function lab_level_strip(X, Y, W) {
-	var rid = ST.custom.race, lv = raceLevel(rid), nx = lv < global.RACE_LV_MAX ? lv + 1 : 0, listo = false, s = "MÁXIMO", h = ui_btn(X, Y, W, 26, "lab:nivel");
+	var rid = ST.custom.race, lv = raceLevel(rid), nx = lv < global.RACE_LV_MAX ? lv + 1 : 0, listo = false, s = "MÁXIMO", h = ui_btn(X, Y, W, 42, "lab:nivel");
 	if (nx > 0) {
 		var cost = global.RACE_LV_COST[$ string(nx)], need = global.RACE_LV_CARDS[$ string(nx)];
 		listo = PF.dna >= cost && raceCardsOf(rid) >= need;
 		s = tr("SUBIR") + " · " + string(cost) + " " + tr("ADN") + (need > 0 ? " · " + string(raceCardsOf(rid)) + "/" + string(need) + " " + tr("CARTAS") : "");
 	}
-	cr_rrect(X, Y, W, 26, 6, CR_OL); cr_rrect(X + 2, Y + 2, W - 4, 22, 5, h ? "#2c1650" : "#1c0f33");
-	for (var i = 0; i < 5; i++) fill_r(X + 10 + i * 12, Y + 8, 10, 10, i < lv ? "#ffd45e" : "#3a2866");
-	cr_crudo(tr("NIVEL") + " " + string(lv), X + 76, Y + 13, "#ffffff", 12, "left", "middle", "lilita", 70);
-	var bx = X + 150, bw = W - 154;
-	cr_rrect(bx, Y + 4, bw, 18, 4, nx > 0 ? "#ffd45e" : "#4b3a8a"); if (!listo) cr_rrect(bx + 1, Y + 5, bw - 2, 16, 3, "#1c0f33");
-	cr_crudo(nx > 0 ? s : tr(s), bx + bw / 2, Y + 13, listo ? "#231a05" : "#ffd45e", 11, "center", "middle", "lilita", bw - 8);
+	cr_plano(X, Y, W, 42, h ? "#2c1650" : "#1a0e2e", 12);
+	for (var i = 0; i < 5; i++) fill_r(X + 11 + i * 11, Y + 17, 9, 9, i < lv ? "#f5d677" : "#392b61");
+	var nv = tr("NIVEL") + " " + string(lv), t = nx > 0 ? s : tr(s), px = 18;
+	cv_font("lob", 18); var nw = cv_measure_text(nv), tw = cv_measure_text(t), cabe = W - 102 - nw;
+	if (tw > cabe) { px = max(9, 18 * cabe / tw); tw *= px / 18; }
+	cr_crudo(nv, X + 72, Y + 21, "#ffffff", 18, "left", "middle", "lob");
+	var bw = tw + 18, bx = X + W - 6 - bw;
+	fill_r(bx, Y + 5, bw, 32, nx > 0 ? "#f5d677" : "#4b3a8a"); if (!listo) fill_r(bx + 2, Y + 7, bw - 4, 28, "#1a0e2e");
+	cr_crudo(t, bx + bw / 2, Y + 21, listo ? "#231a05" : "#f5d677", px, "center", "middle", "lob");
 }
 /// Lo que falta para el siguiente nivel ("" si ya se puede o es el máximo)
 function lab_level_falta(rid) {
