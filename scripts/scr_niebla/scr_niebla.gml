@@ -49,6 +49,7 @@ function isPointSeenByScout(wx, wy) {
 }
 /// Despeja la vista alrededor de un punto sin darlo por explorado (no cuenta como exploración)
 function fog_destapa(wx, wy, radius) {
+	if (isPointVisibleToAlly(wx, wy)) return;   // ya se ve: en un grupo basta con el claro del de al lado
 	var cs = global.FOG_CELL_SIZE, gx = wx / cs - 0.5, gy = wy / cs - 0.5, r = max(100, radius) / cs;
 	ds_grid_set_disk(global.fogVis, gx, gy, r, 1);
 	array_push(global.fogCircles, gx, gy, r);
@@ -58,6 +59,12 @@ function fog_destapa(wx, wy, radius) {
 function fog_atacantes() {
 	var p = runPlayer(), t = ST.timeElapsed, L, i, e, d;
 	if (p == undefined || p.respawnTimer > 0) return;
+	L = ST.bullets;   // los disparos que vienen hacia ti, y el rival que los lanzó mientras vuelan y un segundo más
+	for (i = 0; i < array_length(L); i++) { e = L[i]; if (e.team == "ally") continue;
+		var dx = p.x - e.x, dy = p.y - e.y, v = max(1, point_distance(0, 0, e.vx, e.vy)), av = (dx * e.vx + dy * e.vy) / v;
+		if (av <= -p.radius || av > 800 || abs(dx * e.vy - dy * e.vx) / v > p.radius + 60 + max(0, av) * .35) continue;   // margen: puedes cruzarte en su camino
+		fog_destapa(e.x, e.y, 0);
+		d = agent_by_id(e.ownerId); if (d != undefined) d._alJug = max(d[$ "_alJug"] ?? -9, t + 1); }
 	L = ST.mobs;
 	for (i = 0; i < array_length(L); i++) { e = L[i]; if (e.hp > 0 && !e.entering && t - (e[$ "_alJug"] ?? -9) < .3) fog_destapa(e.x, e.y, e.radius + 60); }
 	L = ST.agents;
@@ -74,10 +81,6 @@ function fog_atacantes() {
 		if (d < (sget(e, "guardian", false) ? global.SPECIAL_BUILDS.heavy.range : 340) * org_range(e) || (d < 640 && sget(e, "aggroT", 0) > 0 && e.aggroId == p.id)) fog_destapa(e.x, e.y, 110); }
 	e = ST.enemyMother;
 	if (e != undefined && e.hp > 0 && dist(e.x, e.y, p.x, p.y) < e.radius + 580) fog_destapa(e.x, e.y, e.radius * 1.3);
-	L = ST.bullets;   // los disparos que vienen hacia ti
-	for (i = 0; i < array_length(L); i++) { e = L[i]; if (e.team == "ally") continue;
-		var dx = p.x - e.x, dy = p.y - e.y, v = max(1, point_distance(0, 0, e.vx, e.vy)), av = (dx * e.vx + dy * e.vy) / v;
-		if (av > 0 && av < 800 && abs(dx * e.vy - dy * e.vx) / v < p.radius + 60) fog_destapa(e.x, e.y, 0); }
 }
 function updateFogOfWar(dt) {
 	var tm = ST.tacticalMarkers;
