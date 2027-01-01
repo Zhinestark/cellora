@@ -128,7 +128,7 @@ function habitat_toggle(on) {
 		global.lab.modal = undefined; global.lab.diffOpen = false; global.lab.rolOpen = false;
 		tex_soltar("Partida"); tex_cargar("Habitat"); tex_cargar("Fauna"); fau_texturas(fau_especies(ST.habitatFauna)); fau_texturas([], true); global.fau_muertes = [];
 		ST.habitatMode = true; ST.habitatTool = "interact"; ST.habDrag = false;
-		hab_grow(); hab_changed();
+		hab_grow(); hab_changed(); nido_acomoda();
 		var nr = 0;
 		for (var i = 0, _q1 = ST.habitatFauna; i < array_length(_q1); i++) { hab_auto_level(_q1[i]); if (raza_asegura(_q1[i])) nr++; }
 		if (nr > 0) syncHabitatFaunaToProfile();

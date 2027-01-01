@@ -679,7 +679,8 @@ function updateBattlePetsAndEggs(dt) {
 			}
 		} else {
 			var anchor = (pet.role == "defender" && dist(pet.x, pet.y, am.x, am.y) < 600) ? am : ((player != undefined && player.respawnTimer <= 0) ? player : am);
-			gx = anchor.x + cos(ST.timeElapsed + pi2) * 110; gy = anchor.y + sin(ST.timeElapsed + pi2) * 110;
+			var orb3 = 110 + max(0, pet.size - 58);   // las más grandes escoltan más lejos, para no chocar con quien acompañan
+			gx = anchor.x + cos(ST.timeElapsed + pi2) * orb3; gy = anchor.y + sin(ST.timeElapsed + pi2) * orb3;
 			bestD = pet.role == "hunter" ? 560 : 420;
 			for (var k = 0, _q7 = ST.agents; k < array_length(_q7); k++) { var a = _q7[k];
 				if (a.team == "enemy" && a.respawnTimer <= 0) { var d2 = dist(pet.x, pet.y, a.x, a.y); if (d2 < bestD) { bestD = d2; targetFoe = a; } } }

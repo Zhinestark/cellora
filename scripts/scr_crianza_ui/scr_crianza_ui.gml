@@ -1,5 +1,6 @@
 /// scr_crianza_ui — Ficha de cada mascota (resumen, habilidades y adaptación), Almacén y Corral de Apareamiento con sus cunas.
 #macro NIDO_MAX 3
+#macro NIDO_R 225      // radio del corral de apareamiento
 global.HAB_SK = { voraz: ["VORAZ", "+15% ataque"], coraza: ["CORAZA", "+20% vida"], agil: ["ÁGIL", "+15% velocidad"] };
 
 // =====================================================================================
@@ -69,14 +70,41 @@ function almacen_saca(raw) {
 
 // ---------- Corral de Apareamiento ----------
 function nido_nivel() { return clamp(PF.habitat[$ "nidoLv"] ?? 1, 1, NIDO_MAX); }
-function nido_puntos() { static S = [[[0, 18]], [[-42, 18], [42, 18]], [[-46, 4], [46, 4], [0, 40]]]; return S[nido_nivel() - 1]; }
+function nido_puntos() { static S = [[[0, 12]], [[0, -69], [0, 84]], [[0, -114], [0, -3], [0, 105]]]; return S[nido_nivel() - 1]; }
 function nido_normalizar(h) {
 	var n = h[$ "nido"];
 	if (!is_struct(n) || !is_numeric(n[$ "x"]) || !is_numeric(n[$ "y"])) { if (n != undefined) variable_struct_remove(h, "nido"); return; }
-	n.radius = global.HABITAT_ENCLOSURE_DEF.radius;
+	n.radius = NIDO_R;
 	if (!is_array(n[$ "slots"])) n.slots = [];
 	var lv = clamp(h[$ "nidoLv"] ?? 1, 1, NIDO_MAX), i;
 	for (i = 0; i < lv; i++) if (i >= array_length(n.slots) || !is_struct(n.slots[i]) || (!is_struct(n.slots[i][$ "pair"]) && !is_struct(n.slots[i][$ "egg"]))) n.slots[i] = 0;
+}
+/// El corral de antes era la mitad de ancho. Al abrir el hábitat, uno ya colocado se queda donde está si cabe; si pisa otro corral, el borde de la
+/// placa o algo plantado, pasa al sitio libre más cercano
+function nido_acomoda() {
+	var h = PF.habitat, n = h[$ "nido"]; if (n == undefined) return;
+	syncHabitatSize();
+	var L = global.HABITAT_RADIUS - NIDO_R - 12, E = h.enclosures, nuevo = n[$ "amplio"] != true, O = nuevo ? array_concat(h.trees, h.crops, h.decors, h.walls) : [], i, j;
+	n.amplio = true;
+	var coste = function(xx, yy, tope, n, E, O) {
+		var c = point_distance(xx, yy, n.x, n.y), i;
+		for (i = 0; i < array_length(E) && c < tope; i++) if (point_distance(xx, yy, E[i].x, E[i].y) < E[i].radius + NIDO_R + 8) c += 1000000;
+		for (i = 0; i < array_length(O) && c < tope; i++) if (point_distance(xx, yy, O[i].x, O[i].y) < NIDO_R + 20) c += 10000;
+		return c;
+	};
+	var bx = clamp(n.x, -L, L), by = clamp(n.y, -L, L), mejor = coste(bx, by, infinity, n, E, O), m = ceil(L / 60);
+	if (mejor >= 10000) for (i = -m; i <= m; i++) for (j = -m; j <= m; j++) {
+		var xx = clamp(i * 60, -L, L), yy = clamp(j * 60, -L, L), c = coste(xx, yy, mejor, n, E, O);
+		if (c < mejor) { mejor = c; bx = xx; by = yy; } }
+	if (bx == n.x && by == n.y) { if (nuevo) hab_save_soon(); return; }
+	n.x = round(bx); n.y = round(by); hab_save_soon(); hab_changed();
+	pushToast("El Corral de Apareamiento creció y se movió a un sitio donde cabe.");
+}
+/// Tamaño de una mascota mientras se aparea: el suyo, salvo que no quepa en su cuna. Devuelve [radio, separación del centro]
+function nido_medida(p) {
+	static LARGO = [220, 165, 130], ANCHO = [440, 350, 310];   // por nivel: lo más que mide una mascota y lo que ocupa la pareja
+	var lv = nido_nivel() - 1, r = min(petVisualSize(getFaunaDef(p.type), p.kin, p.level, p.maxLevel, p.domesticVariant), LARGO[lv] / 3.12);
+	return [r, clamp(ANCHO[lv] / 2 - r * 1.56, r * 1.25, r * 1.56 + 6)];
 }
 function nido_punto(i) { var n = PF.habitat.nido, S = nido_puntos(); return [n.x + S[i][0], n.y + S[i][1]]; }
 function nido_ocupada(k) {
@@ -118,39 +146,44 @@ function corral_fuera(o) {   // nadie ajeno entra en un corral
 function corral_choca(P) {
 	var E = PF.habitat.enclosures, n = PF.habitat[$ "nido"], dy = P.radius * FEET_DY;
 	for (var i = 0; i < array_length(E); i++) solid_out(P, P.radius, { x: E[i].x, y: E[i].y + dy, rx: E[i].radius, ry: E[i].radius }, false);
-	if (n != undefined) solid_out(P, P.radius, { x: n.x + 1, y: n.y + 9 + dy, rx: 113, ry: 108 }, false);
+	if (n != undefined) solid_out(P, P.radius, { x: n.x, y: n.y + 6 + dy, rx: 206, ry: 200 }, false);
 	hab_limit(P, P.radius + 12);
 }
-function corral_apretado(xx, yy) {
-	var E = PF.habitat.enclosures, n = PF.habitat[$ "nido"], R = global.HABITAT_ENCLOSURE_DEF.radius;
+function corral_apretado(xx, yy, R = global.HABITAT_ENCLOSURE_DEF.radius) {
+	var E = PF.habitat.enclosures, n = PF.habitat[$ "nido"];
 	for (var i = 0; i < array_length(E); i++) if (point_distance(xx, yy, E[i].x, E[i].y) < E[i].radius + R + 8) return true;
 	return n != undefined && point_distance(xx, yy, n.x, n.y) < n.radius + R + 8;
 }
 function nido_paso(dt) {
 	static beat = 0;
-	var F = ST.habitatFauna, i, j, n = PF.habitat[$ "nido"], s, p, at;
-	for (i = 0; i < array_length(F); i++) if (!F[i].untamed && !nido_ocupada(F[i].id)) corral_fuera(F[i]);
+	var F = ST.habitatFauna, i, j, n = PF.habitat[$ "nido"], s, p, at, at2, kk;
+	for (i = 0; i < array_length(F); i++) { p = F[i]; if (p.untamed || nido_ocupada(p.id)) continue;
+		if (p[$ "_nido"] == true) {   // acabó de aparearse: recupera su tamaño
+			var full = petVisualSize(getFaunaDef(p.type), p.kin, p.level, p.maxLevel, p.domesticVariant);
+			p.size += (full - p.size) * min(1, dt * 5); if (abs(full - p.size) < .5) { p.size = full; p._nido = false; } }
+		corral_fuera(p); }
 	for (i = 0; i < array_length(ST.habitatParasites); i++) corral_fuera(ST.habitatParasites[i]);
 	if (n == undefined) return;
 	beat -= dt; var late = beat <= 0; if (late) beat = .6;
 	for (i = 0; i < array_length(n.slots); i++) { s = n.slots[i]; if (!is_struct(s) || s[$ "pair"] == undefined || i >= array_length(nido_puntos())) continue;
 		at = nido_punto(i);
-		for (j = 0; j < 2; j++) { p = hab_live(j == 0 ? s.pair.a : s.pair.b); if (p == undefined) continue; p.x = at[0] + (j ? 20 : -20); p.y = at[1]; p.vx = 0; p.vy = 0; p.angle = j ? pi : 0; }
+		for (j = 0; j < 2; j++) { p = hab_live(j == 0 ? s.pair.a : s.pair.b); if (p == undefined) continue; at2 = nido_medida(p); p._nido = true; kk = min(1, dt * 6);
+			p.size += (at2[0] - p.size) * kk; p.x += (at[0] + (j ? at2[1] : -at2[1]) - p.x) * kk; p.y += (at[1] - p.y) * kk; p.vx = 0; p.vy = 0; p.angle = j ? pi : 0; }
 		if (late) hab_heart(at[0], at[1] - 26, "♥", "#ff8fa9", 1);
 		if (epoch_ms() >= s.pair.fin) { n.slots[i] = { egg: { id: "egg_h" + string(epoch_ms()) + "_" + string(i), species: s.pair.type, skills: s.pair.skills, innate: s.pair.innate, wild: s.pair.wild } };
 			saveProfile(); sfx_play("win"); pushToast("¡Hay un huevo en el Corral de Apareamiento! Tócalo para recogerlo."); } }
 }
 /// Clic sobre corrales: cría salvaje encerrada, colocar o abrir el de apareamiento. true = ya está atendido
 function nido_click(wx, wy, tool) {
-	var h = PF.habitat, n = h[$ "nido"], i, R = global.HABITAT_ENCLOSURE_DEF.radius;
+	var h = PF.habitat, n = h[$ "nido"], i, R = NIDO_R;
 	if (tool == "interact" && array_length(ST.habitatParasites) > 0) return false;   // con invasores se dispara
 	if (tool == "interact") { var pen = hab_enclosure_at(wx, wy);
 		for (i = 0; i < array_length(ST.habitatFauna); i++) { var f = ST.habitatFauna[i]; if (!f.untamed) continue;
 			if (dist(wx, wy, f.x, f.y) < f.size + 18 || (pen != undefined && f[$ "penId"] == pen.id)) { ST.tameOff = ""; ST.tameSel = f.id; hab_ctx_close(); sfx_play("tab"); return true; } } }
 	if (tool == "place_nest") {
-		if (corral_apretado(wx, wy)) { pushToast("Los corrales no pueden encimarse. Elige otro sitio."); return true; }
+		if (corral_apretado(wx, wy, R)) { pushToast("Los corrales no pueden encimarse. Elige otro sitio."); return true; }
 		if (habDist(wx, wy) > global.HABITAT_RADIUS - R - 12) { pushToast("Coloca el corral completamente dentro de la Placa de Petri."); return true; }
-		h.nido = { x: round(wx), y: round(wy), radius: R, slots: [] }; nido_normalizar(h); ST.habitatTool = "interact"; saveProfile(); hab_changed(); sfx_play("deposit"); return true;
+		h.nido = { x: round(wx), y: round(wy), radius: R, amplio: true, slots: [] }; nido_normalizar(h); ST.habitatTool = "interact"; saveProfile(); hab_changed(); sfx_play("deposit"); return true;
 	}
 	if (n == undefined || dist(wx, wy, n.x, n.y) >= n.radius) return false;
 	if (tool == "erase") {
@@ -158,24 +191,24 @@ function nido_click(wx, wy, tool) {
 		variable_struct_remove(h, "nido"); saveProfile(); hab_changed(); sfx_play("bounce"); return true;
 	}
 	if (tool != "interact") return false;
-	for (i = 0; i < array_length(nido_puntos()); i++) { var at = nido_punto(i); if (is_struct(n.slots[i]) && n.slots[i][$ "egg"] != undefined && dist(wx, wy, at[0], at[1]) < 30) { nido_recoge(i); return true; } }
+	for (i = 0; i < array_length(nido_puntos()); i++) { var at = nido_punto(i); if (is_struct(n.slots[i]) && n.slots[i][$ "egg"] != undefined && dist(wx, wy, at[0], at[1]) < 46) { nido_recoge(i); return true; } }
 	hab_ctx_close(); hab_win("breed"); return true;
 }
 function nido_sq(xx, yy, s, col) { fill_r(round(xx / 3) * 3, round(yy / 3) * 3, s, s, col); }
 function nido_dibujar(n) {
 	var lv = nido_nivel(), tm = ST.timeElapsed, i, k, S = nido_puntos();
-	if (lv >= 3) for (i = 0; i < 40; i++) { var a = i / 40 * TAU;   // cilios que ondean
-		for (k = 0; k < 4; k++) { var b = a + sin(tm * 3 + i * .8) * .02 * k, r = 105 + k * 5; nido_sq(n.x + cos(b) * r, n.y + sin(b) * r * .92, 4, k == 3 ? "#ffd45e" : "#bd6fd6"); } }
-	cv_draw_sprite(spr_hab_corral_amor, lv - 1, n.x - 126, n.y - 126, 252, 252);
+	if (lv >= 3) for (i = 0; i < 64; i++) { var a = i / 64 * TAU;   // cilios que ondean
+		for (k = 0; k < 4; k++) { var b = a + sin(tm * 3 + i * .8) * .02 * k, r = 224 + k * 5; nido_sq(n.x + cos(b) * r, n.y + sin(b) * r * .92, 4, k == 3 ? "#ffd45e" : "#bd6fd6"); } }
+	cv_draw_sprite(spr_hab_corral_amor, lv - 1, n.x - 252, n.y - 252, 504, 504);
 	for (i = 0; i < array_length(S); i++) { var s = n.slots[i]; if (!is_struct(s)) continue;
 		var ax = n.x + S[i][0], ay = n.y + S[i][1], egg = s[$ "egg"];
 		for (k = 1; k < 9; k++) { var t = k / 9, lit = egg == undefined && ((floor(tm * 10) - k) mod 9) == 0;   // huso mitótico: del núcleo a la vesícula
-			nido_sq(n.x + (ax - n.x) * t + sin(t * pi) * (ax < n.x ? -10 : 10), n.y - 45 + (ay - n.y + 45) * t, lit ? 6 : 3, lit ? "#ffffff" : "#8fe9c6"); }
+			nido_sq(n.x + sin(t * pi) * ((i & 1) ? -30 - i * 14 : 30 + i * 14), n.y - 170 + (ay - n.y + 170) * t, lit ? 6 : 3, lit ? "#ffffff" : "#8fe9c6"); }
 		if (egg == undefined) continue;
 		var ey = ay - 8 + round(sin(tm * 3 + i) * 2), df = getFaunaDef(egg.species);
-		huevo_dibujar(egg.species, !egg.wild, ax, ey, 34, df.color, df.accent);
-		nido_sq(ax + 14, ey - 18 + sin(tm * 6) * 3, 3, "#fff6c4"); nido_sq(ax - 18, ey - 6, 3, "#fff6c4"); }
-	ui_text_sh("APAREAMIENTO NV." + string(lv), n.x, n.y - 126, "#f4c9fb", 8, "center");
+		huevo_dibujar(egg.species, !egg.wild, ax, ey, 48, df.color, df.accent);
+		nido_sq(ax + 21, ey - 24 + sin(tm * 6) * 3, 3, "#fff6c4"); nido_sq(ax - 27, ey - 9, 3, "#fff6c4"); }
+	ui_text_sh("APAREAMIENTO NV." + string(lv), n.x, n.y - 246, "#f4c9fb", 8, "center");
 }
 
 // =====================================================================================

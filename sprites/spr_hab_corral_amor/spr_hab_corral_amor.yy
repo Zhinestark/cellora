@@ -2,9 +2,9 @@
   "$GMSprite":"v2",
   "%Name":"spr_hab_corral_amor",
   "bboxMode":0,
-  "bbox_bottom":83,
+  "bbox_bottom":167,
   "bbox_left":0,
-  "bbox_right":83,
+  "bbox_right":167,
   "bbox_top":0,
   "collisionKind":1,
   "collisionTolerance":0,
@@ -18,7 +18,7 @@
   ],
   "gridX":0,
   "gridY":0,
-  "height":84,
+  "height":168,
   "HTile":false,
   "layers":[
     {"$GMImageLayer":"","%Name":"6313ed36-650e-4c4e-ac53-dbde1afa9bb5","blendMode":0,"displayName":"default","isLocked":false,"name":"6313ed36-650e-4c4e-ac53-dbde1afa9bb5","opacity":100.0,"resourceType":"GMImageLayer","resourceVersion":"2.0","visible":true,},
@@ -84,5 +84,5 @@
   },
   "type":0,
   "VTile":false,
-  "width":84,
+  "width":168,
 }

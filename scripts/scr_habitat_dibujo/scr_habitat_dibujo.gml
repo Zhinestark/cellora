@@ -279,7 +279,9 @@ function hab_depth(e, r, hab) {
 }
 function hab_hop_begin(e, foot, hab) { var hp = hopOf(e, hab); cv_save(); cv_translate(e.x, foot - hp.z); cv_scale(hp.sx, hp.sy); cv_translate(-e.x, -foot); }
 function hab_pet_draw(f, i) {
+	if (f[$ "_nido"] == true) hab_oval("rgba(0,4,12,.42)", f.x, f.y + f.size * .9, f.size * 1.1, f.size * .32);   // su sombra sobre el corral
 	hab_pet_cuerpo(f, i + 1);
+	if (f[$ "_nido"] == true) return;   // apareándose no lleva rótulo: se encimaban
 	var rl = global.PET_ROLES[$ f.role] ?? global.PET_ROLES.defender, stg = petStage(f.level, f.maxLevel).name, lv = " Nv." + string(f.level) + "/" + string(f.maxLevel);
 	px_text(f.untamed ? "SALVAJE · " + stg + lv + " · INTENTOS " + string(f.tameAttemptsLeft) + "/5" : "[" + rl.tag + "] " + stg + lv, round(f.x), round(f.y - f.size - 12), f.untamed ? "#ff576d" : rl.color, 7, 1);
 	if (f.hp < f.maxHp || f.untamed) {
@@ -364,7 +366,7 @@ function hab_scene(vw, vh) {
 	for (i = 0; i < array_length(M); i++) { o = M[i]; if (!hab_behind_adult(o) && !(o != P && o[$ "untamed"] != undefined && parc_tipo(o.x, o.y + o.size * .35) > 1)) { var sr = o[$ "radius"] ?? o.size; hab_oval("rgba(0,4,12,.42)", o.x, o.y + sr * 1.55, sr * 0.8, sr * 0.26); } }
 	hab_wake(M);
 	for (i = 0; i < array_length(h.decors); i++) { o = h.decors[i]; if (hab_seen(o.x, o.y, 140)) { var dh = global.DECOR_HEIGHT[$ o.type]; array_push(Q, { k: 0, o: o, y: o.y + 7, half: 34, tall: is_array(dh) ? dh[0] : 85 }); } }
-	if (h[$ "nido"] != undefined && hab_seen(h.nido.x, h.nido.y, 220)) array_push(Q, { k: 10, o: h.nido, y: h.nido.y - 20, half: 0, tall: 0 });
+	if (h[$ "nido"] != undefined && hab_seen(h.nido.x, h.nido.y, 300)) array_push(Q, { k: 10, o: h.nido, y: h.nido.y - 200, half: 0, tall: 0 });
 	for (i = 0; i < array_length(h.enclosures); i++) { o = h.enclosures[i]; if (hab_seen(o.x, o.y, o.radius + 50)) array_push(Q, { k: 1, o: o, y: o.y - 20, half: 0, tall: 0 }); }
 	for (i = 0; i < array_length(h.walls); i++) { o = h.walls[i]; if (hab_seen(o.x, o.y, 50)) array_push(Q, { k: 3, o: o, y: o.y + 7, half: 19, tall: 34 }); }
 	for (i = 0; i < array_length(ST.habitatFood); i++) { o = ST.habitatFood[i]; if (hab_seen(o.x, o.y, 20)) array_push(Q, { k: 4, o: o, y: o.y + 6, half: 0, tall: 0 }); }
@@ -394,7 +396,7 @@ function hab_scene(vw, vh) {
 	// fantasma de colocación
 	var tool = ST.habitatTool;
 	if (tool != "interact" && tool != "grass") {
-		var wx = hab_wx(ST.mouse.x), wy = hab_wy(ST.mouse.y), gr = (tool == "place_enclosure" || tool == "place_nest") ? global.HABITAT_ENCLOSURE_DEF.radius : 24;
+		var wx = hab_wx(ST.mouse.x), wy = hab_wy(ST.mouse.y), gr = tool == "place_nest" ? NIDO_R : (tool == "place_enclosure" ? global.HABITAT_ENCLOSURE_DEF.radius : 24);
 		cv_stroke_style((tool != "erase" && habDist(wx, wy) <= R - gr - 12) ? "#4ddb8f" : "#ff576d"); cv_line_width(3); cv_line_dash([8, 6]);
 		cv_begin(); if (tool == "place_enclosure" || tool == "place_nest") cv_arc(wx, wy, gr, 0, TAU); else cv_rect(habSnap(wx) - 20, habSnap(wy) - 20, 40, 40);
 		cv_stroke(); cv_line_dash([]);
