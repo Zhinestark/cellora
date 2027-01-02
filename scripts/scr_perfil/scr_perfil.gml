@@ -166,26 +166,13 @@ function normalizeFaunaEntry(f) {
 }
 
 function loadProfile() {
-	var raw = archivo_leer_texto(PERFIL_ARCHIVO);
-	if (raw != "") {
-		try { return perfil_normalizar(json_parse(raw)); }
-		catch (e) {
-			var bk = archivo_leer_texto(PERFIL_COPIA);
-			if (bk != "") { try { return perfil_normalizar(json_parse(bk)); } catch (e2) {} }
-		}
-	}
-	return perfil_normalizar(defaultProfile());
+	return perfil_normalizar(guard_cargar() ?? defaultProfile());
 }
 
 function saveProfile() {
 	commitLook();
 	if (variable_global_exists("selftest") && global.selftest >= 0) return;   // la prueba automática no toca la partida guardada
-	var raw = json_stringify(global.profile);
-	if (file_exists(PERFIL_ARCHIVO)) {
-		var cur = archivo_leer_texto(PERFIL_ARCHIVO);
-		try { json_parse(cur); archivo_guardar_texto(PERFIL_COPIA, cur); } catch (e) {}
-	}
-	archivo_guardar_texto(PERFIL_ARCHIVO, raw);
+	guard_guardar(json_stringify(global.profile));   // firma, copia anterior y copias fechadas
 }
 
 function addLabXp(amount) {
@@ -242,6 +229,7 @@ function commitLook() {
 	variable_struct_remove(l, "race"); variable_struct_remove(l, "role");
 	global.profile.looks[$ c.race] = l;
 	global.profile.lookRace = c.race;
+	global.profile.rol = c.role;
 }
 function fixLookForRace(race) {
 	race = cosRace(race);
@@ -259,6 +247,7 @@ function applyLook(race) {
 	var st = sget(global.profile.looks, race, {});
 	var c = global.state.custom;
 	var b = look_copy(global.LOOK_BASE);
+	b.role = c.role;   // cambiar de personaje no cambia el rol
 	struct_merge(c, b);
 	struct_merge(c, st);
 	c.morph = struct_merge(look_copy(global.LOOK_BASE).morph, sget(st, "morph", {}));

@@ -59,15 +59,16 @@ function atlas_pintar(e, xx, yy, k) {
 }
 
 /// stampPixel(key, r, angle, time, fn, data): fn(tt, data) dibuja la criatura centrada en (ox,oy) con radio r
-function stampPixel(key, r, angle, time, fn, data, fine = false, ox = 0, oy = 0) {
-	var px = fine ? 1 : max(2, round(r / 16));   // fine: píxel de 1 unidad para piezas pequeñas
-	var frame = floor(time * 8) mod 8;
-	if (frame < 0) frame += 8;
+function stampPixel(key, r, angle, time, fn, data, fine = false, ox = 0, oy = 0, hd = false) {
+	var px = fine ? 1 : (hd ? 2 : max(2, round(r / 16)));   // fine: píxel de 1 unidad para piezas pequeñas · hd: píxel de 2 y 12 cuadros (lobby)
+	if (hd) key += "|hd";
+	var nf = hd ? 12 : 8, frame = floor(time * nf / (hd ? 1.048 : 1)) mod nf;
+	if (frame < 0) frame += nf;
 	var stp = ((round((angle ?? 0) / TAU * 24) mod 24) + 24) mod 24, idx = frame * 24 + stp;
 	var recKey = key + "|" + string(r), rec = global.PIXEL_REC[? recKey], e = undefined;
 	if (rec == undefined) {
 		if (ds_map_size(global.PIXEL_REC) > 800) { var V = ds_map_keys_to_array(global.PIXEL_REC); for (var q = 0; q < array_length(V); q++) if (global.PIXEL_REC[? V[q]].num == 0) ds_map_delete(global.PIXEL_REC, V[q]); }
-		rec = { e: array_create(192, undefined), last: undefined, num: 0 };
+		rec = { e: array_create(nf * 24, undefined), last: undefined, num: 0 };
 		global.PIXEL_REC[? recKey] = rec;
 	} else e = rec.e[idx];
 	if (e == undefined) {
@@ -82,7 +83,7 @@ function stampPixel(key, r, angle, time, fn, data, fine = false, ox = 0, oy = 0)
 			cv_translate(N / 2, N / 2);
 			cv_scale(1 / px, 1 / px);
 			cv_rotate(stp / 24 * TAU);
-			fn(frame * 0.131, data);
+			fn(frame * 1.048 / nf, data);
 			cv_target_pop();
 			if (array_length(global.PIXEL_ALL) >= (global.IS_TOUCH ? 1000 : 3000)) pixel_evict(global.IS_TOUCH ? 200 : 400);
 			e = atlas_hueco(N);

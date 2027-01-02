@@ -91,9 +91,9 @@ function reset_btn_draw(X, Y, W, H) {
 	var on = global.reset_t >= 0 && current_time - global.reset_t < 4000;
 	if (!on) global.reset_t = -1;
 	var hv = ui_btn(X, Y, W, H, "lab:reset");
-	cr_rrect(X, Y, W, H, 8, "#2b0710"); cr_rrect(X + 3, Y + 3, W - 6, H - 6, 6, hv ? mixHex(on ? "#d12b3f" : "#7a1e2c", "#ffffff", 0.12) : (on ? "#d12b3f" : "#7a1e2c"));
-	if (on) { cr_plain("¿SEGURO?", X + W / 2, Y + 11, "#ffffff", 6, "center", "middle", "crs"); cr_plain("TOCA OTRA VEZ", X + W / 2, Y + 23, "#ffffff", 6, "center", "middle", "crs"); }
-	else cr_plain("REINICIAR TODO", X + W / 2, Y + H / 2, "#ffffff", 7, "center", "middle", "crs", W - 10);
+	cr_plano(X, Y, W, H, hv ? mixHex(on ? "#d12b3f" : "#7c1f30", "#ffffff", 0.12) : (on ? "#d12b3f" : "#7c1f30"));
+	if (on) { cr_plain("¿SEGURO?", X + W / 2, Y + 12, "#ffffff", 9, "center", "middle", "lob"); cr_plain("TOCA OTRA VEZ", X + W / 2, Y + 23, "#ffffff", 9, "center", "middle", "lob"); }
+	else cr_plain("REINICIAR TODO", X + W / 2, Y + H / 2, "#ffffff", 12, "center", "middle", "lob", W - 14);
 }
 function reset_btn_press() {
 	if (global.reset_t < 0) { global.reset_t = current_time; return; }

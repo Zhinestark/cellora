@@ -67,7 +67,7 @@ function suelo_bocas(S, C, A) {
 function suelo_u(n) { return shader_get_uniform(sh_colonia, n); }
 function suelo_hornear(S, A) {
 	var r = S.team == "enemy", losa = r ? spr_ing_losa_r : spr_ing_losa_a, dato = r ? spr_ing_losa_dato_r : spr_ing_losa_dato_a, pz = r ? spr_ing_piedras_r : spr_ing_piedras_a, np = sprite_get_width(pz) div 16;
-	var ox = floor((S.x - S.rx - 60) / 2), oy = floor((S.y - S.up - 50) / 2), w = ceil(S.rx + 60), h = ceil((S.up + S.down + 100) / 2), wm = matrix_get(matrix_world), i, k;
+	var su = S[$ "sueltas"] ?? false, ox = floor((S.x - S.rx - (su ? 90 : 60)) / 2), oy = floor((S.y - S.up - (su ? 80 : 50)) / 2), w = ceil(S.rx + (su ? 90 : 60)), h = ceil((S.up + S.down + (su ? 160 : 100)) / 2), wm = matrix_get(matrix_world), i, k;
 	if (surface_exists(S.sf) && (surface_get_width(S.sf) != w || surface_get_height(S.sf) != h)) surface_free(S.sf);
 	if (!surface_exists(S.sf)) S.sf = surface_create(w, h);
 	S.ox = ox; S.oy = oy;
@@ -86,6 +86,9 @@ function suelo_hornear(S, A) {
 	shader_reset();
 	gpu_set_blendenable(true);
 	gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_one, bm_inv_src_alpha);
+	if (su) for (k = 0; k * 8 < h; k++) for (i = 0; i * 10 < w; i++) {   // piedras sueltas alrededor
+		var sx = i * 10 + (k mod 2) * 5 + esc_h2(i, k, 1) * 4 - 2, sy = k * 8 + esc_h2(i, k, 2) * 3 - 1.5, se = suelo_borde(S, (ox + sx) * 2, (oy + sy) * 2) / 1.05;
+		if (se > .95 && se < 1.22 && esc_h2(i, k, 3) < (1.22 - se)) draw_sprite_part_ext(pz, 0, floor(esc_h2(i, k, 4) * np) * 16, 0, 16, 16, round(sx) - 8, round(sy) - 8, 1, 1, make_color_rgb(98, 62, 76), 1); }
 	for (k = 0; k < array_length(A); k++) { var o = A[k], cx = o.x / 2 - ox, cy = o.y / 2 - oy, rx = o.r / 2, ry = rx * .55, n = round(rx * .55), cs = make_color_rgb(19, 8, 17);   // sombra y piedras amontonadas
 		draw_set_alpha(.55); draw_ellipse_color(cx - rx, cy - ry, cx + rx, cy + ry, cs, cs, false); draw_set_alpha(1);
 		for (i = 0; i < n; i++) { var a = (i + esc_h2(k, i, 5) * .6) / n * TAU, q = .95 + esc_h2(k, i, 6) * .3;

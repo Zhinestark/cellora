@@ -173,7 +173,7 @@ function tut_draw(vw, vh) {
 			ui_text(KS[k], kx + ws[k] / 2, ky + oy + 18, dn ? "#281b04" : "#ffffff", 9.6, "center", "ps2p", "middle"); kx += ws[k] + 5; }
 	}
 	// tarjeta mínima
-	var CW = min(360, floor(vw * 0.36)), X = vw - 12 - CW, Y = 256, L = ui_wrap(s.t, "ps2p", 12.8, CW - 26), nl = array_length(L), HL = lost ? ui_wrap(s.hint, "ps2p", 7.4, CW - 46) : [], nh = array_length(HL);
+	var CW = min(360, floor(vw * 0.36)), X = global.IS_TOUCH ? round(vw / 2 - CW / 2) : vw - 12 - CW, Y = global.IS_TOUCH ? 100 : 150, L = ui_wrap(s.t, "ps2p", 12.8, CW - 26), nl = array_length(L), HL = lost ? ui_wrap(s.hint, "ps2p", 7.4, CW - 46) : [], nh = array_length(HL);
 	var H = 22 + nl * 19 + 6 + 20 + (nh > 0 ? nh * 12.5 + 22 : 0);
 	fill_r(X, Y + 4, CW, H, "rgba(0,0,0,.5)"); fill_r(X, Y, CW, H, col); fill_r(X + 3, Y + 3, CW - 6, H - 6, "#1a0b2e");
 	if (current_time - (T[$ "t_in"] ?? 0) < 200) fill_r(X + 3, Y + 3, CW - 6, H - 6, "rgba(255,255,255,.18)");

@@ -2,15 +2,15 @@
 /// Cada artículo es { id, g, key, name, desc, p, cur, cat, r }. g = race | cos | crop | food | theme | grass | block | tree | decor | egg | infector | enclosure.
 /// Se compra con el mismo saldo y va al mismo inventario que usa el hábitat.
 
-global.shop_secs = [];   // el Taller dibuja secciones aunque no se haya abierto la tienda
+global.shop_secs = [];
 global.LAB_HUBS = [
 	{ id: "play", label: "JUGAR", spr: "spr_ui_play", tabs: [["play", "JUGAR"], ["squad", "ESCUADRÓN"]] },
-	{ id: "char", label: "PERSONAJES", spr: "spr_ui_char", tabs: [["races", "PERSONAJES"], ["char", "ROL Y NIVEL"], ["locker", "COSMÉTICOS"], ["coll", "MI COLECCIÓN"], ["craft", "TALLER"]] },
+	{ id: "char", label: "PERSONAJES", spr: "spr_ui_char", tabs: [["races", "PERSONAJES"], ["locker", "COSMÉTICOS"], ["coll", "MI COLECCIÓN"], ["craft", "TALLER"]] },
 	{ id: "deco", label: "HÁBITAT", spr: "spr_cur_habitat", tabs: [["deco", "DECORAR"], ["pets", "CRIATURAS"]] },
 	{ id: "shop", label: "TIENDA", spr: "spr_ui_shop", tabs: [["shop", "COFRES"], ["bank", "NÚCLEOS Y ADN"]] },
 	{ id: "quests", label: "PREMIOS", spr: "spr_ui_quest", tabs: [["quests", "PREMIOS"]] }
 ];
-global.gal = { f: { races: "todas", deco: "crop", pets: "egg", coll: "todo" }, L: undefined, huerto: undefined };
+global.gal = { f: { races: "todas", deco: "crop", pets: "egg", coll: "todo" }, L: undefined, huerto: undefined, ir: undefined };
 #macro GAL_ARBOL 250
 
 function lab_hub_de(tab) { for (var i = 0; i < array_length(global.LAB_HUBS); i++) { var T = global.LAB_HUBS[i].tabs; for (var j = 0; j < array_length(T); j++) if (T[j][0] == tab) return i; } return 0; }
@@ -21,9 +21,9 @@ function gal_lista() {
 	if (G.L != undefined) return G.L;
 	var O = [];
 	L = lab_race_all();
-	for (i = 0; i < array_length(L); i++) { it = global.RACES[$ L[i]]; array_push(O, { id: "r_" + it.id, g: "race", key: it.id, name: it.name, desc: it.species + " · " + it.skillName, p: 0, cur: "", cat: "PERSONAJE", r: "" }); }
+	for (i = 0; i < array_length(L); i++) { it = global.RACES[$ L[i]]; array_push(O, { id: "r_" + it.id, g: "race", key: it.id, name: it.name, desc: it.species + " · " + (it[$ "shortSkill"] ?? it.skillName), p: 0, cur: "", cat: "PERSONAJE", r: "" }); }
 	var NC = { eyes: "Ojos", mouths: "Boca", hats: "Accesorio", patterns: "Patrón", trails: "Estela", morphs: "Morfología" }, KC = ["eyes", "mouths", "hats", "patterns", "morphs", "trails"];
-	for (var c = 0; c < 6; c++) { L = lab_cat_list(KC[c]); for (i = 0; i < array_length(L); i++) if (L[i].id != "none") array_push(O, { id: "k_" + KC[c] + "_" + L[i].id, g: "cos", key: L[i].id, name: L[i].name, desc: NC[$ KC[c]], p: 0, cur: "", cat: KC[c], r: L[i].rarity }); }
+	for (var c = 0; c < 6; c++) { L = lab_cat_list(KC[c]); for (i = 0; i < array_length(L); i++) if (L[i].id != "none") array_push(O, { id: "k_" + KC[c] + "_" + L[i].id, g: "cos", key: L[i].id, name: L[i].name, tit: tr(NC[$ KC[c]]) + ": " + tr(L[i].name), desc: NC[$ KC[c]], p: 0, cur: "", cat: KC[c], r: L[i].rarity }); }
 	L = global.HABITAT_CROPS_CATALOG;
 	for (i = 0; i < array_length(L); i++) { it = L[i]; var q = gal_quien(it.id);
 		array_push(O, { id: "c_" + it.id, g: "crop", key: it.id, name: it.name, desc: "Crece en " + string(round(it.growSec / 60)) + " min", nota: q, p: it.cost, cur: "dna", cat: "CULTIVO", r: "" });
@@ -38,6 +38,10 @@ function gal_lista() {
 	for (i = 0; i < array_length(L); i++) array_push(O, { id: "d_" + L[i].id, g: "decor", key: L[i].id, name: L[i].name, desc: L[i].desc, p: L[i].cost, cur: "dna", cat: "DECORACIÓN", r: "" });
 	L = global.SHOP_CONSUMABLES_CATALOG;
 	for (i = 0; i < array_length(L); i++) { it = L[i]; array_push(O, { id: "s_" + it.id, g: it.kind, key: it.id, name: it.name, desc: it.desc, p: it.cost, cur: it.costType, cat: it.kind == "egg" ? "HUEVO" : "OBJETO", r: it.rarity }); }
+	L = global.EXTRA_PALETTES;
+	for (i = 0; i < array_length(L); i++) array_push(O, { id: "p_" + L[i].id, g: "pal", key: L[i].id, name: L[i].label, desc: "Color de la membrana. Gratis para todos los personajes.", p: 0, cur: "", cat: "COLOR", r: "" });
+	L = shopCats();
+	for (i = 0; i < array_length(L); i++) for (var t = 0; t < 3; t++) { var rr = global.SHOP_TIERS[t], ct = global.CH_TIERS[rr]; array_push(O, { id: "x_" + L[i].id + "_" + string(rr), g: "chest", key: L[i].id + ":" + string(rr), name: "Cofre " + global.CHEST_LBL[rr] + " · " + L[i].label, desc: L[i].desc, p: ct.cost, cur: ct.ptype, cat: L[i].id, r: global.RAR[rr] }); }
 	G.L = O;
 	return O;
 }
@@ -88,7 +92,6 @@ function gal_hay(it) {
 }
 function gal_deseos() { if (!is_struct(PF[$ "wish"])) PF.wish = {}; return PF.wish; }
 function gal_desea(iid) { return gal_deseos()[$ iid] ?? false; }
-function gal_nombre(it) { return it.name; }
 function gal_compra(it) {
 	if (it.p <= 0 && !gal_unico(it)) return;
 	if (gal_unico(it) && gal_hay(it) > 0) { pushToast("Ya lo tienes"); return; }
@@ -114,12 +117,25 @@ function gal_compra(it) {
 function gal_mira(it) {   // aspecto de la célula que enseña un personaje o un cosmético
 	var lk = look_copy(lookOf(it.g == "race" ? it.key : ST.custom.race));
 	if (it.g == "cos") switch (it.cat) { case "eyes": lk.eyeStyle = it.key; break; case "mouths": lk.mouthStyle = it.key; break; case "hats": lk.hatStyle = it.key; break; case "patterns": lk.pattern = it.key; break; case "morphs": lk.morph[$ it.key] = true; break; case "trails": lk.trail = it.key; break; }
+	if (it.g == "pal") { lk.colorId = it.key; lk.pattern = "solid"; }
 	return lk;
+}
+/// Célula de una tarjeta: respira y parpadea mirando al frente; la elegida mira al puntero, como en JUGAR. Con estela, nada hacia la derecha
+function gal_celula(cx, cy, r, lk, estela, elegida = false) {
+	var i = cx * .013 + cy * .004 * (r > 40), t = current_time / 1000, x0 = cx, y0 = round((cy + sin(t * 2 + i) * r * .13) / 2) * 2;
+	lk.morph.halo = false;
+	if (estela) {
+		var T = arr_find_by(global.TRAILS_CATALOG, "id", lk.trail); x0 = round(cx + r * .93);
+		if (T != undefined) for (var k = 0; k < 4; k++) { var p = frac(t * .9 + k / 4); cv_alpha(1 - p * .75); drawTrailShape(T.id, x0 - r - p * r * 2.3, y0 + sin(p * 9 - t * 6) * 4, r * .6 * (1 - p * .35), T.color); }
+		cv_alpha(1);
+	}
+	drawPolishedPixelCell(x0, y0, r, lk, elegida ? -degtorad(point_direction(x0, y0, ST.mouse.x, ST.mouse.y)) : 0, t + i * .37, { frente: !elegida && !estela, anim: { bobPhase: 0, hitFlash: 0, isBlinking: ((t + i * 1.3) mod 3.4) < .14 } });
 }
 function gal_icono(it, cx, cy, S) {
 	var f = (current_time div 120) mod 12, d = gal_def(it), k;
 	switch (it.g) {
-		case "race": case "cos": lab_mini_cell(cx, cy, S, gal_mira(it), it.g == "cos" && it.cat == "trails"); break;
+		case "race": case "cos": case "pal": gal_celula(cx, cy, S / 96 * 30, gal_mira(it), it.g == "cos" && it.cat == "trails", gal_uso(it)); break;
+		case "chest": chest_draw(cx, cy - 4 + sin(current_time / 500 + cx) * 3, 6, it.cat, rIdx(it.r), 0, 1, S * .69); break;
 		case "crop": k = max(1, floor(S / 40)); com_parte(spr_com_semilla, comida_idx(it.key), f * 40, 0, 40, 40, round(cx - 20 * k), round(cy - 27 * k), k); break;
 		case "food": k = max(1, floor(S / 40)); com_parte(spr_com_paquete, comida_idx(it.key), f * 40, 0, 40, 40, round(cx - 20 * k), round(cy - 20 * k), k); break;
 		case "theme": theme_icon_draw(d, cx - S * .42, cy - S * .42, floor(S * .84 / 16) * 16); break;
@@ -146,120 +162,230 @@ function gal_bloque(kk, cx, cy, k) {
 	if (kk == "bio") for (i = 0; i < 4; i++) R(X, Y, k, c[4], 9 + i * 9, 10 + (i * 7) mod 11, 2, 2);
 }
 
-// ---------- pestañas del apartado y filtros ----------
-function hub_tabs(X, Y, W, H, tabs, actual) {
-	var n = array_length(tabs), g = 6, bw = (W - (n - 1) * g) / n;
-	for (var i = 0; i < n; i++) {
-		var xx = round(X + i * (bw + g)), w = floor(bw), on = tabs[i][0] == actual, hv = ui_btn(xx, Y, w, H, "lab:tab:" + tabs[i][0]);
-		ui_mark("tab_" + tabs[i][0], xx, Y, w, H);
-		cr_rrect(xx, Y, w, H, 8, on ? "#7dffc4" : "#4b3380"); if (!on) cr_rrect(xx + 2, Y + 2, w - 4, H - 4, 6, hv ? "#3f2670" : "#2f1c52");
-		cr_plain(tabs[i][1], xx + w / 2, Y + H / 2, on ? "#14301f" : "#e9dcff", 13, "center", "middle", "lilita", w - 8);
+// ---------- página con título, filtros y tarjetas (diseño de la 1.9.184) ----------
+/// Dibujo fijo y opaco guardado como sprite: fn(w, h) lo pinta una sola vez
+function ui_hoja(key, xx, yy, w, h, fn) {
+	static H = {}; static n = 0;
+	w = max(1, round(w)); h = max(1, round(h));
+	var k = key + "|" + string(w) + "|" + string(h), s = H[$ k];
+	if (s == undefined) {
+		if (n >= 24) { var K = struct_get_names(H); for (var i = 0; i < array_length(K); i++) sprite_delete(H[$ K[i]]); H = {}; n = 0; }
+		var C = cv_canvas(w, h); cv_target_push(C, true); fn(w, h); cv_target_pop();
+		s = sprite_create_from_surface(C.surf, 0, 0, w, h, false, false, 0, 0); surface_free(C.surf);
+		H[$ k] = s; n++;
 	}
+	cv_draw_sprite(s, 0, round(xx), round(yy), w, h);
+}
+function hub_tabs(X, Y, W, tabs, actual) {
+	fill_r(X, Y, W, 56, "#24133f"); fill_r(X, Y + 56, W, 3, "#140a24");
+	var n = array_length(tabs), g = 6, bw = (W - 28 - (n - 1) * g) / n;
+	for (var i = 0; i < n; i++) {
+		var xx = round(X + 14 + i * (bw + g)), w = round(X + 14 + i * (bw + g) + bw) - xx, on = tabs[i][0] == actual, hv = ui_btn(xx, Y + 8, w, 40, "lab:tab:" + tabs[i][0]);
+		ui_mark("tab_" + tabs[i][0], xx, Y + 8, w, 40);
+		cr_rrect(xx, Y + 8, w, 40, 4, on ? "#7dffc4" : "#4b3380"); if (!on) cr_rrect(xx + 2, Y + 10, w - 4, 36, 2, hv ? "#3f2670" : "#2f1c52");
+		cr_plain(tabs[i][1], xx + w / 2, Y + 28, on ? "#14301f" : "#e9dcff", 11, "center", "middle", "silk", w - 8);
+	}
+}
+/// Empieza una página que se desliza; devuelve la y donde se dibuja
+function pag_abre(key, X, Y, W, H) { ui_clip_begin(X - 14, Y, W + 28, H); return Y - ui_scroll_get(key); }
+function pag_cierra(key, X, Y, W, H, fin) { ui_clip_end(); ui_scroll_update(key, X, Y, W + 14, H, fin - (Y - ui_scroll_get(key)) + 14); }
+/// Título, explicación y etiqueta de la derecha. Devuelve la altura usada
+function pag_cab(X, Y, W, titulo, sub, tag = "") {
+	cr_plain(titulo, X + 1, Y + 27, "#e8edf2", 20, "left", "middle", "silkb", W);
+	var tw = 0;
+	if (tag != "") { cv_font("silk", 9); tw = cv_measure_text(tr(tag)) + 14; cr_rrect(X + W - tw, Y + 48, tw, 21, 4, "#4a346f"); cr_rrect(X + W - tw + 1, Y + 49, tw - 2, 19, 3, "#3a1f66"); cr_plain(tag, X + W - tw / 2, Y + 58, "#9edbd1", 9, "center", "middle", "silk"); tw += 16; }
+	var L = ui_wrap(sub, "silk", 12, W - tw);
+	for (var i = 0; i < array_length(L); i++) cr_plain(L[i], X, Y + 60 + i * 17, "#b091df", 12, "left", "middle", "silk");
+	return 69 + array_length(L) * 17;
 }
 /// Fila de filtros; pasa de línea si no caben. Devuelve la altura usada
-function gal_filtros(X, Y, W, F, k) {
+function pag_filtros(X, Y, W, F, actual, act) {
 	var xx = X, yy = Y;
 	for (var i = 0; i < array_length(F); i++) {
-		cv_font("lilita", 12); var w = cv_measure_text(tr(F[i][1])) + 24, on = global.gal.f[$ k] == F[i][0];
-		if (xx + w > X + W && xx > X) { xx = X; yy += 36; }
-		var hv = ui_btn(xx, yy, w, 30, "gal:f:" + k + ":" + F[i][0]);
-		cr_rrect(xx, yy, w, 30, 8, on ? "#ffd45e" : "#4b3380"); cr_rrect(xx + 2, yy + 2, w - 4, 26, 6, on ? "#3a2a08" : (hv ? "#3f2670" : "#24133f"));
-		cr_plain(F[i][1], xx + w / 2, yy + 15, on ? "#ffd45e" : "#e9dcff", 12, "center", "middle", "lilita");
-		xx += w + 6;
+		cv_font("silk", 11); var w = ceil(cv_measure_text(tr(F[i][1]))) + 24, on = actual == F[i][0];
+		if (xx + w > X + W && xx > X) { xx = X; yy += 38; }
+		var hv = ui_btn(xx, yy, w, 31, act + F[i][0]);
+		cr_rrect(xx, yy, w, 31, 4, on ? "#ffd45e" : "#43307a"); cr_rrect(xx + 1, yy + 1, w - 2, 29, 3, on ? "#3a3428" : (hv ? "#43307a" : "#311f4f"));
+		cr_plain(F[i][1], xx + w / 2, yy + 15, on ? "#f0d58f" : "#e8edf2", 11, "center", "middle", "silk");
+		xx += w + 7;
 	}
-	return yy + 38 - Y;
+	return yy + 45 - Y;
 }
-/// Rejilla con desplazamiento. arriba(X, Y, W) dibuja algo antes de las tarjetas y devuelve su altura
-function gal_rejilla(key, L, X, Y, W, H, arriba = undefined) {
-	var sc = ui_scroll_get(key), cw = W - 14, gap = 12, cols = max(2, floor((cw + gap) / 232)), w = floor((cw - (cols - 1) * gap) / cols), h = 252, n = array_length(L);
-	ui_clip_begin(X - 2, Y, W + 4, H);
-	var y0 = Y + 4 - sc, a = arriba != undefined ? arriba(X, y0, cw) : 0;
-	for (var i = 0; i < n; i++) { var cx = X + (i mod cols) * (w + gap), cy = y0 + a + (i div cols) * (h + gap); if (cy > Y + H || cy + h < Y) continue; gal_carta(L[i], cx, cy, w, h); }
-	if (n == 0) cr_plain("No hay elementos aquí todavía.", X + cw / 2, y0 + a + 40, "#c5b4ec", 14, "center", "middle", "lilita");
-	ui_clip_end();
-	ui_scroll_update(key, X, Y, W, H, a + ceil(n / cols) * (h + gap) + 10);
+/// Aviso con raya azul a la izquierda. Devuelve la altura usada
+function pag_aviso(X, Y, W, texto) {
+	var L = ui_wrap(texto, "silk", 11, W - 27), h = 18 + array_length(L) * 15;
+	cr_rrect(X, Y, W, h, 4, "#4fc1ee"); cr_rrect(X + 3, Y, W - 3, h, 3, "#1f1237");
+	for (var i = 0; i < array_length(L); i++) cr_plain(L[i], X + 15, Y + 16 + i * 15, "#a9c7c4", 11, "left", "middle", "silk");
+	return h;
 }
-function gal_carta(it, X, Y, W, H) {
-	var hay = gal_hay(it), uni = gal_unico(it), mio = uni && hay > 0, rc = it.r != "" ? global.RARITY_COLORS[$ it.r] : "#5a3da0", uso = it.g == "race" && ST.custom.race == it.key;
-	cr_rrect(X, Y + 3, W, H, 10, "rgba(10,4,22,0.55)"); cr_rrect(X, Y, W, H, 10, uso ? "#7dffc4" : rc); cr_rrect(X + 2, Y + 2, W - 4, H - 4, 8, "#432580", "#2b1559");
-	var g = cv_radial(X + W / 2, Y + 58, 8, X + W / 2, Y + 58, W * .5).add(0, "rgba(140,90,240,.55)").add(1, "rgba(30,14,64,.2)");
-	cr_rrect(X + 6, Y + 6, W - 12, 104, 6, "#1c0f38"); cv_fill_style(g); cv_fill_rect(X + 6, Y + 6, W - 12, 104);
-	ui_btn(X + 6, Y + 6, W - 12, 104, "gal:ver:" + it.id);
-	ui_clip_begin(X + 6, Y + 6, W - 12, 104);
-	if (uni && !mio && it.p == 0) cv_alpha(.6);
-	gal_icono(it, X + W / 2, Y + 62, 88); cv_alpha(1);
-	ui_clip_end();
-	cr_plain(uso ? "EN USO" : (mio ? "ADQUIRIDO" : (it.g == "cos" ? global.RAR_LBL[rIdx(it.r)] : it.cat)), X + 14, Y + 13, mio ? "#7dffc4" : "#d2c2ea", 10, "left", "top", "lilita", W * .5);
-	if (!uni && hay > 0) { var tx = "x" + string(hay); cv_font("lilita", 12); var bw = cv_measure_text(tx) + 14; cr_rrect(X + W - bw - 10, Y + 10, bw, 20, 6, "#1d9c66"); cr_plain(tx, X + W - 10 - bw / 2, Y + 20, "#ffffff", 12, "center", "middle", "lilita"); }
-	cr_crudo(tr(it.name) + ((it[$ "n"] ?? 0) > 0 ? " ×" + string(it.n) : ""), X + 12, Y + 124, "#ffffff", 14, "left", "middle", "lilita", W - 24);
-	var by = Y + H - 76;
-	if (it.g == "race") {   // color de la membrana: gratis para todos
-		cr_plain(it.desc, X + 12, Y + 140, "#c5b4ec", 11, "left", "middle", "lilita", W - 24);
-		var P = global.EXTRA_PALETTES, n = array_length(P), st = min(20, (W - 24) / n), ac = lookOf(it.key).colorId, ax = X + W / 2 - st * n / 2;
-		for (var i = 0; i < n; i++) { ui_btn(ax + i * st, Y + 150, st, 22, "gal:col:" + it.key + ":" + P[i].id); cr_rrect(ax + i * st + 1, Y + 152, st - 3, st - 3, st / 2, ac == P[i].id ? "#ffffff" : CR_OL); cr_rrect(ax + i * st + 3, Y + 154, st - 7, st - 7, st / 2, P[i].id == "race" ? global.RACE_PALETTES[$ it.key].main : P[i].main); }
-		if (mio) cr_btn(X + 8, by, W - 16, 30, uso ? "EN USO" : "ELEGIR", uso ? "dark" : "mint", "gal:usa:" + it.key, 13, !uso);
-		else { var need = unlockNeed(), have = min(need, raceCardsOf(it.key)); cr_rrect(X + 8, by, W - 16, 30, 8, CR_OL); cr_rrect(X + 10, by + 2, W - 20, 26, 6, "#24133f"); if (have > 0) cr_rrect(X + 10, by + 2, max(8, (W - 20) * have / need), 26, 6, "#5a2bc0"); cr_crudo(tr("EN COFRES") + " · " + string(have) + "/" + string(need), X + W / 2, by + 15, "#ffd45e", 12, "center", "middle", "lilita", W - 24); }
+/// Subtítulo de una sección dentro de la página. Devuelve la altura usada
+function pag_seccion(X, Y, W, titulo, der = "") {
+	cr_plain(titulo, X + 1, Y + 14, "#e8edf2", 16, "left", "middle", "silkb");
+	if (der != "") cr_plain(der, X + W, Y + 15, "#b091df", 11, "right", "middle", "silk");
+	return 38;
+}
+/// Botón de la 1.9.184. tipo: "oro", "oro_off" (dorado apagado), "gris"
+function pag_boton(xx, yy, w, h, txt, act, tipo = "gris", activo = true, px = 11) {
+	var hv = ui_btn(xx, yy, w, h, act, activo) && activo, al = global.cv.alpha;
+	if (tipo == "gris") {
+		if (!activo) cv_alpha(al * .5);
+		cr_rrect(xx, yy, w, h, 4, "#43307a"); cr_rrect(xx + 1, yy + 1, w - 2, h - 2, 3, hv ? "#43307a" : "#311f4f");
+		cr_plain(txt, xx + w / 2, yy + h / 2, "#e8edf2", px, "center", "middle", "silk", w - 10);
 	} else {
-		var T = ui_wrap(it.desc + ((it[$ "nota"] ?? "") != "" ? " · " + tr(it.nota) : ""), "lilita", 11, W - 24);
-		for (var q = 0; q < min(2, array_length(T)); q++) cr_plain(T[q], X + 12, Y + 141 + q * 14, "#c5b4ec", 11, "left", "middle", "lilita", W - 24);
-		if (it.g == "cos") cr_btn(X + 8, by, W - 16, 30, mio ? "EDITAR" : "EN COFRES", mio ? "violet" : "dark", mio ? "gal:edita:" + it.cat : "gal:cofres:cosmetic", 13);
-		else if (mio) cr_btn(X + 8, by, W - 16, 30, "ADQUIRIDO", "dark", "gal:nada", 13, false);
-		else { var pag = (it.cur == "gems" ? PF.gems : PF.dna) >= it.p; cr_btn(X + 8, by, W - 16, 30, "", pag ? "mint" : "dark", "gal:buy:" + it.id, 13); price_draw(X + W / 2, by + 15, it.cur, it.p); }
+		var off = tipo == "oro_off" || !activo;
+		cr_rrect(xx, yy, w, h, 4, off ? "#84705c" : "#e6ca82"); cr_rrect(xx + 1, yy + 1, w - 2, h - 2, 3, off ? (hv ? "#85705f" : "#735a4d") : (hv ? "#f0d489" : "#e1c16f"), off ? (hv ? "#75604f" : "#61473f") : (hv ? "#caa150" : "#b78e3c"));
+		cr_plain(txt, xx + w / 2, yy + h / 2, off ? "#1f1430" : "#1f1a27", px, "center", "middle", "silkb", w - 10);
 	}
-	var ds = gal_desea(it.id), vw = mio ? W - 16 : W - 60;
-	cr_btn(X + 8, by + 38, vw, 28, it.g == "race" ? "FICHA" : "VISTA PREVIA", "violet", "gal:ver:" + it.id, 12);
-	if (!mio) { cr_btn(X + W - 46, by + 38, 38, 28, "", ds ? "pink" : "dark", "gal:wish:" + it.id, 12); gal_corazon(X + W - 27, by + 52, ds ? "#ffffff" : "#ff7ab8", ds); }
+	cv_alpha(al);
+}
+/// Marco de una tarjeta con su hueco de dibujo
+function pag_marco(X, Y, W, H, ah = 155, luz = "#6a5a86", medio = "#342351", borde = "#140a24") {
+	cr_rrect(X, Y, W, H, 4, borde); cr_rrect(X + 3, Y + 3, W - 6, H - 6, 2, "#20113b");
+	var G = { luz: luz, medio: medio };
+	ui_hoja("arte" + luz, X + 3, Y + 3, W - 6, ah, method(G, function(w, h) {
+		var r = point_distance(0, 0, w / 2, h * .6); fill_r(0, 0, w, h, "#23143e");
+		cv_fill_style(cv_radial(w / 2, h * .4, 0, w / 2, h * .4, r).add(0, luz).add(.54, medio).add(1, "#23143e")); cv_fill_rect(0, 0, w, h); }));
+}
+/// Etiqueta oscura de la esquina; der: pegada a la derecha
+function pag_etiq(X, Y, txt, col = "#f1d68f", der = false) { cv_font("silk", 9); var w = ceil(cv_measure_text(tr(txt))) + 13; if (der) X -= w; cr_rrect(X, Y, w, 21, 3, "rgba(11,20,36,0.73)"); cr_plain(txt, X + w / 2, Y + 10, col, 9, "center", "middle", "silk"); return w; }
+/// Precio con su moneda, alineado a la izquierda
+function pag_precio(X, Y, cur, p) { lab_spr(cur == "gems" ? "spr_cur_gem" : "spr_cur_dna", X, Y - 11, 22); cr_crudo(lab_miles(p), X + 28, Y, "#e6c779", 12, "left", "middle", "silkb"); }
+/// Medidas de los textos de una tarjeta, guardadas en ella mientras no cambie el ancho ni el idioma
+function pag_textos(C, W) {
+	var k = string(W) + global.lang;
+	if (C[$ "_k"] == k) return C;
+	C._k = k; C._n = ui_wrap(C[$ "tit"] ?? C.name, "silkb", 14, W - 28); C._d = C.desc == "" ? [] : ui_wrap(C.desc + ((C[$ "nota"] ?? "") != "" ? " · " + tr(C.nota) : ""), "silk", 11, W - 28);
+	return C;
+}
+function pag_rotulos(C, X, Y, ah = 155) {
+	var i, n = array_length(C._n);
+	for (i = 0; i < n; i++) cr_crudo(C._n[i], X + 14, Y + ah + 24 + i * 20, "#e8edf2", 14, "left", "middle", "silkb");
+	for (i = 0; i < array_length(C._d); i++) cr_crudo(C._d[i], X + 14, Y + ah + 32 + n * 20 + i * 15.4, "#b3a7c7", 11, "left", "middle", "silk");
+}
+/// Altura de la parte de textos (hasta donde empieza lo demás)
+function pag_alto(C, W, ah = 155) { pag_textos(C, W); return ah + 25 + array_length(C._n) * 20 + array_length(C._d) * 15.4; }
+/// Rejilla: cada fila toma la altura de su tarjeta más alta. Devuelve la y siguiente
+function pag_rejilla(L, X, Y, W, top, bot, alto, pinta) {
+	var gap = 12, cols = clamp(floor((W + gap) / 190), 2, 4), w = (W - (cols - 1) * gap) / cols, n = array_length(L), j;
+	for (var i = 0; i < n; i += cols) {
+		var h = 0, m = min(n, i + cols);
+		for (j = i; j < m; j++) h = max(h, ceil(alto(L[j], floor(w))));
+		if (Y < bot && Y + h > top) for (j = i; j < m; j++) pinta(L[j], round(X + (j - i) * (w + gap)), round(Y), floor(w), h);
+		Y += h + gap;
+	}
+	return Y;
+}
+
+// ---------- tarjeta de un artículo ----------
+function gal_colores(W) { return max(1, floor((W - 21) / 25)); }
+function gal_botones(it) { return 2 + (gal_tengo(it) ? 0 : 1); }
+function gal_uso(it) { return it.g == "race" ? ST.custom.race == it.key : (it.g == "pal" ? ST.custom.colorId == it.key : (it.g == "cos" && lab_is_equipped(it.cat, it.key))); }
+function gal_tengo(it) { return it.g == "pal" || (gal_unico(it) && gal_hay(it) > 0); }
+function gal_alto(it, W) { return pag_alto(it, W) + (it.g == "race" ? ceil(array_length(global.EXTRA_PALETTES) / gal_colores(W)) * 25 + 21 : 0) + (it.p > 0 && !gal_tengo(it) ? 48 : 43) + gal_botones(it) * 41.5 + 7.5; }
+function gal_carta(it, X, Y, W, H) {
+	var hay = it.g == "pal" ? 1 : gal_hay(it), mio = gal_tengo(it), uso = gal_uso(it), nb = gal_botones(it), b0 = Y + H - 14 - nb * 41.5 + 6.5, w = W - 28, xx = X + 14;
+	pag_marco(X, Y, W, H, 155, "#6a5a86", "#342351", uso ? "#7dffc4" : "#140a24");
+	ui_btn(X + 3, Y + 3, W - 6, 155, "gal:ver:" + it.id);
+	ui_clip_begin(X + 3, Y + 3, W - 6, 155);
+	gal_icono(it, X + W / 2, Y + 80, 96);
+	ui_clip_end();
+	pag_etiq(X + 12, Y + 12, uso ? "EN USO" : (mio ? "ADQUIRIDO" : (it.r != "" ? global.RAR_LBL[rIdx(it.r)] : it.cat)), uso ? "#7dffc4" : "#f1d68f");
+	if (!gal_unico(it) && hay > 0 && it.g != "pal") pag_etiq(X + W - 12, Y + 12, "x" + string(hay), "#7dffc4", true);
+	pag_rotulos(it, X, Y);
+	if (it.g == "race") {   // color de la membrana: gratis para todos
+		var P = global.EXTRA_PALETTES, n = array_length(P), nc = gal_colores(W), ac = lookOf(it.key).colorId, y1 = b0 - 65 - ceil(n / nc) * 25 + 25;
+		for (var i = 0; i < n; i++) { var cx = xx + (i mod nc) * 25, cy = y1 + (i div nc) * 25, c = P[i].id == "race" ? "#ffffff" : P[i].main;
+			ui_btn(cx - 3, cy - 3, 25, 25, "gal:col:" + it.key + ":" + P[i].id); if (ac == P[i].id) { cr_rrect(cx - 2, cy - 2, 22, 22, 5, "#ffffff"); cr_rrect(cx, cy, 18, 18, 4, "#20113b"); cr_rrect(cx + 1, cy + 1, 16, 16, 3, c); } else cr_rrect(cx, cy, 18, 18, 4, c); }
+	}
+	// estado o precio
+	if (it.p > 0 && !mio) pag_precio(xx, b0 - 20, it.cur, it.p);
+	else if (mio) cr_plain(it.g == "pal" ? "GRATIS" : "EN COLECCIÓN", xx, b0 - 17, "#e6c779", 12, "left", "middle", "silkb", w);
+	else { var nd = it.g == "race" ? unlockNeed() : (it.g == "cos" ? (global.FRAG_NEED[$ it.r] ?? 1) : 0), hv = it.g == "race" ? min(nd, raceCardsOf(it.key)) : (it.g == "cos" ? fragCount(it.cat, gal_def(it)) : 0); cr_crudo(tr("EN COFRES") + (nd > 0 ? " · " + string(hv) + "/" + string(nd) : ""), xx, b0 - 17, "#e6c779", 12, "left", "middle", "silkb", w); }
+	// botones
+	if (it.g == "race") { if (mio) pag_boton(xx, b0, w, 35, uso ? "EN USO" : "ELEGIR", "gal:usa:" + it.key, "oro", !uso); else pag_boton(xx, b0, w, 35, "EN COFRES", "gal:cofres:creatures", "oro_off"); }
+	else if (it.g == "cos" || it.g == "pal") { var mf = it.cat == "morphs"; if (mio) pag_boton(xx, b0, w, 35, mf ? (uso ? "DESACTIVAR" : "ACTIVAR") : (uso ? "EQUIPADO" : "EQUIPAR"), "lab:opt:" + (it.g == "pal" ? "palette" : it.cat) + ":" + it.key, "oro", mf || !uso); else pag_boton(xx, b0, w, 35, "EN COFRES", "gal:cofres:cosmetic", "oro_off"); }
+	else if (mio) pag_boton(xx, b0, w, 35, "ADQUIRIDO", "gal:nada", "oro", false);
+	else if (it.g == "chest") pag_boton(xx, b0, w, 35, "ADQUIRIR", "shop:buy:" + it.key, (it.cur == "gems" ? PF.gems : PF.dna) >= it.p ? "oro" : "oro_off");
+	else pag_boton(xx, b0, w, 35, "ADQUIRIR", "gal:buy:" + it.id, (it.cur == "gems" ? PF.gems : PF.dna) >= it.p ? "oro" : "oro_off");
+	pag_boton(xx, b0 + 41.5, w, 35, it.g == "race" ? "FICHA" : "VISTA PREVIA", "gal:ver:" + it.id);
+	if (nb > 2) { var ds = gal_desea(it.id); pag_boton(xx, b0 + 83, w, 35, "", "gal:wish:" + it.id); cv_font("silk", 11); var tw = cv_measure_text(tr("DESEAR")); gal_corazon(round(X + W / 2 - tw / 2 - 6), round(b0 + 101), ds ? "#ff7ab8" : "#8f7ab8", ds); cr_plain("DESEAR", X + W / 2 + 10, b0 + 100.5, ds ? "#ff9ecb" : "#e8edf2", 11, "center", "middle", "silk"); }
 }
 function gal_corazon(cx, cy, col, lleno) {
 	static A = [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."], B = [".##.##.", "#..#..#", "#.....#", ".#...#.", "..#.#..", "...#..."];
 	var M = lleno ? A : B; for (var i = 0; i < 6; i++) for (var j = 0; j < 7; j++) if (string_char_at(M[i], j + 1) == "#") fill_r(cx - 7 + j * 2, cy - 6 + i * 2, 2, 2, col);
 }
 
-// ---------- PERSONAJES / HÁBITAT / MI COLECCIÓN / TALLER ----------
+// ---------- PERSONAJES / COSMÉTICOS / HÁBITAT / MI COLECCIÓN / TALLER ----------
 function gal_filtra(g) { var A = gal_lista(), O = []; for (var i = 0; i < array_length(A); i++) if (A[i].g == g) array_push(O, A[i]); return O; }
+/// Página completa: cabecera, filtros y tarjetas. arriba(X, Y, W) dibuja algo antes de las tarjetas y devuelve su altura
+function gal_pagina(key, X, Y, W, H, titulo, sub, tag, F, actual, act, L, arriba = undefined) {
+	var yy = pag_abre(key, X, Y, W, H);
+	yy += pag_cab(X, yy, W, titulo, sub, tag);
+	var y0 = yy; yy += pag_filtros(X, yy, W, F, actual, act);
+	if (arriba != undefined) yy += arriba(X, yy, W);
+	if (array_length(L) == 0) { cr_plain("No hay elementos aquí todavía.", X + W / 2, yy + 40, "#b091df", 14, "center", "middle", "silk"); yy += 80; }
+	yy = pag_rejilla(L, X, yy, W, Y, Y + H, gal_alto, gal_carta);
+	pag_cierra(key, X, Y, W, H, yy - 12);
+	return y0;
+}
 function lab_tab_races(X, Y, W, H) {
-	var a = gal_filtros(X, Y, W, [["todas", "TODAS"], ["mias", "ADQUIRIDAS"], ["faltan", "POR CONSEGUIR"]], "races"), A = gal_filtra("race"), L = [], f = global.gal.f.races;
+	var A = gal_filtra("race"), L = [], f = global.gal.f.races;
 	for (var i = 0; i < array_length(A); i++) { var h = gal_hay(A[i]) > 0; if (f == "todas" || (f == "mias") == h) array_push(L, A[i]); }
-	gal_rejilla("g_races", L, X, Y + a, W, H - a);
+	gal_pagina("g_races", X, Y, W, H, "PERSONAJES", "Cambia la apariencia de tus personajes. Las skins son cosméticas y no alteran estadísticas.", "VISTA PREVIA DISPONIBLE", [["todas", "TODAS"], ["mias", "ADQUIRIDAS"], ["faltan", "POR CONSEGUIR"]], f, "gal:f:races:", L);
+}
+function lab_tab_locker(X, Y, W, H) {
+	var c = global.lab.editorCat, F = [["todo", "TODOS"]], L = [], E = global.EDITOR_CATS, i, n, k;
+	for (i = 0; i < array_length(E); i++) array_push(F, [E[i].id, E[i].label]);
+	if (c != "palette") { var A = gal_filtra("cos"); for (k = 0; k < 2; k++) for (i = 0; i < array_length(A); i++) if ((c == "todo" || A[i].cat == c) && (gal_hay(A[i]) > 0) == (k == 0)) array_push(L, A[i]); }   // primero lo que ya tienes
+	if (c == "todo" || c == "palette") L = array_concat(L, gal_filtra("pal"));
+	ui_mark("editor", X, Y, W, H);
+	var y0 = gal_pagina("g_locker", X, Y, W, H, "COSMÉTICOS", "Personaliza la identidad visual y las expresiones de tu colonia.", "", F, c, "lab:ecat:", L);
+	ui_clip_begin(X, Y, W, H); pag_boton(X + W - 120, y0, 120, 31, "ALEATORIO", "lab:random"); ui_clip_end();
 }
 function lab_tab_deco(X, Y, W, H) {
-	var a = gal_filtros(X, Y, W, [["crop", "CULTIVO"], ["food", "COMIDA"], ["theme", "SUSTRATO"], ["grass", "PASTO"], ["block", "SUELO Y AGUA"], ["tree", "ÁRBOL"], ["decor", "DECORACIÓN"]], "deco"), f = global.gal.f.deco;
-	gal_rejilla("g_deco_" + f, gal_filtra(f), X, Y + a, W, H - a, f == "crop" ? huerto_draw : undefined);
+	var f = global.gal.f.deco;
+	gal_pagina("g_deco", X, Y, W, H, "HÁBITAT", "Decoraciones, cultivos y sustratos.", "", [["crop", "CULTIVO"], ["food", "COMIDA"], ["theme", "SUSTRATO"], ["grass", "PASTO"], ["block", "SUELO Y AGUA"], ["tree", "ÁRBOL"], ["decor", "DECORACIÓN"]], f, "gal:f:deco:", gal_filtra(f), f == "crop" ? huerto_draw : undefined);
 }
 function lab_tab_pets(X, Y, W, H) {
-	var a = gal_filtros(X, Y, W, [["egg", "MASCOTAS"], ["obj", "OBJETOS"]], "pets"), f = global.gal.f.pets;
-	gal_rejilla("g_pets_" + f, f == "egg" ? gal_filtra("egg") : array_concat(gal_filtra("infector"), gal_filtra("enclosure")), X, Y + a, W, H - a);
+	var f = global.gal.f.pets;
+	gal_pagina("g_pets", X, Y, W, H, "CRIATURAS", "Mascotas y objetos para tu colonia.", "", [["egg", "MASCOTAS"], ["obj", "OBJETOS"]], f, "gal:f:pets:", f == "egg" ? gal_filtra("egg") : array_concat(gal_filtra("infector"), gal_filtra("enclosure")));
 }
 function lab_tab_coll(X, Y, W, H) {
-	var a = gal_filtros(X, Y, W, [["todo", "TODO"], ["race", "PERSONAJES"], ["cos", "COSMÉTICOS"], ["pets", "CRIATURAS"], ["hab", "HÁBITAT"], ["wish", "DESEOS"]], "coll"), f = global.gal.f.coll, A = gal_lista(), L = [];
+	var f = global.gal.f.coll, A = gal_lista(), L = [];
 	for (var i = 0; i < array_length(A); i++) {
 		var it = A[i], g = it.g, grupo = g == "race" || g == "cos" ? g : (g == "egg" || g == "infector" || g == "enclosure" ? "pets" : "hab");
+		if (g == "pal") continue;
 		if (f == "wish" ? gal_desea(it.id) : ((f == "todo" || f == grupo) && gal_hay(it) > 0)) array_push(L, it);
 	}
-	cr_plain(string(array_length(L)) + " elementos", X + W - 14, Y + 15, "#7dffc4", 13, "right", "middle", "lilita");
-	gal_rejilla("g_coll_" + f, L, X, Y + a, W, H - a);
+	gal_pagina("g_coll", X, Y, W, H, "MI COLECCIÓN", "Todo tu contenido desbloqueado, listo para equipar.", string(array_length(L)) + " ELEMENTOS", [["todo", "TODO"], ["race", "PERSONAJES"], ["cos", "COSMÉTICOS"], ["pets", "CRIATURAS"], ["hab", "HÁBITAT"], ["wish", "DESEOS"]], f, "gal:f:coll:", L);
 }
 function lab_tab_craft(X, Y, W, H) {
-	var cw = min(W - 14, 560), w = floor((cw - 12) / 2);
-	shop_section(X, Y, W - 14, "TALLER", "#8cd9f8", "CANJEA TUS REPETIDOS");
-	pack_card(X, Y + 44, w, 176, "#b092f7", "spr_ico_palette", string(sget(PF, "cosmeticShards", 0)), "FRAG. COSMÉTICOS", "CANJEAR SKIN", "violet", "", "shop:redeem");
-	pack_card(X + w + 12, Y + 44, w, 176, "#8cd9f8", "spr_ico_cog", string(sget(PF, "techComponents", 0)), "COMP. TECNOLÓGICOS", "FABRICAR INY · " + string(global.PARTS_PER_INY), "gold", "", "shop:craft");
-	cr_para("Los cosméticos repetidos se convierten en fragmentos: canjéalos por uno que te falte. Con los componentes tecnológicos fabricas Inyectores Mutágenos.", X + 4, Y + 240, "#c5b4ec", 12, W - 24, "lilita", 17);
+	static T = [{ name: "", tit: "FRAGMENTOS COSMÉTICOS", desc: "Canjéalos por un cosmético que te falte.", spr: "spr_ico_palette", v: "cosmeticShards", b: "CANJEAR SKIN", a: "shop:redeem" }, { name: "", tit: "COMPONENTES TECNOLÓGICOS", desc: "Con ellos fabricas Inyectores Mutágenos.", spr: "spr_ico_cog", v: "techComponents", b: "FABRICAR INY", a: "shop:craft" }];
+	var yy = pag_abre("craft", X, Y, W, H);
+	yy += pag_cab(X, yy, W, "FABRICACIÓN", "Convierte fragmentos en cosméticos. No necesitas comprar duplicados.");
+	yy = pag_rejilla(T, X, yy, W, Y, Y + H, function(C, W) { return pag_alto(C, W) + 92; }, function(C, X, Y, W, H) {
+		pag_marco(X, Y, W, H); lab_spr(C.spr, X + W / 2 - 40, Y + 40, 80); pag_rotulos(C, X, Y);
+		cr_crudo(string(sget(PF, C.v, 0)) + (C.v == "techComponents" ? " / " + string(global.PARTS_PER_INY) : ""), X + 14, Y + H - 66, "#e6c779", 12, "left", "middle", "silkb");
+		pag_boton(X + 14, Y + H - 49, W - 28, 35, C.b, C.a, "oro"); });
+	yy += pag_aviso(X, yy, W, "Los fragmentos se obtienen como recompensas y al convertir duplicados.");
+	pag_cierra("craft", X, Y, W, H, yy);
 }
 
 // ---------- vista previa ----------
 function gal_previa(Mo, X, Y, W, measure) {
-	var it = gal_busca(Mo.data.item), cul = it.g == "crop", H = 200 + (cul ? 54 : 0), T = ui_wrap(tr(it.desc) + ((it[$ "nota"] ?? "") != "" ? " · " + tr(it.nota) : ""), "lilita", 13, W), hh = H + 14 + array_length(T) * 18 + 46;
+	var it = gal_busca(Mo.data.item), cul = it.g == "crop", H = 230 + (cul ? 50 : 0), T = ui_wrap(tr(it.desc) + ((it[$ "nota"] ?? "") != "" ? " · " + tr(it.nota) : ""), "silk", 13, W), hh = H + 14 + array_length(T) * 18 + 8;
 	if (measure) return hh;
-	cr_rrect(X, Y, W, 196, 8, CR_OL); cr_rrect(X + 3, Y + 3, W - 6, 190, 6, "#1c0f38");
-	var g = cv_radial(X + W / 2, Y + 98, 8, X + W / 2, Y + 98, W * .5).add(0, "rgba(140,90,240,.6)").add(1, "rgba(30,14,64,0)"); cv_fill_style(g); cv_fill_rect(X + 3, Y + 3, W - 6, 190);
+	cr_rrect(X, Y, W, 230, 6, "#43307a");
+	ui_hoja("previa", X + 1, Y + 1, W - 2, 228, function(w, h) {
+		fill_r(0, 0, w, h, "#23143e");
+		cv_fill_style(cv_radial(w / 2, h * .5, 0, w / 2, h * .5, w * .62).add(0, "#5a4a86").add(.45, "#3b2563").add(1, "#23143e")); cv_fill_rect(0, 0, w, h);
+		cv_fill_style(cv_radial(w / 2, h * .42, 0, w / 2, h * .42, 120).add(0, "rgba(125,200,150,.45)").add(1, "rgba(125,200,150,0)")); cv_fill_rect(0, 0, w, h); });
 	if (cul) {
 		var c = gal_def(it), e = Mo.data[$ "etapa"] ?? 0, f = (current_time div 217) mod 12, N = ["SEMILLA", "MEDIANA", "GRANDE"], mi = c.growSec / 60, tt = ["AL SEMBRAR", "A LOS " + fmt1(mi / 2) + " MIN", "A LOS " + string(round(mi)) + " MIN"], w = (W - 16) / 3;
-		com_parte(spr_com_etapas, comida_idx(it.key), f * 40, e * 48, 40, 48, round(X + W / 2 - 80), Y + 2, 4);
-		for (var i = 0; i < 3; i++) { cr_btn(X + i * (w + 8), Y + 204, w, 42, "", e == i ? "mint" : "dark", "gal:etapa:" + string(i), 12); cr_text(N[i], X + i * (w + 8) + w / 2, Y + 218, "#ffffff", 12, "center", "middle"); cr_plain(tt[i], X + i * (w + 8) + w / 2, Y + 234, e == i ? "#14301f" : "#c5b4ec", 10, "center", "middle", "lilita", w - 6); }
-	} else gal_icono(it, X + W / 2, Y + 100, 168);
-	for (var j = 0; j < array_length(T); j++) cr_plain(T[j], X, Y + H + 10 + j * 18, "#efe6ff", 13, "left", "top", "lilita");
-	cr_btn(X, Y + hh - 36, W, 30, "CERRAR", "dark", "mod:close", 13);
+		com_parte(spr_com_etapas, comida_idx(it.key), f * 40, e * 48, 40, 48, round(X + W / 2 - 80), Y + 18, 4);
+		for (var i = 0; i < 3; i++) { pag_boton(X + i * (w + 8), Y + 238, w, 42, "", "gal:etapa:" + string(i), e == i ? "oro" : "gris"); cr_plain(N[i], X + i * (w + 8) + w / 2, Y + 252, e == i ? "#1f1a27" : "#ffffff", 11, "center", "middle", "silkb"); cr_plain(tt[i], X + i * (w + 8) + w / 2, Y + 268, e == i ? "#1f1a27" : "#b3a7c7", 9, "center", "middle", "silk", w - 6); }
+	} else gal_icono(it, X + W / 2, Y + 115, 160);
+	for (var j = 0; j < array_length(T); j++) cr_crudo(T[j], X, Y + H + 12 + j * 18, "#e8edf2", 13, "left", "top", "silk");
 	return hh;
 }
 
@@ -267,20 +393,20 @@ function gal_previa(Mo, X, Y, W, measure) {
 function gal_action(P) {
 	var v = array_length(P) > 2 ? P[2] : "", it;
 	switch (P[1]) {
-		case "f": global.gal.f[$ v] = P[3]; global.ui_scroll[$ "g_" + v] = 0; sfx_play("tab"); break;
+		case "f": global.gal.f[$ v] = P[3];  sfx_play("tab"); break;
 		case "col":
 			if (ST.custom.race == v) ST.custom.colorId = P[3];
 			else { var l = look_copy(lookOf(v)); l.colorId = P[3]; variable_struct_remove(l, "race"); variable_struct_remove(l, "role"); PF.looks[$ v] = l; }
 			sfx_play("tab"); commitLook(); saveProfile(); break;
 		case "usa": if (arr_includes(PF.unlockedRaces, v)) { switchRace(v); ST.inspectRace = v; saveProfile(); sfx_play("tab"); } break;
 		case "ver": it = gal_busca(v); if (it == undefined) break;
-			if (it.g == "race") { ficha_abrir(); global.ficha.c = it.key; } else lab_modal("ver", { item: it.id, title: string_upper(tr(it.name)), rc: it.r != "" ? global.RARITY_COLORS[$ it.r] : "#8cd9f8", w: 420 });
+			if (it.g == "chest") { shop_action(["shop", "info", it.cat, string(rIdx(it.r))]); break; }
+			if (it.g == "race") { ficha_abrir(); global.ficha.c = it.key; } else lab_modal("ver", { item: it.id, title: string_upper(tr(it[$ "tit"] ?? it.name)), w: 520 });
 			break;
 		case "etapa": if (global.lab.modal != undefined) global.lab.modal.data.etapa = real(v); sfx_play("tab"); break;
 		case "buy": it = gal_busca(v); if (it != undefined) gal_compra(it); break;
 		case "wish": var D = gal_deseos(); if (D[$ v] ?? false) variable_struct_remove(D, v); else D[$ v] = true; sfx_play("tab"); saveProfile(); break;
-		case "edita": global.lab.editorCat = v; global.lab.tab = "locker"; sfx_play("tab"); break;
-		case "cofres": global.shopCat = v; global.lab.tab = "shop"; sfx_play("tab"); break;
+		case "cofres": global.gal.ir = v; global.lab.tab = "shop"; sfx_play("tab"); break;
 		case "huerto": huerto_toca(); break;
 	}
 }
@@ -292,7 +418,6 @@ function huerto_planta(k) {   // el cultivo comprado cae, corre y se entierra
 	var H = global.gal.huerto; if (H == undefined || global.lab.tab != "deco") return;
 	var b = huerto_nuevo(k, random_range(20, H.w - 20), random_range(40, 70)); b.e = "cae"; b.z = 75; b.dx = clamp(b.x + (b.x < H.w / 2 ? 1 : -1) * random_range(60, 140), 16, H.w - 16); b.dy = random_range(42, 72);
 	array_push(H.b, b); if (array_length(H.b) > 14) array_delete(H.b, 0, 1);
-	global.ui_scroll[$ "g_deco_crop"] = 0;
 }
 function huerto_toca() {
 	var H = global.gal.huerto; if (H == undefined) return;
@@ -330,7 +455,7 @@ function huerto_draw(X, Y, W) {
 	ui_btn(X, Y, W, 150, "gal:huerto");
 	cr_rrect(X - 2, Y - 2, W + 4, 154, 6, CR_OL);
 	fill_r(X, Y, W, 36, "#2c5b4a"); fill_r(X, Y + 36, W, 114, "#6e4a36");
-	for (i = 0; i < w; i += 3) fill_r(X + i * 2, Y + 24 + ((i * 37) mod 5) * 2, 6, 16, "#3f7a52");
+	for (i = 0; i < w; i += 3) fill_r(X + i * 2, Y + 24 + ((i * 37) mod 5) * 2, min(6, W - i * 2), 16, "#3f7a52");
 	for (i = 28; i < 75; i += 16) { fill_r(X, Y + i * 2, W, 10, "#57382a"); fill_r(X, Y + i * 2 + 10, W, 4, "#8a6247"); }
 	for (i = 0; i < w * .3; i++) fill_r(X + ((i * 97 + i * i * 13) mod w) * 2, Y + (20 + (i * 53 + i * i * 7) mod 53) * 2, 4, 2, i mod 2 == 0 ? "#8a6247" : "#4a2f22");
 	for (i = 0; i < array_length(H.b); i++) huerto_paso(H, H.b[i], dt);

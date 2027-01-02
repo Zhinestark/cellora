@@ -114,6 +114,13 @@ function corral_fuera(o) {   // nadie ajeno entra en un corral
 		var a = d > .1 ? arctan2(o.y - e.y, o.x - e.x) : random(TAU);
 		o.x = e.x + cos(a) * r; o.y = e.y + sin(a) * r; o.vx = 0; o.vy = 0; }
 }
+/// Tu célula rodea los corrales: la huella es la del dibujo entero
+function corral_choca(P) {
+	var E = PF.habitat.enclosures, n = PF.habitat[$ "nido"], dy = P.radius * FEET_DY;
+	for (var i = 0; i < array_length(E); i++) solid_out(P, P.radius, { x: E[i].x, y: E[i].y + dy, rx: E[i].radius, ry: E[i].radius }, false);
+	if (n != undefined) solid_out(P, P.radius, { x: n.x + 1, y: n.y + 9 + dy, rx: 113, ry: 108 }, false);
+	hab_limit(P, P.radius + 12);
+}
 function corral_apretado(xx, yy) {
 	var E = PF.habitat.enclosures, n = PF.habitat[$ "nido"], R = global.HABITAT_ENCLOSURE_DEF.radius;
 	for (var i = 0; i < array_length(E); i++) if (point_distance(xx, yy, E[i].x, E[i].y) < E[i].radius + R + 8) return true;

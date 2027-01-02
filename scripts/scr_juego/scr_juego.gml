@@ -13,7 +13,6 @@ function juego_iniciar() {
 	pixel_init();
 	audio_iniciar();
 	fog_init();
-	global.hudTick = 0;
 	global.selftest = -1; global.muestrario = undefined; global.prueba_tac = undefined; global.prueba_cup = undefined; global.prueba_fic = undefined; global.cup_prueba = {}; global.estres = undefined; global.botones = undefined; global.ritmo = undefined; global.prueba_hab = false; global.prueba_tut = false; global.prueba_rec = false; global.prueba_po = false; global.prueba_idi = false; var idi = "";
 	for (var i = 1; i <= parameter_count(); i++) {
 		if (parameter_string(i) == "-selftest") global.selftest = 0;
@@ -28,10 +27,12 @@ function juego_iniciar() {
 		if (parameter_string(i) == "-tactil") { global.selftest = 0; global.prueba_tac = 0; }
 		if (parameter_string(i) == "-cupula") { global.selftest = 0; global.prueba_cup = 0; }
 		if (parameter_string(i) == "-ficha") { global.selftest = 0; global.prueba_fic = 0; }
+		if (parameter_string(i) == "-guardado") { global.selftest = 0; guard_prueba(); game_end(); }
 		if (parameter_string(i) == "-botones") { global.selftest = 0; botones_iniciar(); }
 		if (parameter_string(i) == "-estres") { global.selftest = 0; estres_iniciar(); }
 	}
 	if (global.selftest >= 0) exception_unhandled_handler(function(e) { show_debug_message("ERROR " + e.longMessage); return 1; });   // en las pruebas, el fallo sale por la consola
+	else { exception_unhandled_handler(guard_fallo); guard_arranque(); }
 	if (idi != "") idioma_poner(idi, false); else if (global.selftest < 0) idioma_iniciar();   // las pruebas van en español salvo -idioma=xx
 	if (global.selftest < 0 || global.prueba_po) portada_iniciar();
 }
@@ -68,6 +69,7 @@ function juego_mundo_paso(dt) {
 	perf("s:updateNexus");
 }
 function juego_paso() {
+	gpu_set_texfilter(false);   // Android vuelve a suavizar al recuperar la pantalla; quien quiere suavizado lo activa y lo quita
 	global.t_ini = get_timer();
 	global.PIXEL_BUDGET = 0;
 	if (global.IS_TOUCH) tac_pantalla();
@@ -90,6 +92,7 @@ function juego_paso() {
 	starter_guard();
 	hud_tick(dt);
 	audio_paso();
+	if (global.selftest < 0) guard_paso();
 	if (global.prueba_tac != undefined) tac_prueba_paso();
 	else if (global.prueba_cup != undefined) cupula_prueba_paso();
 	else if (global.prueba_fic != undefined) ficha_prueba_paso();
@@ -110,7 +113,7 @@ function selftest_paso() {
 	if (f == 8) { screen_save("selftest_inicio.png"); PF.starter = global.lab_ini0 ?? "amoeba"; PF.raceCards[$ PF.starter] = 14; ST.inspectRace = ST.custom.race; }
 	if (f == 186) guide_open();
 	if (f == 194) { screen_save("selftest_guia.png"); lab_modal_close(); }
-	var shots = [[30, "play"], [60, "shop"], [90, "locker"], [120, "char"], [150, "squad"], [180, "quests"], [40, "races"], [50, "bank"], [70, "pets"], [80, "coll"], [100, "craft"], [110, "deco"]];
+	var shots = [[30, "play"], [60, "shop"], [90, "locker"], [150, "squad"], [180, "quests"], [40, "races"], [50, "bank"], [70, "pets"], [80, "coll"], [100, "craft"], [110, "deco"]];
 	for (var i = 0; i < array_length(shots); i++) {
 		if (f == shots[i][0] - 10) { global.lab.tab = shots[i][1]; if (shots[i][1] == "locker") global.lab.editorCat = "eyes"; }
 		if (f == shots[i][0]) screen_save("selftest_lab_" + shots[i][1] + ".png");
@@ -128,8 +131,9 @@ function selftest_paso() {
 	if (f == 452) { lab_modal_close(); lab_modal("more"); }
 	if (f == 455) { screen_save("selftest_mas.png"); ui_action("lab:creditos"); ui_action("lab:privacidad"); }
 	if (f == 459) screen_save("selftest_creditos.png");
-	if (f == 460) { lab_modal_close(); global.lab.tab = "char"; ST.inspectRace = "fungus"; lab_modal("rolestats", { w: 520 }); }
-	if (f == 480) screen_save("selftest_rolestats.png");
+	if (f == 460) { lab_modal_close(); global.lab.tab = "play"; }
+	if (f == 465) ui_action("lab:rol");
+	if (f == 480) screen_save("selftest_rol.png");
 	if (f == 490) { lab_modal_close(); global.lab.tab = "play"; ST.custom.role = "engineer"; ST.inspectRace = ST.custom.race; startMatch(); ST.autoFire = true; }
 	if (f == 1000 && ST.run != undefined) { ST.run.skillPoints = 3; ST.allyMother.stage = 3; global.build_open = true; }
 	if (f == 1100) { var pp = runPlayer(); if (pp != undefined) { pp.x += 900; pp.y -= 700; } }
@@ -145,6 +149,7 @@ function selftest_paso() {
 	if (f == 1220) { screen_save("selftest_hud_ajustes.png"); game_end(); }
 }
 function juego_dibujar() {
+	gpu_set_texfilter(false);
 	global.ui_btns = [];
 	cv_reset_transform();
 	if (global.muestrario != undefined) { muestrario_dibujar(); cv_reset_transform(); return; }
@@ -167,6 +172,7 @@ function juego_dibujar() {
 		if (ST.mode == "gameover") end_modal_draw();
 	} else lobby_draw();
 	cv_reset_transform();
+	membrana_draw(view_w(), view_h());
 	portada_velo(view_w(), view_h());
 	if (global.ritmo != undefined && global.perf_m != undefined) ritmo_cuadro();
 }

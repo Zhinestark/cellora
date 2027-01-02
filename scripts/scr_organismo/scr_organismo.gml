@@ -164,24 +164,33 @@ function org_panel_boton(bx, by, bw, bh, l1, l2, act, fuerte) {
 	cv_fill_text(l2, bx + bw / 2, by + 28);
 	ui_btn(bx, by, bw, bh, "orgup:" + act);
 }
+/// Arriba del panel en táctil: bajo el engranaje, la tarjeta del rival y el texto de objetivo
+function org_panel_y() {
+	var p = runPlayer(), y0 = round(98 * hud_k());
+	return p != undefined && hud_pill_visible(p) ? max(y0, max(hud_techo(), rival_hueco()) + 25) : y0;
+}
 function org_panel_draw() {
 	var o = global.org_sel, A = (o != undefined || global.org_rep >= 0) ? obra_acciones() : [], na = array_length(A);
 	if (o == undefined && na == 0) return;
-	var T = global.ORG_T, bw = 118, bh = 40, gap = 6, y0 = round(view_h() * 0.18);
-	cv_font("silkb", 11);
+	var T = global.ORG_T, bw = 118, bh = 40, gap = 6, y0 = round(view_h() * 0.18), tc = global.IS_TOUCH, izq = tc ? 176 * hud_k() : 0;   // en táctil: el nombre encima y el panel entre el minimapa y los mandos
+	if (tc) y0 = org_panel_y();
+	cv_font("silkb", tc ? 9 : 11); if (tc) bw = 90;
+	for (var j = 0; j < 3; j++) bw = max(bw, ceil(cv_measure_text(global.ORG_PARTS[j][1] + " 0/" + string(T.max))) + (tc ? 8 : 14));   // que quepa el nombre más largo
+	for (var j2 = 0; j2 < na; j2++) bw = max(bw, ceil(cv_measure_text(A[j2][1])) + (tc ? 8 : 14));
 	if (o != undefined) {
 		var label = global.ORG_STAGES[global.org_stage.ally - 1] + " · " + (sget(o, "_linked", false) ? "conectada" : "aislada");
-		var lw = cv_measure_text(label) + 12, W = lw + 3 * (bw + gap) + 6, H = bh + 12, x0 = round(view_w() / 2 - W / 2);
+		var lw = cv_measure_text(label) + 12, sup = tc ? 18 : 0; if (tc) lw = 0;
+		var W = lw + 3 * (bw + gap) + 6, H = bh + 12 + sup, x0 = round(max(izq, view_w() / 2 - W / 2));
 		cv_fill_style("rgba(9,24,28,.9)"); cv_fill_rect(x0, y0, W, H);
 		cv_stroke_style("#4ddbbe"); cv_line_width(2); cv_stroke_rect(x0 + 1, y0 + 1, W - 2, H - 2);
 		cv_fill_style("#e7ffef"); cv_text_align("left"); cv_text_baseline("middle");
-		cv_fill_text(label, x0 + 8, y0 + H / 2);
+		cv_fill_text(label, x0 + 8, tc ? y0 + 14 : y0 + H / 2);
 		for (var i = 0; i < 3; i++) { var p = global.ORG_PARTS[i], n = org_lv(o, p[0]);
-			org_panel_boton(x0 + lw + 6 + i * (bw + gap), y0 + 6, bw, bh, p[1] + " " + string(n) + "/" + string(T.max), n < T.max ? string(T.cost * (n + 1)) + " bio" : "máx.", p[0], false); }
+			org_panel_boton(x0 + lw + 6 + i * (bw + gap), y0 + 6 + sup, bw, bh, p[1] + " " + string(n) + "/" + string(T.max), n < T.max ? string(T.cost * (n + 1)) + " bio" : "máx.", p[0], false); }
 		y0 += H + 6;
 	}
 	if (na == 0) return;
-	var W2 = na * (bw + gap) + 6, x2 = round(view_w() / 2 - W2 / 2);
+	var W2 = na * (bw + gap) + 6, x2 = round(max(izq, view_w() / 2 - W2 / 2));
 	cv_fill_style("rgba(9,24,38,.92)"); cv_fill_rect(x2, y0, W2, bh + 12);
 	cv_stroke_style("#4fc1ee"); cv_line_width(2); cv_stroke_rect(x2 + 1, y0 + 1, W2 - 2, bh + 10);
 	for (var k = 0; k < na; k++) org_panel_boton(x2 + 6 + k * (bw + gap), y0 + 6, bw, bh, A[k][1], string(A[k][2]) + " bio", A[k][0], true);

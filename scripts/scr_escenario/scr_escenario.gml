@@ -120,6 +120,12 @@ function esc_foot_of(m, o) {
 		var rx = s[1] * ESC_S * .94, ry = max(4, min(rx * .55, s[3] * ESC_S * .5));
 		var f = { x: o.x + (o.flip ? -s[0] : s[0]) * ESC_S, y: o.y - s[2] * ESC_S - ry, rx: rx, ry: ry, low: low, top: low ? tp : 0 };
 		my = max(my, f.y); array_push(P, f); }
+	// árboles y piezas muy altas: choca también el cuerpo (tronco con sus raíces, cristal, chimenea), para no quedar metido en el dibujo.
+	// Una sola elipse: con dos quedaba un hueco entre ellas donde se atascaban los bots
+	if (o.huge && array_length(P) > 0) {
+		var C = o.kind == "tree" ? [.01, .24, .4, .215] : (o.kind == "crystal" ? [0, .2, .46, .19] : [0, .27, .46, .17]);   // centro x, altura, medio ancho y medio alto
+		P = [{ x: o.x + (o.flip ? -C[0] : C[0]) * o.w, y: o.y - C[1] * o.h, rx: C[2] * o.w, ry: C[3] * o.h, low: false, top: 0 }];
+	}
 	return array_length(P) == 0 ? undefined : { x: o.x, y: my, parts: P };
 }
 
@@ -134,7 +140,7 @@ function esc_build() {
 		gw: gw, grid: array_create(gw * gw, undefined), cgw: cgw, crackGrid: array_create(cgw * cgw, undefined), crackCh: array_create(gw * gw, undefined),
 		terr: array_create(gw * gw, undefined), relGrid: array_create(cgw * cgw, undefined), ogw: ogw, occ: array_create(ogw * ogw, undefined),
 		hzc: [], fgw: fgw, feet: array_create(fgw * fgw, undefined), hops: array_create(fgw * fgw, undefined), solid: array_create(gw * gw, undefined),
-		chunks: array_create(gw * gw, -1), chTick: array_create(gw * gw, 0), chN: 0, tick: 0, fx: [], relief: [], cracks: [], zones: [], haz: [], keep: [], lastT: 0 };
+		chunks: array_create(gw * gw, -1), chTick: array_create(gw * gw, 0), chN: 0, tick: 0, fx: [], relief: [], zones: [], haz: [], keep: [], lastT: 0 };
 	m.bs = [AB.x / ESC_S, AB.y / ESC_S, EB.x / ESC_S, EB.y / ESC_S];
 	m.nn = ceil(N / 56) + 3; m.n4 = array_create(m.nn * m.nn); m.n5 = array_create(m.nn * m.nn);
 	for (i = 0; i < m.nn; i++) for (j = 0; j < m.nn; j++) { m.n4[i * m.nn + j] = esc_h2(i, j, 4); m.n5[i * m.nn + j] = esc_h2(i, j, 5); }

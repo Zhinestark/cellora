@@ -83,11 +83,34 @@ function drawMotherCell(m, time) {
 		drawPolishedPixelCell(m.x - so, m.y, round(animRadius * 0.78), cr, m.eyeAngle, time, opts);
 		drawPolishedPixelCell(m.x + so, m.y, round(animRadius * 0.78), cr, m.eyeAngle, time, opts);
 	} else drawPolishedPixelCell(m.x, m.y, animRadius, { race: "amoeba", skin: m.stage >= 4 ? "crown" : "classic", colorId: "race" }, m.eyeAngle, time, opts);
-	var tt = (ally ? "MADRE ALIADA" : "MADRE RIVAL") + " · ET." + string(m.stage);
+	// rótulo, vida y masa en un solo marco
+	var tt = "CÉLULA MADRE", req = m.stage < 5 ? global.MOTHER_STAGES[m.stage].reqBio : 0, mx = round(m.x), w = 150, x0 = mx - w / 2, y0 = round(m.y - animRadius) - 34;
 	cv_font("ps2p", 11); cv_text_align("center"); cv_text_baseline("alphabetic");
-	label_push(m.x, m.y - animRadius - 24, cv_measure_text(tt), 15);
-	cv_fill_style("#080e10"); cv_fill_text(tt, round(m.x) + 2, round(m.y - animRadius - 22));
-	cv_fill_style(ally ? "#8cd9f8" : "#faa7af"); cv_fill_text(tt, round(m.x), round(m.y - animRadius - 24));
+	label_push(m.x, y0 - 30, max(w, cv_measure_text(tt)), 56);
+	cv_fill_style("#080e10"); cv_fill_text(tt, mx + 2, y0 - 16);
+	cv_fill_style(ally ? "#8cd9f8" : "#faa7af"); cv_fill_text(tt, mx, y0 - 18);
+	fill_r(x0 - 3, y0 - 3, w + 6, 30, "#0a0706"); fill_r(x0 - 2, y0 - 2, w + 4, 28, "#c29a4b");
+	barra_vida(mx, y0 + 10, w, m.hp, m.maxHp, ally ? "#2f9fe0" : "#c8302a");
+	fill_r(x0, y0 + 12, w, 12, "#0f1c14"); fill_r(x0, y0 + 12, round(w * (req > 0 ? clamp(m.biomass / req, 0, 1) : 1)), 12, "#2e9e63");
+	var masa = string(floor(m.biomass)) + (req > 0 ? "/" + string(req) : "");
+	cv_font("cifras", 10); cv_text_align("center"); cv_text_baseline("middle");
+	cv_fill_style("#06110b"); cv_fill_text(masa, mx + 1, y0 + 19); cv_fill_style("#ffffff"); cv_fill_text(masa, mx, y0 + 18);
+	cv_text_baseline("alphabetic");
+}
+/// Barra de vida del mundo: fina para los básicos; con marco dorado, tramos y número para Madres, jefes y élites
+function barra_vida(cx, abajo, w, hp, tope, col, mini = false) {
+	var f = tope > 0 ? clamp(hp / tope, 0, 1) : 0, x0 = round(cx - w / 2);
+	if (mini) { var ym = round(abajo - 4); fill_r(x0 - 1, ym - 1, w + 2, 6, "#0a0706"); fill_r(x0, ym, round(w * f), 4, col); return; }
+	var y0 = round(abajo - 10), fw = round(w * f), t = string(max(0, ceil(hp))), mx = round(cx);
+	cv_font("cifras", 11); cv_text_align("center"); cv_text_baseline("middle");
+	var tw = ceil(cv_measure_text(t)) / 2 + 6;
+	cv_begin(); cv_move(mx - tw - 6, y0 - 1); cv_line(mx - tw, y0 - 13); cv_line(mx + tw, y0 - 13); cv_line(mx + tw + 6, y0 - 1); cv_close();
+	cv_fill_style("#120d0a"); cv_fill(); cv_stroke_style("#a8823c"); cv_line_width(1); cv_stroke();
+	cv_fill_style("#ffffff"); cv_fill_text(t, mx, y0 - 6);
+	fill_r(x0 - 3, y0 - 3, w + 6, 16, "#0a0706"); fill_r(x0 - 2, y0 - 2, w + 4, 14, "#c29a4b"); fill_r(x0, y0, w, 10, "#1c0f0c");
+	if (fw > 0) { fill_r(x0, y0, fw, 10, col); fill_r(x0, y0, fw, 4, "rgba(255,255,255,.22)"); fill_r(x0, y0 + 8, fw, 2, "rgba(0,0,0,.28)"); }
+	for (var i = 1; i < 8; i++) fill_r(round(x0 + w * i / 8), y0, 1, 10, "#120d0a");
+	cv_text_baseline("alphabetic");
 }
 
 global.trail_sprs = {};
@@ -134,6 +157,7 @@ function drawWorldFloor() {
 }
 
 function drawRoleTools() {
+	pul_manchas_draw();
 	for (var i = 0, _q4 = ST.beacons; i < array_length(_q4); i++) { var bc = _q4[i];
 		if (bc.team != "ally" && !isPointVisibleToAlly(bc.x, bc.y)) continue;   // balizas rivales solo si la niebla las deja ver
 		if (!inViewPad(bc.x, bc.y, bc.radius + 140)) continue;
@@ -143,7 +167,7 @@ function drawRoleTools() {
 		drawBeaconMarkers(bc);
 		if (!fading) drawBeaconArt(bc);
 		if (bc.hp < bc.maxHp) { var bpx = bc[$ "px"] ?? bc.x, bpy = bc[$ "py"] ?? bc.y;
-			fill_r(round(bpx - 14), round(bpy - 132), 28, 5, "#080e10"); fill_r(round(bpx - 13), round(bpy - 131), round(26 * clamp(bc.hp / bc.maxHp, 0, 1)), 3, "#4fc1ee"); }
+			barra_vida(bpx, bpy - 127, 34, bc.hp, bc.maxHp, bc.team == "ally" ? "#2f9fe0" : "#c8302a", true); }
 	}
 	for (var j = 0, _q5 = ST.collectors; j < array_length(_q5); j++) { var c = _q5[j];
 		if ((c.team != "ally" && !isPointVisibleToAlly(c.x, c.y)) || !inViewPad(c.x, c.y, c.radius + 700)) continue;
@@ -152,7 +176,7 @@ function drawRoleTools() {
 		ring_stroke(c.x, c.y, c.radius, "rgba(77,219,143, 0.16)", 2, [5, 7]);
 		ring_stroke(c.x, c.y, 20 + sin(c.pulse) * 3, "rgba(77,219,143, 0.4)", 2);
 		drawNodeArt(c, fill);
-		if (c.hp < c.maxHp) { fill_r(cx - 15, cy - 92, 30, 5, "#080e10"); fill_r(cx - 14, cy - 91, round(28 * clamp(c.hp / c.maxHp, 0, 1)), 3, "#4ddb8f"); }
+		if (c.hp < c.maxHp) barra_vida(cx, cy - 87, 34, c.hp, c.maxHp, c.team == "ally" ? "#2f9fe0" : "#c8302a", true);
 	}
 }
 
@@ -377,14 +401,12 @@ function draw_mob(m) {
 	}
 	var tagColor = m.tagColor ?? (m.behavior == "boss" ? "#f3c349" : (m.behavior == "aggressive" ? "#f9924d" : "#3bceba"));
 	var lift = (m[$ "apex"] ?? false) ? m.radius : 0;   // el dibujo del ápice llega a ~2 radios
+	var elite = m.behavior == "boss" || (m[$ "apex"] ?? false) || (m[$ "evo"] ?? 0) > 0, bw = round(elite ? clamp(m.radius * 2.2, 56, 130) : clamp(m.radius * 1.8, 30, 60)), bb = round(m.y - m.radius - lift - 10);
 	if (!sget(m, "genericElite", false)) {
-		cv_font("ps2p", 8); label_push(m.x, m.y - m.radius - lift - 18, cv_measure_text(m.name), 11);
-		px_text(m.name, round(m.x), round(m.y - m.radius - lift - 18), tagColor, 8, 1);
+		cv_font("ps2p", 8); label_push(m.x, bb - (elite ? 36 : 17), max(bw, cv_measure_text(m.name)), elite ? 36 : 17);
+		px_text(m.name, round(m.x), bb - (elite ? 27 : 9), tagColor, 8, 1);
 	}
-	if (m.hp < m.maxHp) {
-		var bw = m.radius * 2, bx = round(m.x - bw / 2), by = round(m.y - m.radius - lift - 12);
-		fill_r(bx - 1, by - 1, bw + 2, 6, "#080e10"); fill_r(bx, by, round(bw * clamp(m.hp / m.maxHp, 0, 1)), 4, tagColor);
-	}
+	barra_vida(m.x, bb, bw, m.hp, m.maxHp, "#c8302a", !elite);
 	if (m.type == "invader" && m.evoBase != undefined && m.evo < 3) {
 		var lo = m.evo > 0 ? m.evoNeed[m.evo - 1] : 0, hi = m.evoNeed[m.evo];
 		var bw2 = m.radius * 2, bx2 = round(m.x - bw2 / 2), by2 = round(m.y - m.radius - 6);
@@ -401,10 +423,11 @@ function draw_minion(mn) {
 	cv_save(); cv_pose(mn.x, foot - h.z, mn.x, foot, 0, h.sx, h.sy);
 	swimPose(mn, T, _minion_body_fn, { mn: mn, t: T });
 	cv_restore();
+	barra_vida(mn.x, mn.y - mn.radius - 3 - h.z, 28, mn.hp, sget(mn, "maxHp", 55) ?? 55, mn.team == "ally" ? "#2f9fe0" : "#c8302a", true);
 	if (mn.squadOwnerId == "player") {
 		var hv = mn.squadRole == "harvester", col = hv ? "#4ddb8f" : "#f3c349";
 		ring_stroke(mn.x, mn.y, mn.radius + 7, col, 2, [4, 3]);
-		px_text(hv ? "REC" : "CAZ", mn.x, mn.y - mn.radius - 10, col, 7, 1);
+		px_text(hv ? "REC" : "CAZ", mn.x, mn.y - mn.radius - 12, col, 7, 1);
 	}
 	cv_restore();
 }
@@ -431,20 +454,9 @@ function drawMobsAndMinions() {
 	drawTacticalMarkersWorld();
 	drawLockReticle();
 }
-global.MARKER_STYLE = { support: ["+", "#4fc1ee"], collect: ["B", "#4ddb8f"], danger: ["!", "#ff576d"], rally: ["R", "#f3c349"], defend: ["D", "#b092f7"] };
-function drawTacticalMarkersWorld() {
-	for (var i = 0, _q9 = ST.tacticalMarkers; i < array_length(_q9); i++) { var mk = _q9[i];
-		if (mk.life <= 0 || !isPointVisibleToAlly(mk.x, mk.y) || !inViewPad(mk.x, mk.y, 90)) continue;
-		var st = global.MARKER_STYLE[$ mk.kind] ?? global.MARKER_STYLE.support, pulse = 1 + sin(ST.timeElapsed * 4) * 0.06;
-		cv_save(); cv_alpha(min(0.85, mk.life / 4 + 0.2));
-		ring_stroke(mk.x, mk.y, 46 * pulse, st[1], 2, [6, 5]);
-		cv_fill_style("rgba(10,10,20,.75)"); cv_circle(mk.x, mk.y, 12);
-		cv_fill_style(st[1]); cv_font("silkb", 12); cv_text_align("center"); cv_text_baseline("middle"); cv_fill_text(st[0], mk.x, mk.y + 1);
-		cv_restore(); }
-}
 function drawLockReticle() {
 	var t = ST.lockTarget;
-	if (t == undefined || !((global.IS_TOUCH && ST.autoAim) || ST.autoFire) || ST.mode != "playing" || !(t.hp > 0)) return;
+	if (t == undefined || !(global.tac.clic || (global.IS_TOUCH && ST.autoAim) || ST.autoFire) || ST.mode != "playing" || !(t.hp > 0)) return;
 	if (!isLiveTarget(t) || sget(t, "respawnTimer", 0) > 0 || !isPointVisibleToAlly(t.x, t.y)) return;
 	var p = runPlayer();
 	if (p == undefined || p.respawnTimer > 0) return;
@@ -501,8 +513,7 @@ function draw_organ(org) {
 	}
 	if (suelo_hay(org.team, org.x, org.y)) { var ap = suelo_apoyo(org); suelo_frente(org.team, ap); }
 	if (org.hp < org.maxHp) {
-		var colHp = org.type == "colony" ? "#f3c349" : (org.type == "turret" ? "#4fc1ee" : (org.type == "heal" ? "#4ddb8f" : "#b092f7"));
-		fill_r(ox - hs, oy - hs - 8, hs * 2, 5, "#080e10"); fill_r(ox - hs + 1, oy - hs - 7, round((hs * 2 - 2) * clamp(org.hp / org.maxHp, 0, 1)), 3, colHp);
+		barra_vida(ox, oy - hs - 3, min(56, hs * 2), org.hp, org.maxHp, org.team == "enemy" ? "#c8302a" : "#2f9fe0", true);
 	}
 	cv_restore();
 }
@@ -534,10 +545,16 @@ function draw_agent_label(b) {
 	var lbl = "[" + rl.tag + "] " + b.name + (array_length(b.carriedEggs) > 0 ? " HUEVO×" + string(array_length(b.carriedEggs)) : "");
 	cv_save(); cv_translate(0, -liftAt(b.x, b.y) - hopOf(b).z);
 	cv_font("ps2p", 8); var lw = ceil(cv_measure_text(lbl)) + 8;
-	fill_r(round(b.x - lw / 2), round(b.y - b.radius - 30), lw, 14, "rgba(8,14,16,.7)");
-	px_text(lbl, round(b.x), round(b.y - b.radius - 20), b.team == "ally" ? "#f8fafc" : "#faa7af", 8, 1);
-	var bw = b.radius * 2.1, bx = round(b.x - bw / 2), by = round(b.y - b.radius - 13);
-	fill_r(bx - 1, by - 1, bw + 2, 6, "#080e10"); fill_r(bx, by, round(bw * clamp(b.hp / b.maxHp, 0, 1)), 4, b.team == "ally" ? "#4ddb8f" : "#ff576d");
+	fill_r(round(b.x - lw / 2), round(b.y - b.radius - 36), lw, 14, "rgba(8,14,16,.7)");
+	px_text(lbl, round(b.x), round(b.y - b.radius - 26), b.team == "ally" ? "#f8fafc" : "#faa7af", 8, 1);
+	// círculo de nivel, vida en tramos de 25 y carga
+	var bw = max(40, b.radius * 2.4), bx = round(b.x - bw / 2) + 7, by = round(b.y - b.radius - 14), v;
+	fill_r(bx - 1, by - 1, bw + 2, 9, "#080e10"); fill_r(bx, by, round(bw * clamp(b.hp / b.maxHp, 0, 1)), 7, b.isPlayer ? "#4ddb8f" : (b.team == "ally" ? "#4fc1ee" : "#ff576d"));
+	cv_fill_style("rgba(8,14,16,.65)");
+	for (v = 25; v < b.maxHp; v += 25) cv_fill_rect(round(bx + bw * v / b.maxHp), by, 1, v mod 100 != 0 ? 3 : 7);
+	fill_r(bx - 1, by + 8, bw + 2, 5, "#080e10"); fill_r(bx, by + 8, round(bw * clamp(b.cargo / max(1, b.maxCargo), 0, 1)), 4, "#f3c349");
+	cv_fill_style("#f3d27a"); cv_circle(bx - 8, by + 3.5, 10); cv_fill_style("#101a30"); cv_circle(bx - 8, by + 3.5, 8);
+	ui_text(string(b.isPlayer && ST.run != undefined ? ST.run.level : sget(b, "raceLvl", 1)), bx - 7.5, by + 4, "#ffffff", 8, "center", "ps2p", "middle");
 	cv_restore();
 }
 function draw_agent(b) {
@@ -629,6 +646,7 @@ function drawPreviewShapes() {
 }
 function drawFogAndFloatingTexts() {
 	perf("");
+	pul_golpes_draw();
 	drawSceneryFront();
 	perf("drawSceneryFront");
 	fog_build_surface();
@@ -791,7 +809,6 @@ function renderGameplay() {
 }
 
 // ---------- radar ----------
-function radar_rect() { var s = 168; return { x: view_w() - s - 12 - 6, y: view_h() - s - 12 - 6 - 64, s: s }; }
 function renderPixelRadar(ox, oy, s) {
 	var sc = s / global.WORLD_SIZE;
 	cv_save(); cv_translate(ox, oy);
@@ -844,14 +861,7 @@ function renderPixelRadar(ox, oy, s) {
 		draw_surface_stretched(global.fogSurfOut, 0, 0, s, s);
 		gpu_set_texfilter(false);
 	}
-	for (var k = 0, _q26 = ST.tacticalMarkers; k < array_length(_q26); k++) { var mk = _q26[k];
-		if (!isPointVisibleToAlly(mk.x, mk.y)) continue;
-		var st = global.MARKER_STYLE[$ mk.kind] ?? global.MARKER_STYLE.support, px = mk.x * sc, py = mk.y * sc;
-		cv_alpha(min(1, mk.life / 5 + 0.25));
-		ring_stroke(px, py, 5 + (1 - mk.life / mk.maxLife) * 3, st[1], 1.5);
-		fill_r(px - 4, py - 4, 8, 8, "#101018");
-		cv_fill_style(st[1]); cv_font("silkb", 8); cv_text_align("center"); cv_text_baseline("middle"); cv_fill_text(st[0], px, py + 0.5);
-		cv_alpha(1); }
+	ping_radar(sc);
 	var pl = runPlayer();
 	if (pl != undefined && pl.respawnTimer <= 0) {
 		var near = undefined, nd = infinity;
@@ -871,5 +881,12 @@ function renderPixelRadar(ox, oy, s) {
 	var rx1 = clamp(round((ST.camera.x + vw / 2) * sc), 0, s), ry1 = clamp(round((ST.camera.y + vh / 2) * sc), 0, s);
 	cv_stroke_style("rgba(255,255,255, 0.55)"); cv_line_width(1);
 	if (rx1 > rx0 && ry1 > ry0) cv_stroke_rect(rx0, ry0, rx1 - rx0, ry1 - ry0);
+	// cara de cada célula, con su vida alrededor
+	for (var w1 = 0; w1 < 3; w1++) for (var w2 = 0, _q28 = ST.agents; w2 < array_length(_q28); w2++) { var ga = _q28[w2], tipo = ga.team == "enemy" ? 2 : (ga.isPlayer ? 1 : 0);
+		if (tipo != w1 || ga.respawnTimer > 0 || (tipo == 2 && !isPointSeenByScout(ga.x, ga.y))) continue;
+		var fx = clamp(ga.x * sc, 11, s - 11), fy = clamp(ga.y * sc, 11, s - 11);
+		hud_carita("mm" + string(w2), ga, fx, fy, 20, 9, 5.5, 1);
+		cv_stroke_style(tipo == 2 ? "#ff576d" : (tipo == 1 ? "#f3c349" : "#4fc1ee")); cv_line_width(2);
+		cv_begin(); cv_arc(fx, fy, 10, -pi / 2, -pi / 2 + (tipo == 2 ? TAU : max(0.05, TAU * 0.999 * clamp(ga.hp / ga.maxHp, 0, 1)))); cv_stroke(); }
 	cv_restore();
 }

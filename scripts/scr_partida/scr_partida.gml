@@ -75,9 +75,9 @@ function createAgent(opts) {
 		carriedEggs: [], anim: createCellAnimState(),
 		aiTimer: 0, aiGoal: { x: global.WORLD_SIZE / 2, y: global.WORLD_SIZE / 2 },
 		// campos que el original añade sobre la marcha
-		manualAngle: undefined, aimLock: undefined, trailTimer: 0, mitosisClones: [], minionCd: 0,
-		botStage: 0, intent: undefined, shield: 0, lastHitBy: undefined, dashAng: 0, pingCd: 0,
-		auraT: 0, enemyBuildT: 0, stuckT: 0, lastPos: undefined, buildCd: 0, engAccT: 0, ramCd: 0,
+		manualAngle: undefined,
+		botStage: 0, shield: 0, pingCd: 0,
+		ramCd: 0,
 		// 1.5.41-1.9.x
 		spawnGrace: 0, hurtT: -99, foeId: undefined, foeT: 0, markedUntil: 0, slowUntil: 0, abTick: 0, fly: undefined, _fly: false, _air: false, _z: 0,
 		plan: undefined, supportGoal: undefined, supportGoalWhy: "", _lvToast: -9999, _planT: -9, _th: 1, _ix: 0, _iy: 0, _if: false
@@ -93,6 +93,7 @@ function fuentes_partida() {
 	if (global.selftest >= 0) show_debug_message("FUENTES ms=" + string((get_timer() - t) / 1000));
 }
 function startMatch() {
+	pul_limpia(); membrana("#7dffc4", 750);
 	rollMinionLooks();
 	if (ST.habitatMode) habitat_toggle(false);
 	hab_flush();
@@ -107,7 +108,7 @@ function startMatch() {
 	ST.stats = { bioDeposited: 0, kills: 0, organsBuilt: 0, bounty: 0 };
 	ST.bullets = []; ST.biomassOrbs = []; ST.sporeClouds = []; ST.particles = []; ST.shockwaves = [];
 	ST.trailParticles = []; ST.dashGhosts = []; ST.floatingTexts = []; ST.organs = []; ST.minions = [];
-	ST.minionSeq = 0; ST.tacticalMarkers = []; ST.tacticalMarkerMode = undefined;
+	ST.minionSeq = 0; ST.tacticalMarkers = []; ping_cerrar(); global.sen.mas = false; global.mob.pag = 0; global.rival.u = undefined; global.rival.visto = undefined;
 	org_reset();
 	ST.virusFx = []; ST.prog = undefined; ST.motherAlertAt = -99; ST.nexus = undefined; ST.rivalRaid = undefined;
 	ST.contaminados = []; ST.contamKey = undefined; ST.roamToastDone = false;
@@ -175,8 +176,8 @@ function spawnMob(typeKey, xx, yy) {
 		kind: undefined, boss: false, species: undefined, color: undefined, mother: undefined, reward: 0,
 		evo: 0, evoBase: undefined, evoMass: 0, evoNeed: [], evoCd: 0, evoStrength: 1, baseName: "", berserk: false,
 		guard: false, post: undefined, postIdx: -1, centerRaid: undefined, entering: false, entryTarget: undefined,
-		pLvl: -1, b0: undefined, dmgK: 1, infectOwner: undefined, ownerTeam: undefined, minionRole: undefined, squadOwner: undefined,
-		lastAttackerId: undefined, retargetT: 0, targetRef: undefined, forage: undefined,
+		pLvl: -1, b0: undefined, dmgK: 1,
+		targetRef: undefined, forage: undefined,
 		// 1.5.20-1.9.x: asedio, antiencierro, agresión, guerra entre mobs, ápice
 		siegeClock: undefined, retreatT: 0, retreating: false, ignoreId: undefined, ignoreT: 0, scatterT: 0, chaseId: undefined,
 		threat: undefined, aggroT: 0, provoked: false, warCd: 0, warT: 0, warWith: undefined, duelCd: 0, roamer: false,
@@ -379,6 +380,7 @@ function damageAgent(agent, amount, attacker) {
 	dmg *= (1 - getGuardReduction(agent));
 	agent.hp -= dmg;
 	agent.anim.hitFlash = 0.25;
+	if (attacker != undefined && attacker != agent) { if (sget(attacker, "isPlayer", false)) rival_golpe("agent", agent); else if (agent.isPlayer && attacker[$ "baseSpeed"] != undefined) rival_golpe("agent", attacker); }
 	if (attacker != undefined && attacker[$ "id"] != undefined && sget(attacker, "team", "") != agent.team) { agent.foeId = attacker.id; agent.foeT = 4; }
 	if (agent.isPlayer) { ST.screenShake = min(12, ST.screenShake + 4); sfx_play("hurt"); }
 	if (agent.hp <= 0) {
@@ -449,6 +451,8 @@ function damageMob(mob, amount, attacker) {
 	if (armor > 0) amount = max(amount * global.BAL.armorMinFrac, amount - armor);
 	mob.hp -= amount;
 	mob.anim.hitFlash = 0.25;
+	if (attacker != undefined && sget(attacker, "isPlayer", false)) rival_golpe("mob", mob);
+	pul_golpe(mob, mob.color ?? "#c78bff");
 	if (mob.behavior == "neutral") {
 		mob.fleeTimer = 2.6;
 		if (attacker != undefined) mob.angle = arctan2(mob.y - attacker.y, mob.x - attacker.x);

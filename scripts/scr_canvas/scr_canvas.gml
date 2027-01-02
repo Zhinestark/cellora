@@ -19,9 +19,10 @@ function cv_init() {
 		ps2p: "fonts/pressstart2p.ttf",
 		silk: "fonts/silkscreen.ttf",
 		silkb: "fonts/silkscreen_bold.ttf",
-		lilita: "fonts/lilitaone.ttf"
+		cifras: "fonts/cifras.ttf",   // números del HUD (Arial negrita en el original)
+		lilita: "fonts/lilitaone.ttf",
+		lob: "fonts/lilitaone.ttf"   // la misma letra, medida en píxeles exactos como en el original
 	};
-	global.cv_measure_font = -1;
 	draw_set_circle_precision(64);
 }
 
@@ -33,7 +34,7 @@ function cv_state_new() {
 		lw: 1, alpha: 1,
 		cap: "butt", join: "miter",
 		dash: [],
-		font_key: "ps2p", font_px: 10, font_bold: false, font: -1,
+		font_key: "ps2p", font_px: 10, font: -1,
 		align: "start", baseline: "alphabetic",
 		add: false
 	};
@@ -166,13 +167,8 @@ function cv_stroke_style(v) {
 }
 /// fillStyle/strokeStyle directos desde componentes (evita crear cadenas rgba dinámicas)
 function cv_fill_rgb(r, g, b, a = 1) { var s = global.cv; s.fill_c = make_color_rgb(r, g, b); s.fill_a = clamp(a, 0, 1); s.fill_g = undefined; }
-function cv_stroke_rgb(r, g, b, a = 1) { var s = global.cv; s.stroke_c = make_color_rgb(r, g, b); s.stroke_a = clamp(a, 0, 1); s.stroke_g = undefined; }
-/// "r,g,b" + alfa (patrón "rgba(" + rgb + "," + a + ")" del original)
-function cv_fill_rgbs(rgb, a) { var c = css_col("rgb(" + rgb + ")"); var s = global.cv; s.fill_c = c[0]; s.fill_a = clamp(a, 0, 1); s.fill_g = undefined; }
-function cv_stroke_rgbs(rgb, a) { var c = css_col("rgb(" + rgb + ")"); var s = global.cv; s.stroke_c = c[0]; s.stroke_a = clamp(a, 0, 1); s.stroke_g = undefined; }
 function cv_line_width(w) { global.cv.lw = w; }
 function cv_alpha(a) { global.cv.alpha = clamp(a, 0, 1); }
-function cv_get_alpha() { return global.cv.alpha; }
 function cv_line_cap(c) { global.cv.cap = c; }
 function cv_line_join(j) { global.cv.join = j; }
 function cv_line_dash(arr) { global.cv.dash = arr; }
@@ -195,7 +191,7 @@ function cv_get_font(key, px) {
 		px = max(1, round(px * global.GUI_K));   // en el móvil la letra se crea al tamaño real de la pantalla
 		if (file == undefined) file = global.cv_font_files.ps2p;
 		// font_add mide en puntos: 0,75 pt = 1 px. Las fuentes del laboratorio (lilita, crs) ya llevan sus medidas ajustadas.
-		f = font_add(file, (key == "ps2p" || key == "silk" || key == "silkb") ? px * 0.75 : px, false, false, 32, 0x24FF);
+		f = font_add(file, (key == "ps2p" || key == "silk" || key == "silkb" || key == "lob" || key == "cifras") ? px * 0.75 : px, false, false, 32, 0x24FF);
 		if (f == -1) f = fnt_fallback_get();
 		global.cv_fonts[? fid] = f;
 	}
@@ -839,33 +835,24 @@ function cv_text_setup(str = "") {
 	if (s.baseline == "middle") va = fa_middle; else if (s.baseline == "top" || s.baseline == "hanging") va = fa_top; else if (s.baseline == "bottom") va = fa_bottom;
 	draw_set_halign(ha); draw_set_valign(va);
 }
+/// Las letras del juego no tienen el signo menos tipográfico: se pinta con guion
+function cv_menos(str) { return string_pos("−", str) > 0 ? string_replace_all(str, "−", "-") : str; }
 function cv_fill_text(str, xx, yy) {
 	var s = global.cv;
 	var a = s.fill_a * s.alpha;
 	if (a <= 0) return;
 	var col = s.fill_c;
 	if (s.fill_g != undefined) { var st = s.fill_g.stops; if (array_length(st) > 0) col = st[array_length(st) - 1][1]; }
-	str = tr(string(str));
+	str = cv_menos(tr(string(str)));
 	cv_text_setup(str);
 	draw_set_color(col); draw_set_alpha(a);
 	cv_txt(xx, yy + cv_text_dy(str), str);
 	draw_set_alpha(1);
 }
 function cv_txt(xx, yy, str) { if (global.GUI_K == 1) draw_text(xx, yy, str); else draw_text_transformed(xx, yy, str, 1 / global.GUI_K, 1 / global.GUI_K, 0); }
-function cv_stroke_text(str, xx, yy) {
-	var s = global.cv;
-	var a = s.stroke_a * s.alpha;
-	if (a <= 0) return;
-	str = tr(string(str));
-	cv_text_setup(str); yy += cv_text_dy(str);
-	draw_set_color(s.stroke_c); draw_set_alpha(a);
-	var w = max(1, round(s.lw / 2));
-	for (var ox = -w; ox <= w; ox += w) for (var oy = -w; oy <= w; oy += w) if (ox != 0 || oy != 0) cv_txt(xx + ox, yy + oy, str);
-	draw_set_alpha(1);
-}
 function cv_measure_text(str) {
 	var s = global.cv;
-	str = tr(string(str));
+	str = cv_menos(tr(string(str)));
 	var fb = fb_clase(str, s.font_key);
 	if (s.font == -1) s.font = cv_get_font(s.font_key, s.font_px);
 	draw_set_font(fb > 0 ? fb_font(fb, s.font_key, s.font_px) : s.font);
@@ -893,6 +880,7 @@ global.cv_vista = undefined;   // vista del lienzo con escala en el que se está
 function lienzo_soltar() {
 	surface_reset_target();
 	if (global.cv_vista != undefined) matrix_set(matrix_view, global.cv_vista);
+	if (global.ui_clip != undefined && array_length(global.cv_targets) == 0) ui_scissor_vuelve();   // cambiar de lienzo suelta el recorte
 }
 /// Empieza a dibujar en un lienzo: guarda el contexto y empieza con transformación identidad
 function cv_target_push(cvs, clear = false) {

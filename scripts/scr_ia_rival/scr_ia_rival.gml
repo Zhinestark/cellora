@@ -90,12 +90,14 @@ function nodePlanValid(a, p) {
 	for (var i = 0, _q6 = ST.collectors; i < array_length(_q6); i++) { var c = _q6[i]; if (c.team == a.team && dist(c.x, c.y, p.x, p.y) < global.BOT_PLAN.nodeGap) return false; }
 	return !onBeaconEye(p.x, p.y, 40) && !overlapsStructure("heal", p.x, p.y);
 }
+/// La obra se corre al hueco libre más cercano al colocarla: el plan usa ya ese punto, o el bot repetiría sin fin un sitio que no vale
+function plan_libre(p) { var f = solids_free(p.x, p.y, 16); p.x = f.x; p.y = f.y; return p; }
 function planBeacon(a) {
 	var mom = rivalMother(a), foe = a.team == "ally" ? ST.enemyMother : ST.allyMother;
 	var L = max(1, dist(mom.x, mom.y, foe.x, foe.y)), best = undefined, top = -1000000000;
 	var ts = [0.22, 0.36, 0.5, 0.64, 0.76], ss = [0, 0.17, -0.17, 0.34, -0.34];
 	for (var i = 0; i < 5; i++) for (var j = 0; j < 5; j++) {
-		var p = lanePoint(mom, foe, ts[i], ss[j]);
+		var p = plan_libre(lanePoint(mom, foe, ts[i], ss[j]));
 		if (!inMap(p) || dist(p.x, p.y, mom.x, mom.y) < 700 || dist(p.x, p.y, foe.x, foe.y) < 900) continue;
 		// primero el centro de la ruta (por donde pasa el enemigo), luego los flancos
 		var sc = 2 - abs(ss[j]) * 3 - abs(ts[i] - 0.45) * 2 - dist(a.x, a.y, p.x, p.y) / L * 1.5;
@@ -112,7 +114,7 @@ function planNode(a) {
 	for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) array_push(spots, lanePoint(mom, foe, ts[i], ss[j]));
 	var best = undefined, top = -1000000000, NM = [];
 	for (var m0 = 0, _qm = ST.mobs; m0 < array_length(_qm); m0++) if (_qm[m0].behavior == "neutral") array_push(NM, _qm[m0]);
-	for (var k = 0; k < array_length(spots); k++) { var p = spots[k];
+	for (var k = 0; k < array_length(spots); k++) { var p = plan_libre(spots[k]);
 		var own = dist(p.x, p.y, mom.x, mom.y), otherD = dist(p.x, p.y, foe.x, foe.y);
 		if (!inMap(p) || own < global.RIVAL_ROLE_AI.nodeMinFromMother || own > otherD * 1.15 || !nodePlanValid(a, p)) continue;
 		var sc = (p.sector ? 2 : 0) - dist(a.x, a.y, p.x, p.y) / 900 - own / 2500;

@@ -8,6 +8,10 @@ idioma_lat.ttf: a partir de Open Sans ExtraBold (recortada y renombrada).
 Digitized data copyright (c) 2011, Google Corporation.
 Licencia: Apache License 2.0 (abajo).
 
+cifras.ttf: a partir de Liberation Sans Bold (recortada y renombrada).
+Digitized data copyright (c) 2010 Google Corporation. Copyright (c) 2012 Red Hat, Inc., with Reserved Font Name 'Liberation'.
+Licencia: SIL Open Font License 1.1 (abajo).
+
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 -----------------------------------------------------------

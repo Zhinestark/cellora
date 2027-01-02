@@ -125,7 +125,7 @@ function habitat_toggle(on) {
 			ST.habitatRaidTimer = max(ST.habitatRaidTimer, global.HABITAT_RAID_FIRST); ST.tameSel = undefined;
 			ST.habitatPlayer.x = 0; ST.habitatPlayer.y = 0; ST.habitatCam.x = 0; ST.habitatCam.y = 0;
 		}
-		global.lab.modal = undefined; global.lab.diffOpen = false;
+		global.lab.modal = undefined; global.lab.diffOpen = false; global.lab.rolOpen = false;
 		tex_soltar("Partida"); tex_cargar("Habitat");
 		ST.habitatMode = true; ST.habitatTool = "interact"; ST.habDrag = false;
 		hab_grow(); hab_changed();
@@ -569,7 +569,8 @@ function habitat_paso(dt) {
 	if (sel != undefined) { sel.x = sx; sel.y = sy; sel.angle = sa; }   // la mascota elegida se queda quieta
 	nido_paso(dt); decor_efectos(dt);
 	for (i = array_length(ST.habitatHearts) - 1; i >= 0; i--) { var q = ST.habitatHearts[i]; q.y -= 24 * dt; q.life -= dt; if (q.life <= 0) array_delete(ST.habitatHearts, i, 1); }
-	// choques: solo el tronco de los árboles ya crecidos; decoraciones y muros se saltan
+	// choques: el tronco de los árboles ya crecidos y los corrales; decoraciones y muros se saltan
+	corral_choca(P);
 	var T = PF.habitat.trees;
 	for (var t = 0; t < array_length(T); t++) if (T[t].growth >= 33.3) {
 		var k = hab_tree_px(T[t]) / 3, ft = { x: T[t].x, y: T[t].y - 6 * k, rx: 66 * k, ry: 28 * k };

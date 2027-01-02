@@ -350,10 +350,10 @@ function tac_prueba_paso() {
 	if (f == 371) { p.x = ST.allyMother.x + 260; p.y = ST.allyMother.y; }
 	if (f == 21) { PF.starter = "amoeba"; ST.mode = "lobby"; }
 	if (f == 25) screen_save("selftest_tac_lab.png");
-	if (f == 30) { global.lab.tab = "char"; }
+	if (f == 30) { global.lab.tab = "races"; }
 	if (f == 40) screen_save("selftest_tac_char.png");
 	if (f >= 45 && f < 65) dedo(F, 0, w * 0.5, h * 0.8 - (f - 45) * 8);
-	if (f == 66) { show_debug_message("TACTIL deslizar=" + string(ui_scroll_get("char"))); screen_save("selftest_tac_char2.png"); }
+	if (f == 66) { show_debug_message("TACTIL deslizar=" + string(ui_scroll_get("g_races"))); screen_save("selftest_tac_char2.png"); }
 	if (f == 70) { global.lab.tab = "shop"; }
 	if (f == 80) screen_save("selftest_tac_tienda.png");
 	if (f == 85) habitat_toggle(true);
@@ -465,7 +465,7 @@ function ficha_prueba_paso() {
 	var f = global.prueba_fic++, i;
 	var foto = function(n) { screen_save("selftest_fic_" + n + ".png"); };
 	var ve = function(n, ok) { show_debug_message("TACTIL " + (ok ? "bien " : "ERROR ") + n); };
-	if (f == 2) { PF.starter = "amoeba"; ST.mode = "lobby"; global.lab.tab = "char"; ST.custom.role = "hunter"; }
+	if (f == 2) { PF.starter = "amoeba"; ST.mode = "lobby"; global.lab.tab = "races"; ST.custom.role = "hunter"; }
 	if (f == 10) foto("char");
 	if (f == 12) ficha_abrir();
 	if (f >= 20 && f < 60) { if ((f - 20) mod 10 == 0) ui_action("fic:t:" + string((f - 20) div 10)); if ((f - 20) mod 10 == 9) foto("t" + string((f - 20) div 10)); }

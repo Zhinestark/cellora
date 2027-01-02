@@ -39,38 +39,23 @@ function tour_ver(z) {
 function tour_nav(t) {
 	return ["fn", method({ t: t }, function() {
 		var H = global.LAB_HUBS[lab_hub_de(t)], O = [["tap", "m:nav_" + H.id, "lab:tab:" + H.tabs[0][0]]];
-		if (H.tabs[0][0] != t) array_push(O, ["tap", "m:tab_" + t, "lab:tab:" + t]);
+		if (H.tabs[0][0] != t) array_push(O, ["tap", t == "squad" ? "m:aliados" : "m:tab_" + t, "lab:tab:" + t]);
 		return O; })];
 }
-function tour_a_jugar() { if (global.lab.modal != undefined && global.lab.modal.kind == "rolestats") global.lab.modal = undefined; global.lab.tab = "play"; }
+function tour_a_jugar() { global.lab.tab = "play"; }
 function tour_pasos_lab() {
 	return [
 		{ ph: 0, t: "BIENVENIDO AL LABORATORIO", hl: ["m:perfil"], say: "Aquí preparas tu célula antes de cada partida. Yo toco los botones por ti y tú solo miras. Cuando sea *tu turno*, te aviso." },
 		{ ph: 1, t: "TU CÉLULA", hl: ["m:escenario"], say: "Esta es la pestaña *JUGAR*: tu célula, vista al microscopio.",
-			demo: [["move", "lab:poke"], ["gate"], ["say", "Arriba están su *nombre* y su *rol*. Para cambiarlos, abre *PERSONAJES*."], ["hl", ["m:titulo"]], ["move", "m:titulo"]] },
+			demo: [["move", "lab:poke"], ["gate"], ["say", "Arriba están su *nombre* y su *rol*. Toca el rol para cambiarlo."], ["hl", ["m:titulo"]], ["move", "m:titulo"]] },
 		{ ph: 1, t: "TUS PERSONAJES", hl: ["m:nav_char"], say: "En *PERSONAJES* están todos los organismos del juego.",
 			demo: [["undo", tour_a_jugar], tour_nav("races"), ["hl", ["gal:usa:"]], ["say", "*ELEGIR* lo pone en tu célula. Los que faltan se consiguen con *cartas* en los cofres."], ["move", "gal:usa:"], ["gate"],
 				["hl", ["gal:col:"]], ["say", "Los *colores* son gratis para todos."], ["move", "gal:col:"], ["gate"], ["hl", ["gal:ver:r_"]], ["say", "*FICHA* enseña sus estadísticas, sus habilidades en movimiento y tus *builds*."], ["move", "gal:ver:r_"]] },
-		{ ph: 1, t: "ORGANISMO Y ROL", hl: ["m:nav_char"], say: "Abro *ROL Y NIVEL*, donde eliges *organismo* y *rol*.",
-			demo: [["undo", tour_a_jugar], tour_nav("char"), ["hl", ["lab:inspect:"]], ["say", "Cada *organismo* tiene su propia habilidad y sus propias estadísticas."], ["move", "lab:inspect:"], ["gate"],
-				["hl", ["m:c_hab"]], ["say", "Esta es su *habilidad especial*: la usarás con una tecla durante la partida."], ["move", "m:c_hab"], ["gate"],
-				["hl", ["m:c_barras"]], ["say", "Estas barras resumen qué tan fuerte es *con tu rol*: lo que sube se ve en verde y lo que baja, en rojo."], ["move", "m:c_barras"]] },
-		{ ph: 1, t: "ELIGE UN ORGANISMO", tab: "char", hl: ["lab:inspect:"], say: "*TU TURNO:* toca un organismo. Cada uno tiene otra habilidad y otras estadísticas.",
-			goal: "Toca un organismo", watch: "lab:inspect:",
-			demo: [["fn", function() { var L = lab_owned_races(), r = L[0]; for (var i = 0; i < array_length(L); i++) if (L[i] != ST.inspectRace) { r = L[i]; break; } return [["tap", "lab:inspect:" + r, "lab:inspect:" + r]]; }]],
-			ok: "Mira cómo cambia su *habilidad* y sus barras. La ★ marca buena afinidad con tu rol; el número de un candado es su costo en *ADN*.", ok_hl: ["m:c_hab", "m:c_barras"] },
-		{ ph: 1, t: "ESTADÍSTICAS DEL ROL", hl: ["m:nav_char"], say: "Ahora los *roles*, en la misma pantalla.",
-			demo: [["undo", tour_a_jugar], tour_nav("char"), ["hl", ["m:c_barras"]], ["say", "Cada rol mueve tus barras: lo *verde* sube y lo *rojo* baja, con la misma escala que VEL, VID y ATQ. Toca un rol y mira cómo se mueven."], ["move", "m:c_barras"], ["gate"],
-				["hl", ["lab:rolestats"]], ["say", "Si quieres los valores exactos, pulso *NÚMEROS*…"], ["tap", "lab:rolestats", "lab:rolestats"],
-				["fn", function() {
-					var S = [["VELOCIDAD", "qué tan rápido nadas"], ["VIDA MÁX.", "cuánto aguantas antes de caer"], ["DAÑO / TIRO", "lo que quita cada disparo"], ["DAÑO / SEG.", "el daño total por segundo"], ["CADENCIA", "cada cuántos segundos disparas"], ["CAPACIDAD", "cuánta biomasa puedes cargar"], ["VISIÓN", "qué tan lejos ves"]], O = [];
-					for (var i = 0; i < 7; i++) array_push(O, ["say", "*" + S[i][0] + "*: " + S[i][1] + "."], ["hl", ["mod:none", "m:rs_" + string(i)]], ["move", "m:rs_" + string(i)], ["gate"]);
-					return O; }],
-				["say", "Eso es todo: *base → con rol*. La vida no cambia por rol."], ["gate"], ["fn", function() { global.lab.modal = undefined; }], ["hl", ["m:c_barras"]]] },
-		{ ph: 1, t: "ELIGE UN ROL", tab: "char", hl: ["lob:role:"], say: "*TU TURNO:* toca un rol. Cada rol cambia qué haces en el equipo.",
+		{ ph: 1, t: "ELIGE UN ROL", tab: "play", hl: ["lab:rol"], say: "*TU TURNO:* toca un rol. Cada rol cambia qué haces en el equipo.",
 			goal: "Toca un rol", watch: "lob:role:",
-			demo: [["fn", function() { var r = ST.custom.role == "scout" ? "harvester" : "scout"; return [["tap", "lob:role:" + r, "lob:role:" + r]]; }]],
-			ok: "¡Bien! Cada rol da una *ventaja propia* (la franja de abajo) y cambia tus estadísticas.", ok_hl: ["m:c_ventaja"] },
+			demo: [["fn", function() { var r = ST.custom.role == "scout" ? "harvester" : "scout", O = [["tap", "lob:role:" + r, "lob:role:" + r]]; return global.lab.rolOpen ? O : array_concat([["tap", "lab:rol", "lab:rol"]], O); }]],
+			ok: "¡Bien! Cada rol da una *ventaja propia* y cambia tus estadísticas.", ok_hl: ["m:titulo"] },
+		{ ph: 1, t: "ESTADÍSTICAS DEL ROL", hl: ["fic:abrir"], say: "Pulsa *ESTADÍSTICAS Y HABILIDADES* para ver los valores de cada personaje con cada rol.", demo: [["move", "fic:abrir"]] },
 		{ ph: 2, t: "DIFICULTAD", hl: ["lab:diff"], say: "La *IA rival* tiene 4 niveles de dureza.",
 			demo: [["undo", function() { global.lab.diffOpen = false; }], ["tap", "lab:diff", "lab:diff"], ["fn", function() { global.lab.diffOpen = true; }], ["hl", ["lob:diff:"]],
 				["say", "*NORMAL*: ideal para aprender. Recompensa: ADN x1."], ["move", "lob:diff:normal"], ["gate"],
@@ -92,7 +77,7 @@ function tour_pasos_lab() {
 				["say", "*ALEATORIO* prueba combinaciones al azar. Es solo estético: no cambia tus estadísticas."], ["hl", ["lab:random"]], ["move", "lab:random"]] },
 		{ ph: 3, t: "MI COLECCIÓN", hl: ["m:nav_char"], say: "Todo lo que has conseguido queda en *MI COLECCIÓN*.",
 			demo: [["undo", tour_a_jugar], tour_nav("coll"), ["hl", ["gal:f:coll:"]], ["say", "El corazón de una tarjeta la guarda en *DESEOS*. En *TALLER* canjeas tus repetidos."], ["move", "gal:f:coll:wish"]] },
-		{ ph: 3, t: "ESCUADRÓN", hl: ["m:tab_squad"], say: "Esta pestaña es tu *escuadrón*.",
+		{ ph: 3, t: "ESCUADRÓN", hl: ["m:aliados"], say: "Esta pestaña es tu *escuadrón*.",
 			demo: [["undo", tour_a_jugar], tour_nav("squad"), ["hl", ["lab:addbot"]], ["say", "Aquí sumas *aliados* de la IA y eliges su organismo y su rol."], ["move", "lab:addbot"]] },
 		{ ph: 4, t: "MISIONES DIARIAS", hl: ["m:nav_quests"], say: "En *PREMIOS* están las misiones diarias y los logros.",
 			demo: [["undo", tour_a_jugar], tour_nav("quests"), ["say", "Cada misión da una *recompensa* por jugar. Vuelve cada día por otras nuevas."], ["hl", ["m:misiones"]]] },
@@ -106,7 +91,7 @@ function tour_tienda() {
 		"COFRES": "Cofres: cada categoría tiene su propia tabla de recompensas. La rareza mejora la calidad y la cantidad.", "TALLER": "Taller: los repetidos de cosméticos y tecnología se convierten en recursos propios que puedes canjear.",
 		"ADN": "ADN: sirve para subir de nivel a tus personajes y para cofres normales. Puedes canjearlo por núcleos o comprarlo.", "NÚCLEOS": "Núcleos: la moneda premium para cofres épicos y legendarios.", "APOYA EL JUEGO": "Donar: apoya el desarrollo del juego con un aporte voluntario." };
 	var O = [], S = global.shop_secs;
-	for (var i = 0; i < array_length(S); i++) array_push(O, ["say", H[$ S[i][0]] ?? ""], ["hl", ["m:sec_" + string(i)]], ["gate"]);
+	for (var i = 0; i < array_length(S); i++) array_push(O, ["say", H[$ S[i]] ?? ""], ["hl", ["m:sec_" + string(i)]], ["gate"]);
 	return O;
 }
 function tour_pasos_hab() {
@@ -158,7 +143,7 @@ function tour_mostrar() {
 	tour_deshacer();
 	T.ok = false; T.gate = false; T.act = undefined; T.cur = undefined; T.placed = false; T.peek = false; T.text = s.say; T.goal = s[$ "goal"] ?? ""; T.demo = false;
 	T.hl = s.hl; T.place = true; T.wait = 0.16; T.ops = [];
-	if (T.kind == "lab") { global.lab.tab = s[$ "tab"] ?? "play"; global.lab.modal = undefined; global.lab.diffOpen = false;
+	if (T.kind == "lab") { global.lab.tab = s[$ "tab"] ?? "play"; global.lab.modal = undefined; global.lab.diffOpen = false; global.lab.rolOpen = false;
 		if (s[$ "goal"] != undefined && s[$ "tab"] != undefined) global.ui_scroll[$ s.tab] = 0; }   // "tu turno": lo que hay que tocar está arriba del panel
 	if (s[$ "poll"] != undefined) T.base = [ST.habitatPlayer.x, ST.habitatPlayer.y];
 	if (s[$ "goal"] == undefined && s[$ "demo"] != undefined) T.ops = array_concat([], s.demo);
