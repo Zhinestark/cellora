@@ -62,8 +62,23 @@ function plano_arma(tid) {
 	for (i = 0; i < array_length(D.peligros); i++) { q = D.peligros[i]; array_push(P.haz, plano_mundo(P, q[0], q[1])); }
 	global.plano = P;
 	P.claros = rutas_claros(P);
+	plano_orilla(P, .018 * lk);
 	plano_campo(P); ruta_grafo(P);
 	return P;
+}
+/// Por dónde entran los invasores: una franja libre pegada al borde y doce bocas sin árboles hasta la ruta más cercana. No se pintan
+/// (ruta -2 = boca, -3 = franja); van después de rutas y sendas en P.vias
+function plano_orilla(P, w) {
+	var W = P.W, n = array_length(P.vias), c = 157, i, v, k, h;
+	for (i = 0; i < 12; i++) { var s = i div 4, t = W * (.25 + s * .25), e = [[t, c], [t, W - c], [c, t], [W - c, t]][i mod 4], b = undefined, bd = 1000000000, ok = true;
+		for (v = 0; v < n; v++) { var L = P.vias[v].p;
+			for (k = 0; k + 1 < array_length(L); k++) { var dx = L[k + 1][0] - L[k][0], dy = L[k + 1][1] - L[k][1], u = clamp(((e[0] - L[k][0]) * dx + (e[1] - L[k][1]) * dy) / (dx * dx + dy * dy), 0, 1), q = [L[k][0] + u * dx, L[k][1] + u * dy], d = point_distance(e[0], e[1], q[0], q[1]);
+				if (d < bd) { bd = d; b = q; } } }
+		for (h = 0; h < array_length(P.haz) && ok; h++) { var z = P.haz[h], hx = b[0] - e[0], hy = b[1] - e[1];
+			for (k = 0; k < 2; k++) { var zx = k == 0 ? z[0] : W - z[0], zy = k == 0 ? z[1] : W - z[1], f = clamp(((zx - e[0]) * hx + (zy - e[1]) * hy) / max(1, hx * hx + hy * hy), 0, 1);
+				if (point_distance(zx, zy, e[0] + f * hx, e[1] + f * hy) < 290) ok = false; } }
+		if (ok) array_push(P.vias, { p: [e, b], w: w, ruta: -2 }); }
+	array_push(P.vias, { p: [[c, c], [W - c, c], [W - c, W - c], [c, W - c], [c, c]], w: 0, ruta: -3 });
 }
 /// Zona que corresponde a cada sector con nombre: 0 el centro, 3 la más al norte, 4 la más al sur, 1 y 2 las otras dos
 function plano_sectores(P) {
@@ -76,7 +91,7 @@ function plano_sectores(P) {
 /// Cuadrícula con la distancia de cada punto al borde de la ruta, zona o base más cercana (negativa = dentro; 800 = lejos)
 function plano_campo(P) {
 	var n = ceil(P.W / PLANO_C) + 2, F = array_create(n * n, 800), i, j, k, v;
-	for (v = 0; v < array_length(P.vias); v++) { var V = P.vias[v], L = V.p, w = V.w;
+	for (v = 0; v < array_length(P.vias); v++) { var V = P.vias[v], L = V.p, w = V.w; if (V.ruta == -3) continue;
 		for (k = 0; k + 1 < array_length(L); k++) {
 			var ax = L[k][0], ay = L[k][1], dx = L[k + 1][0] - ax, dy = L[k + 1][1] - ay, dd = dx * dx + dy * dy;
 			var m0 = w + 800, i1 = min(n - 1, ceil((max(ax, ax + dx) + m0) / PLANO_C)), j1 = min(n - 1, ceil((max(ay, ay + dy) + m0) / PLANO_C)), j0 = max(0, floor((min(ay, ay + dy) - m0) / PLANO_C));
@@ -123,7 +138,7 @@ function mapa_encaja(B, ft, hp, W) {
 	var i, j, L, f, R = MAPA_GRANDE * .72 + 7, Ry = MAPA_GRANDE * .432 + 7, c = MAPA_CELULA;
 	if (ft != undefined) for (i = 0; i < array_length(ft.parts); i++) { f = ft.parts[i];
 		if (f.low) continue;
-		if (f.x - f.rx < 250 || f.x + f.rx > W - 250 || f.y - f.ry < 250 || f.y + f.ry > W - 250) return false;
+		if (f.x - f.rx < 265 || f.x + f.rx > W - 265 || f.y - f.ry < 295 || f.y + f.ry > W - 265) return false;   // franja del borde: cabe el invasor más grande
 		L = mapa_lista(B.sol, B.gw, f.x, f.y); if (L != undefined) for (j = 0; j < array_length(L); j++) if (elipses_trampa(f, L[j], R, Ry, R, Ry)) return false;
 		L = mapa_lista(B.hop, B.gw, f.x, f.y); if (L != undefined) for (j = 0; j < array_length(L); j++) if (elipses_trampa(f, L[j], c * .72 + 14, c * .432 + 14, c * .78 + 14, c * .585 + 14)) return false; }
 	if (hp != undefined) {
@@ -249,7 +264,7 @@ function ruta_tramo(ax, ay, bx, by, mar) {
 function rutas_lienzo(P, ox, oy) {
 	static ALFA = [.25, .45, .6, 1];   // borde de senda, borde de ruta, senda, ruta
 	var sf = -1, lim = ESC_CH, D = [], i, q, r;
-	for (var v = 0; v < array_length(P.vias); v++) { var V = P.vias[v], w = V.w / ESC_S;
+	for (var v = 0; v < array_length(P.vias); v++) { var V = P.vias[v], w = V.w / ESC_S; if (V.ruta < -1) continue;
 		for (var k = 0; k + 1 < array_length(V.p); k++) {
 			var ax = V.p[k][0] / ESC_S - ox, ay = V.p[k][1] / ESC_S - oy, bx = V.p[k + 1][0] / ESC_S - ox, by = V.p[k + 1][1] / ESC_S - oy, T = ruta_tramo(ax, ay, bx, by, w * 1.2 + 6);
 			if (T == undefined) continue;
@@ -279,7 +294,7 @@ function rutas_motas(P, ox, oy, col) {
 function rutas_radar(sc) {
 	var P = global.plano;
 	if (P == undefined) return;
-	for (var v = 0; v < array_length(P.vias); v++) { var V = P.vias[v];
+	for (var v = 0; v < array_length(P.vias); v++) { var V = P.vias[v]; if (V.ruta < -1) continue;
 		cv_stroke_style(V.ruta < 0 ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.24)"); cv_line_width(max(1.5, V.w * 2 * sc)); cv_begin(); cv_move(V.p[0][0] * sc, V.p[0][1] * sc);
 		for (var k = 1; k < array_length(V.p); k++) cv_line(V.p[k][0] * sc, V.p[k][1] * sc);
 		cv_stroke(); }
@@ -313,7 +328,7 @@ function ruta_tabla(P, fin, carril) {
 	T = array_create(array_length(P.nodos), 1000000000); T[fin] = 0;
 	var Q = [fin];
 	for (var h = 0; h < array_length(Q); h++) { var a = Q[h], L = P.lados[a], da = T[a];
-		for (var i = 0; i < array_length(L); i++) { var l = L[i], nd = da + l[1] * (l[2] == carril ? .7 : (l[2] >= 0 ? 1.35 : 1.15)); if (nd < T[l[0]] - .01) { T[l[0]] = nd; array_push(Q, l[0]); } } }
+		for (var i = 0; i < array_length(L); i++) { var l = L[i], nd = da + l[1] * (l[2] == carril ? .7 : (l[2] >= 0 ? 1.35 : (l[2] == -3 ? 1.8 : 1.15))); if (nd < T[l[0]] - .01) { T[l[0]] = nd; array_push(Q, l[0]); } } }
 	P.tablas[$ key] = T;
 	return T;
 }
@@ -330,19 +345,21 @@ function ruta_recta(m, x0, y0, x1, y1, r) {
 /// Hacia dónde debe andar `e` para llegar a (gx, gy): recto si puede; si no, por las rutas. Devuelve { x, y }
 function ruta_meta(e, gx, gy, r) {
 	var P = global.plano, m = global.esc, k = e[$ "_rt"], t = ST.timeElapsed;
-	if (k == undefined) { k = { x: gx, y: gy, gx: gx, gy: gy, t: -1, recto: true, carril: -9, ct: 0 }; e._rt = k; }
+	if (k == undefined) { k = { x: gx, y: gy, gx: gx, gy: gy, t: -1, recto: true, carril: -9, ct: 0, cerca: 35 }; e._rt = k; }
 	if (P == undefined || m == undefined) { k.x = gx; k.y = gy; return k; }
-	if (t < k.t && abs(gx - k.gx) + abs(gy - k.gy) < 200) { if (k.recto) { k.x = gx; k.y = gy; return k; } if (point_distance(e.x, e.y, k.x, k.y) > 90) return k; }
-	k.gx = gx; k.gy = gy; k.t = t + .35 + random(.2);
+	if (t < k.t && abs(gx - k.gx) + abs(gy - k.gy) < 200) { if (k.recto) { k.x = gx; k.y = gy; return k; } if (point_distance(e.x, e.y, k.x, k.y) > k.cerca) return k; }
+	k.gx = gx; k.gy = gy; k.t = t + .35 + random(.2); k.cerca = 35;
 	var d = point_distance(e.x, e.y, gx, gy), dg = d;
 	k.recto = d < 110 || (d < 1000 && ruta_recta(m, e.x, e.y, gx, gy, r));
 	if (k.recto) { k.x = gx; k.y = gy; return k; }
 	// cada salida de una base elige carril, para que las partidas no vayan siempre por el mismo
 	if (k.carril == -9 || (t - k.ct > 40 && min(point_distance(e.x, e.y, P.a[0], P.a[1]), point_distance(e.x, e.y, P.e[0], P.e[1])) < 500)) { k.carril = P.carriles[irandom(array_length(P.carriles) - 1)]; k.ct = t; }
 	var fin = ruta_nodo(P, gx, gy), T = ruta_tabla(P, fin, k.carril), N = P.nodos, b = -1, bd = 1000000000;
-	for (var i = 0; i < array_length(N); i++) { d = point_distance(e.x, e.y, N[i][0], N[i][1]); if (d > 1100 || (d < 90 && i != fin)) continue; var s = d * .7 + T[i];   // .7 es lo más barato del grafo: nunca compensa volver atrás
+	for (var i = 0; i < array_length(N); i++) { d = point_distance(e.x, e.y, N[i][0], N[i][1]); if (d > 1100 || (d < 35 && i != fin)) continue; var s = d * .7 + T[i];   // .7 es lo más barato del grafo: nunca compensa volver atrás
 		 if (s < bd && ruta_recta(m, e.x, e.y, N[i][0], N[i][1], r)) { bd = s; b = i; } }
-	if (b < 0) {   // nada a la vista: por la ruta más cercana, hacia el siguiente punto
+	if (b < 0) {   // ningún punto a la vista (entra por el borde, entre árboles): busca un claro cercano desde el que sí se vea alguno
+		var q = ruta_claro(P, m, e.x, e.y, gx, gy, r, T);
+		if (q != undefined) { k.x = q[0]; k.y = q[1]; k.t = t + 6; k.cerca = 30; return k; }
 		b = ruta_nodo(P, e.x, e.y);
 		if (b != fin && point_distance(e.x, e.y, N[b][0], N[b][1]) < 130) { var V = P.lados[b], c = b; for (var j = 0; j < array_length(V); j++) if (T[V[j][0]] < T[c]) c = V[j][0]; b = c; }
 	}
@@ -350,5 +367,26 @@ function ruta_meta(e, gx, gy, r) {
 	else { k.x = N[b][0]; k.y = N[b][1]; }
 	return k;
 }
+/// Rodeo: el mejor sitio al que se llega recto y desde el que se ve un punto de paso o la propia meta. undefined si no hay
+function ruta_claro(P, m, x0, y0, gx, gy, r, T) {
+	static LEJOS = [140, 280, 480, 760];
+	var N = P.nodos, out = undefined, bd = 1000000000, W = P.W, mar = r + 30;
+	for (var h = 0; h < 16; h++) { var ca = cos(h * TAU / 16), sa = sin(h * TAU / 16);
+		for (var l = 0; l < 4; l++) { var d = LEJOS[l], px = clamp(x0 + ca * d, mar, W - mar), py = clamp(y0 + sa * d, mar, W - mar);
+			d = point_distance(x0, y0, px, py);
+			if (d < 110) continue;
+			if (!ruta_recta(m, x0, y0, px, py, r)) break;
+			var dg = point_distance(px, py, gx, gy), s = d + dg * .7;
+			if (dg < 1000 && s < bd && ruta_recta(m, px, py, gx, gy, r)) { bd = s; out = [px, py]; }
+			for (var i = 0; i < array_length(N); i++) { var dn = point_distance(px, py, N[i][0], N[i][1]); s = d + dn * .7 + T[i];
+				if (dn < 1100 && s < bd && ruta_recta(m, px, py, N[i][0], N[i][1], r)) { bd = s; out = [px, py]; } } } }
+	return out;
+}
 /// Ángulo para andar hacia un punto siguiendo las rutas
 function ruta_ang(e, gx, gy, r) { var k = ruta_meta(e, gx, gy, r); return arctan2(k.y - e.y, k.x - e.x); }
+/// Lo mismo para criaturas e invasores; si empujan un tronco sin avanzar, se apartan un momento como los bots
+function ruta_anda(e, gx, gy, r, dt) {
+	var a = ruta_ang(e, gx, gy, r), q = { x: cos(a), y: sin(a) };
+	bot_desatasca(e, q, dt);
+	return arctan2(q.y, q.x);
+}

@@ -1450,12 +1450,12 @@ function updateMobsAndMinions(dt) {
 			var dT = dist(m.x, m.y, targetAgent.x, targetAgent.y);
 			var desired = m.type == "invader" ? m.radius + 15 : (m.behavior == "boss" ? 175 : 135);
 			var dirMult = dT > desired ? 1 : -0.25;
-			var anda = dT > 260 ? ruta_ang(m, targetAgent.x, targetAgent.y, m.radius) : ang;   // apunta a su presa, pero rodea los bosques
+			var anda = dirMult > 0 ? ruta_anda(m, targetAgent.x, targetAgent.y, m.radius, dt) : ang;   // apunta a su presa, pero rodea los bosques
 			m.vx += (cos(anda) * m.speed * dirMult - m.vx) * 5 * dt;
 			m.vy += (sin(anda) * m.speed * dirMult - m.vy) * 5 * dt;
 			if (m.fireTimer <= 0) { m.fireTimer = m.fireRate; mobFire(m, ang); }
 		} else if (m.type == "invader" && m.forage != undefined && sget(m.forage, "hp", 1) != 0) {
-			var ang2 = ruta_ang(m, m.forage.x, m.forage.y, m.radius);
+			var ang2 = ruta_anda(m, m.forage.x, m.forage.y, m.radius, dt);
 			m.angle = ang2;
 			m.vx += (cos(ang2) * m.speed * 0.9 - m.vx) * 4 * dt;
 			m.vy += (sin(ang2) * m.speed * 0.9 - m.vy) * 4 * dt;
@@ -1464,7 +1464,7 @@ function updateMobsAndMinions(dt) {
 			var toHome2 = dist(m.x, m.y, m.homeX, m.homeY);
 			var stopD = (m.type == "invader" && m.mother != undefined && !m.retreating && !(m.centerRaid != undefined && m.centerRaid.t > 0)) ? m.mother.radius + m.radius + 8 : 60;
 			if (toHome2 > stopD) {
-				m.angle = ruta_ang(m, m.homeX, m.homeY, m.radius);
+				m.angle = ruta_anda(m, m.homeX, m.homeY, m.radius, dt);
 				m.vx += (cos(m.angle) * m.speed * 0.6 - m.vx) * 4 * dt;
 				m.vy += (sin(m.angle) * m.speed * 0.6 - m.vy) * 4 * dt;
 			} else { var mfr = power(0.9, dt * 60); m.vx *= mfr; m.vy *= mfr; }
@@ -1534,7 +1534,7 @@ function updateMobsAndMinions(dt) {
 		}
 		if (mn.squadOwnerId != undefined && owner != undefined) { updateSquadMinionAI(mn, owner, dt); continue; }
 		var goal = mn.team == "ally" ? ST.enemyMother : ST.allyMother;
-		var ga = ruta_ang(mn, goal.x, goal.y, mn.radius);
+		var ga = ruta_anda(mn, goal.x, goal.y, mn.radius, dt);
 		mn.x += cos(ga) * 145 * mn.stats.speed * dt; mn.y += sin(ga) * 145 * mn.stats.speed * dt;
 		mn.fireTimer -= dt;
 		if (mn.fireTimer <= 0) {

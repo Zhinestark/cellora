@@ -160,6 +160,10 @@ function hopOf(e, hab = 0) {
 	global.hop_base = 0;
 	var top = obstacleAt(e.x, e.y, r, (air || p.perch > 1) ? 1.3 : 1.05, hab);
 	var ahead = going ? max(obstacleAt(e.x + p.dx * reach, e.y + p.dy * reach, r, 1.05, hab), obstacleAt(e.x + p.dx * reach * .5, e.y + p.dy * reach * .5, r, 1.05, hab)) : 0;
+	// empuja un tronco sin avanzar: no se queda en el aire esperando a lo que tiene delante
+	if (p[$ "ax"] == undefined || point_distance(e.x, e.y, p.ax, p.ay) > 30) { p.ax = e.x; p.ay = e.y; p.at = t; }
+	var quieto = top == 0 && t - p.at > .7;
+	if (quieto) ahead = 0;
 	var kind = groundKind(e.x, e.y, p.kind, hab);
 	var gap = kind == 2 || (going && groundKind(e.x + p.dx * reach, e.y + p.dy * reach, 0, hab) == 2);
 	var stp = going && kind != p.kind && kind != 2 && !(hab == 0 && esc_behind(e, true));
