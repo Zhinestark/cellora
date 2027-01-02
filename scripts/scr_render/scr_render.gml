@@ -809,7 +809,6 @@ function renderPixelRadar(ox, oy, s) {
 	var sc = s / global.WORLD_SIZE;
 	cv_save(); cv_translate(ox, oy);
 	fill_r(0, 0, s, s, mapTheme().radar);
-	rutas_radar(sc);
 	var S = global.MAP_SECTORS;
 	for (var i = 0; i < array_length(S); i++) ring_stroke(S[i].x * sc, S[i].y * sc, S[i].r * sc, S[i].stroke, 2);
 	for (var h = 0, _q17 = ST.hazards; h < array_length(_q17); h++) { var hz = _q17[h];
@@ -858,6 +857,7 @@ function renderPixelRadar(ox, oy, s) {
 		draw_surface_stretched(global.fogSurfOut, 0, 0, s, s);
 		gpu_set_texfilter(false);
 	}
+	rutas_radar(sc);
 	ping_radar(sc);
 	var pl = runPlayer();
 	if (pl != undefined && pl.respawnTimer <= 0) {

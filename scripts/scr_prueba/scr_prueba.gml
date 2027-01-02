@@ -130,6 +130,7 @@ function mapas_paso() {
 	ST.runPick = undefined;
 	if (p != undefined && ST.mode == "playing") {
 		p.hp = p.maxHp; ST.allyMother.hp = ST.allyMother.maxHp; ST.enemyMother.hp = ST.enemyMother.maxHp;
+		p.spawnGrace = 5;   // en extinción moría antes de la captura
 		if (f == 2) show_debug_message("MAPAS " + nom + " armado=" + string(global.esc_ms) + "ms piezas=" + string(array_length(global.esc.items)) + " nodos=" + string(array_length(P.nodos)) + " giro=" + string(P.giro) + " espejo=" + string(P.espejo) + " peligros=" + string(array_length(ST.hazards)));
 		var V = P.vias[P.carriles[0]].p, S = [[P.a[0] + 260, P.a[1] - 200], V[array_length(V) div 2], [P.zonas[1].x, P.zonas[1].y], [P.zonas[0].x, P.zonas[0].y], array_length(P.haz) > 0 ? [P.haz[0][0] + 260, P.haz[0][1]] : [P.zonas[3].x, P.zonas[3].y]], k = f div 60;
 		if (array_length(P.vias[0].p) == 2) S[1] = [lerp(V[0][0], V[1][0], .3), lerp(V[0][1], V[1][1], .3)];

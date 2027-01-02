@@ -210,7 +210,7 @@ function tut_prueba_paso() {
 	if (P.n == 50 && (P.r == 1 || s[$ "only"] != undefined)) screen_save("selftest_tut" + string(P.r) + "_" + string(T.i) + ".png");
 	if (P.r == 1 && s.t == "MUÉVETE") { if (P.n == 780) screen_save("selftest_tut_pista.png"); if (P.n < 800) return; }
 	if (P.n < 60 || T.win >= 0) return;
-	if (P.n > 1500) { show_debug_message("ERROR tutorial atascado en " + s.t); game_end(); return; }
+	if (P.n > 1500) { show_debug_message("ERROR tutorial atascado en " + s.t + " en " + string(p.x) + "," + string(p.y) + " avisos " + json_stringify(ST.toasts) + " balizas " + string(array_length(ST.beacons))); game_end(); return; }
 	var go = function(p, o, d) { var a = arctan2(o.y - p.y, o.x - p.x); if (dist(o.x, o.y, p.x, p.y) > d) { p.x += cos(a) * 6; p.y += sin(a) * 6; } };
 	var here = function(p, dx, dy) { ST.mouse.x = (p.x + dx - ST.camera.x) * ST.camera.zoom + view_w() / 2; ST.mouse.y = (p.y + dy - ST.camera.y) * ST.camera.zoom + view_h() / 2; };
 	var i, V;
@@ -223,7 +223,7 @@ function tut_prueba_paso() {
 		case "MEJÓRATE": mob_compra(plan_mejor()); break;
 		case "ALMACÉN": case "TORRE": var ty = s.t == "TORRE" ? "turret" : "warehouse";
 			if (P.n mod 20 == 0) { if (ST.placingOrganType == undefined) selectOrganToPlace(ty); var an = P.n / 20 * 0.9; here(p, cos(an) * 190, sin(an) * 190); placeOrganAt(p); } break;
-		case "BALIZA": case "NODO": if (P.n mod 20 == 0) { if (ST.placingRoleTool == undefined) pressRoleToolButton(p); here(p, 90, -60 - P.n mod 100); placeRoleToolAt(p); } break;
+		case "BALIZA": case "NODO": if (P.n mod 20 == 0) { if (ST.placingRoleTool == undefined) pressRoleToolButton(p); var ar = P.n / 20 * 2.4; here(p, cos(ar) * 300, sin(ar) * 300); placeRoleToolAt(p); } break;
 		case "GRITO": pressRoleToolButton(p); break;
 		default: ST.enemyMother.hp = max(0, ST.enemyMother.hp - 20); V = ST.agents; for (i = 0; i < array_length(V); i++) if (V[i].team == "enemy") damageAgent(V[i], 5, p);
 	}

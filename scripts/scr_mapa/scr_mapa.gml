@@ -61,6 +61,7 @@ function plano_arma(tid) {
 	for (i = 0; i < 2; i++) array_push(P.can, [P.can[i][0], P.can[i][1], P.can[i][2], P.can[i][3], P.can[i][4]]);   // el suelo espera cuatro
 	for (i = 0; i < array_length(D.peligros); i++) { q = D.peligros[i]; array_push(P.haz, plano_mundo(P, q[0], q[1])); }
 	global.plano = P;
+	P.claros = rutas_claros(P);
 	plano_campo(P); ruta_grafo(P);
 	return P;
 }
@@ -223,41 +224,63 @@ function mapa_viste(m, G) {
 }
 
 // ---------- Rutas en el suelo ----------
-global.RUTA_COL = { abismo: "#5fb7c0", cienaga: "#b9b37a", fumarolas: "#c98f78" };
-/// Lienzo de un trozo de suelo con la huella de las rutas (blanco; las sendas, más flojas). -1 si no pasa ninguna
+global.RUTA_COL = { abismo: ["#5fb7c0", .22], cienaga: ["#b9b37a", .22], fumarolas: ["#e6a98c", .3] };
+/// Claros redondos en las bases y en los cruces, para que dos caminos no se junten en pico
+function rutas_claros(P) {
+	var out = [{ x: P.a[0], y: P.a[1], r: 600, ruta: 0 }, { x: P.e[0], y: P.e[1], r: 600, ruta: 0 }];
+	for (var v = 0; v < array_length(P.vias); v++) { var L = P.vias[v].p;
+		for (var e = 0; e < 2; e++) { var q = L[e == 0 ? 0 : array_length(L) - 1], w = 0, ru = -1;
+			if (min(point_distance(q[0], q[1], P.a[0], P.a[1]), point_distance(q[0], q[1], P.e[0], P.e[1])) < 300) continue;
+			for (var u = 0; u < array_length(P.vias); u++) { var M = P.vias[u].p; if (u == v) continue;
+				for (var k = 0; k + 1 < array_length(M); k++) { var dx = M[k + 1][0] - M[k][0], dy = M[k + 1][1] - M[k][1], t = clamp(((q[0] - M[k][0]) * dx + (q[1] - M[k][1]) * dy) / (dx * dx + dy * dy), 0, 1);
+					if (point_distance(q[0], q[1], M[k][0] + t * dx, M[k][1] + t * dy) < 60 && P.vias[u].w > w) { w = P.vias[u].w; ru = P.vias[u].ruta; } } }
+			if (w > 0) array_push(out, { x: q[0], y: q[1], r: w * 1.5, ruta: ru }); } }
+	return out;
+}
+/// Ruido suave de 0 a 1 a lo largo de un camino
+function ruta_ruido(t, k, s) { var i = floor(t), f = t - i; f = f * f * (3 - 2 * f); return lerp(esc_h2(i, k, s), esc_h2(i + 1, k, s), f); }
+/// Parte de un tramo que pasa cerca de un trozo de suelo: [desde, hasta], de 0 a 1, o undefined si queda lejos
+function ruta_tramo(ax, ay, bx, by, mar) {
+	var c = ESC_CH / 2, dx = bx - ax, dy = by - ay, len = max(1, point_distance(0, 0, dx, dy)), t = ((c - ax) * dx + (c - ay) * dy) / len, h = c * 1.42 + mar;
+	if (abs((c - ax) * dy - (c - ay) * dx) / len > h || t < -h || t > len + h) return undefined;
+	return [clamp((t - h) / len, 0, 1), clamp((t + h) / len, 0, 1)];
+}
+/// Lienzo de un trozo de suelo con la huella de las rutas: borde flojo y centro lleno (las sendas, más flojas). -1 si no pasa ninguna
 function rutas_lienzo(P, ox, oy) {
-	var sf = -1, lim = ESC_CH;
-	for (var pasada = 0; pasada < 2; pasada++) for (var v = 0; v < array_length(P.vias); v++) { var V = P.vias[v];
-		if ((V.ruta < 0) != (pasada == 0)) continue;
-		var w = V.w / ESC_S;
+	static ALFA = [.25, .45, .6, 1];   // borde de senda, borde de ruta, senda, ruta
+	var sf = -1, lim = ESC_CH, D = [], i, q, r;
+	for (var v = 0; v < array_length(P.vias); v++) { var V = P.vias[v], w = V.w / ESC_S;
 		for (var k = 0; k + 1 < array_length(V.p); k++) {
-			var ax = V.p[k][0] / ESC_S - ox, ay = V.p[k][1] / ESC_S - oy, bx = V.p[k + 1][0] / ESC_S - ox, by = V.p[k + 1][1] / ESC_S - oy;
-			if (max(ax, bx) < -w * 1.2 || max(ay, by) < -w * 1.2 || min(ax, bx) > lim + w * 1.2 || min(ay, by) > lim + w * 1.2) continue;
-			var n = max(1, ceil(point_distance(ax, ay, bx, by) / 12));
-			for (var i = 0; i <= n; i++) { var xx = lerp(ax, bx, i / n), yy = lerp(ay, by, i / n), r = w * (.86 + .24 * esc_h2(i, v * 31 + k, 9));   // borde irregular
-				if (xx < -r || yy < -r || xx > lim + r || yy > lim + r) continue;
-				if (sf == -1) { sf = surface_create(lim, lim); surface_set_target(sf); matrix_set(matrix_world, matrix_build_identity()); draw_clear_alpha(c_white, 0); gpu_set_blendenable(false); }
-				draw_set_alpha(pasada == 0 ? .55 : 1); draw_circle_color(xx, yy, r, c_white, c_white, false); }
-		} }
-	if (sf != -1) { draw_set_alpha(1); gpu_set_blendenable(true); lienzo_soltar(); }
+			var ax = V.p[k][0] / ESC_S - ox, ay = V.p[k][1] / ESC_S - oy, bx = V.p[k + 1][0] / ESC_S - ox, by = V.p[k + 1][1] / ESC_S - oy, T = ruta_tramo(ax, ay, bx, by, w * 1.2 + 6);
+			if (T == undefined) continue;
+			var n = max(1, ceil(point_distance(ax, ay, bx, by) / 10));
+			for (i = floor(T[0] * n); i <= ceil(T[1] * n); i++) { q = (ruta_ruido(i / 4.2, v * 31 + k, 9) - .5) * w * .3;   // se ladea un poco, como un camino pisado
+				array_push(D, [lerp(ax, bx, i / n) + q, lerp(ay, by, i / n) - q, w * (.86 + .24 * ruta_ruido(i / 3, v * 31 + k, 6)), V.ruta < 0 ? 0 : 1]); } } }
+	for (i = 0; i < array_length(P.claros); i++) { var c = P.claros[i], cx = c.x / ESC_S - ox, cy = c.y / ESC_S - oy; r = c.r / ESC_S;
+		if (cx > -r - 6 && cy > -r - 6 && cx < lim + r + 6 && cy < lim + r + 6) array_push(D, [cx, cy, r, c.ruta < 0 ? 0 : 1]); }
+	if (array_length(D) == 0) return -1;
+	sf = surface_create(lim, lim); surface_set_target(sf); matrix_set(matrix_world, matrix_build_identity()); draw_clear_alpha(c_white, 0); gpu_set_blendenable(false);
+	for (var pasada = 0; pasada < 4; pasada++) { draw_set_alpha(ALFA[pasada]);
+		for (i = 0; i < array_length(D); i++) { q = D[i]; if (q[3] == pasada mod 2) draw_circle_color(q[0], q[1], q[2] + (pasada < 2 ? 5 : 0), c_white, c_white, false); } }
+	draw_set_alpha(1); gpu_set_blendenable(true); lienzo_soltar();
 	return sf;
 }
 /// Motas claras por el centro de las rutas, como un camino pisado
 function rutas_motas(P, ox, oy, col) {
 	for (var v = 0; v < P.nr; v++) { var V = P.vias[v];
 		for (var k = 0; k + 1 < array_length(V.p); k++) {
-			var ax = V.p[k][0] / ESC_S - ox, ay = V.p[k][1] / ESC_S - oy, bx = V.p[k + 1][0] / ESC_S - ox, by = V.p[k + 1][1] / ESC_S - oy;
-			if (max(ax, bx) < -60 || max(ay, by) < -60 || min(ax, bx) > ESC_CH + 60 || min(ay, by) > ESC_CH + 60) continue;
-			var n = ceil(point_distance(ax, ay, bx, by) / 7), w = V.w / ESC_S * .9;
-			for (var i = 0; i < n; i++) { var q = (esc_h2(i, v * 31 + k, 2) + esc_h2(i, v * 31 + k, 3) - 1) * w, xx = lerp(ax, bx, i / n) + q, yy = lerp(ay, by, i / n) + (esc_h2(i, v * 31 + k, 4) - .5) * w;
-				if (xx > -4 && yy > -4 && xx < ESC_CH && yy < ESC_CH) esc_dot(round(xx), round(yy), i mod 3 == 0 ? 3 : 2, i mod 3 == 0 ? 2 : 1, col, .3); } } }
+			var ax = V.p[k][0] / ESC_S - ox, ay = V.p[k][1] / ESC_S - oy, bx = V.p[k + 1][0] / ESC_S - ox, by = V.p[k + 1][1] / ESC_S - oy, w = V.w / ESC_S * .9, T = ruta_tramo(ax, ay, bx, by, w * 1.5);
+			if (T == undefined) continue;
+			var n = ceil(point_distance(ax, ay, bx, by) / 7);
+			for (var i = floor(T[0] * n); i < T[1] * n; i++) { var q = (esc_h2(i, v * 31 + k, 2) + esc_h2(i, v * 31 + k, 3) - 1) * w, xx = lerp(ax, bx, i / n) + q, yy = lerp(ay, by, i / n) + (esc_h2(i, v * 31 + k, 4) - .5) * w;
+				if (xx > -4 && yy > -4 && xx < ESC_CH && yy < ESC_CH) esc_dot(round(xx), round(yy), i mod 3 == 0 ? 3 : 2, i mod 3 == 0 ? 2 : 1, col, .35); } } }
 }
-/// Rutas en el radar
+/// Rutas en el radar, también bajo la niebla: la forma del mapa se conoce desde el principio
 function rutas_radar(sc) {
 	var P = global.plano;
 	if (P == undefined) return;
 	for (var v = 0; v < array_length(P.vias); v++) { var V = P.vias[v];
-		cv_stroke_style(V.ruta < 0 ? "rgba(255,255,255,.06)" : "rgba(255,255,255,.13)"); cv_line_width(max(1.5, V.w * 2 * sc)); cv_begin(); cv_move(V.p[0][0] * sc, V.p[0][1] * sc);
+		cv_stroke_style(V.ruta < 0 ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.24)"); cv_line_width(max(1.5, V.w * 2 * sc)); cv_begin(); cv_move(V.p[0][0] * sc, V.p[0][1] * sc);
 		for (var k = 1; k < array_length(V.p); k++) cv_line(V.p[k][0] * sc, V.p[k][1] * sc);
 		cv_stroke(); }
 }
