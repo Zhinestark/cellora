@@ -142,9 +142,24 @@ function mapa_encaja(B, ft, hp, W) {
 		L = mapa_lista(B.sol, B.gw, f.x, f.y); if (L != undefined) for (j = 0; j < array_length(L); j++) if (elipses_trampa(f, L[j], R, Ry, R, Ry)) return false;
 		L = mapa_lista(B.hop, B.gw, f.x, f.y); if (L != undefined) for (j = 0; j < array_length(L); j++) if (elipses_trampa(f, L[j], c * .72 + 14, c * .432 + 14, c * .78 + 14, c * .585 + 14)) return false; }
 	if (hp != undefined) {
-		L = mapa_lista(B.sol, B.gw, hp.x, hp.y); if (L != undefined) for (j = 0; j < array_length(L); j++) if (elipses_trampa(hp, L[j], c * .78 + 14, c * .585 + 14, c * .72 + 14, c * .432 + 14)) return false;
-		L = mapa_lista(B.hop, B.gw, hp.x, hp.y); if (L != undefined) for (j = 0; j < array_length(L); j++) if (elipses_trampa(hp, L[j], c * .78 + 14, c * .585 + 14, c * .78 + 14, c * .585 + 14)) return false;
+		L = mapa_lista(B.sol, B.gw, hp.x, hp.y); if (L != undefined) for (j = 0; j < array_length(L); j++) if (elipses_trampa(hp, L[j], c * .78 + 14, c * .585 + 14, c * .72 + 14, c * .432 + 14) || mapa_cerrado(B, hp, L[j])) return false;
+		L = mapa_lista(B.hop, B.gw, hp.x, hp.y); if (L != undefined) for (j = 0; j < array_length(L); j++) if (elipses_trampa(hp, L[j], c * .78 + 14, c * .585 + 14, c * .78 + 14, c * .585 + 14) || mapa_cerrado(B, hp, L[j])) return false;
 	}
+	return true;
+}
+/// ¿Queda entre una planta y su vecina un paso ancho que no lleva a ningún lado, porque otro tronco lo cierra por detrás?
+function mapa_cerrado(B, hp, o) {
+	static GIROS = [0, .5, -.5, .9];
+	var dx = o.x - hp.x, dy = o.y - hp.y, d = point_distance(0, 0, dx, dy);
+	if (d < 2) return false;
+	dx /= d; dy /= d;
+	var ea = 1 / point_distance(0, 0, dx / hp.rx, dy / hp.ry), g = d - ea - 1 / point_distance(0, 0, dx / o.rx, dy / o.ry);
+	if (g < 30 || g > 185) return false;
+	var cx = hp.x + dx * (ea + g / 2), cy = hp.y + dy * (ea + g / 2), L = mapa_lista(B.sol, B.gw, hp.x, hp.y), n = L == undefined ? 0 : array_length(L), a = arctan2(dx, -dy), mx = MAPA_CELULA * .72, my = MAPA_CELULA * .432;
+	for (var i = 0; i < 4; i++) { var ux = cos(a + GIROS[i]), uy = sin(a + GIROS[i]), libre = true;
+		for (var t = -140; t <= 140 && libre; t += 28) { var px = cx + ux * t, py = cy + uy * t;
+			for (var j = 0; j < n; j++) { var f = L[j]; if (abs(px - f.x) < f.rx + mx && point_distance(0, 0, (px - f.x) / (f.rx + mx), (py - f.y) / (f.ry + my)) < 1) { libre = false; break; } } }
+		if (libre) return false; }
 	return true;
 }
 /// Una pieza alta no puede tapar rutas, zonas ni peligros
@@ -171,7 +186,7 @@ function mapa_pon(m, B, xx, yy, si, lim, junto = false) {
 		if (ft != undefined) for (i = 0; i < array_length(ft.parts); i++) { var q = ft.parts[i];   // los troncos no pisan el camino
 			if (!q.low && min(plano_dist(m.P, q.x - q.rx, q.y), plano_dist(m.P, q.x + q.rx, q.y), plano_dist(m.P, q.x, q.y - q.ry), plano_dist(m.P, q.x, q.y + q.ry)) < 25) return false; }
 		if (!mapa_encaja(B, ft, hp, W)) return false;
-		if (ft != undefined) for (i = 0; i < array_length(ft.parts); i++) { var f = ft.parts[i]; if (!f.low) esc_box_add(B.sol, B.gw, MAPA_C, f.x - f.rx - 450, f.y - f.ry - 260, f.x + f.rx + 450, f.y + f.ry + 260, f); }
+		if (ft != undefined) for (i = 0; i < array_length(ft.parts); i++) { var f = ft.parts[i]; if (!f.low) esc_box_add(B.sol, B.gw, MAPA_C, f.x - f.rx - 450, f.y - f.ry - 340, f.x + f.rx + 450, f.y + f.ry + 340, f); }
 		if (hp != undefined) esc_box_add(B.hop, B.gw, MAPA_C, hp.x - 430, hp.y - 240, hp.x + 430, hp.y + 240, hp);
 		esc_box_add(B.pz, B.gw, MAPA_C, xx - 400, yy - 60, xx + 400, yy + 60, o);
 		o.foot = ft; o.hop = hp;
@@ -355,8 +370,16 @@ function ruta_meta(e, gx, gy, r) {
 	// cada salida de una base elige carril, para que las partidas no vayan siempre por el mismo
 	if (k.carril == -9 || (t - k.ct > 40 && min(point_distance(e.x, e.y, P.a[0], P.a[1]), point_distance(e.x, e.y, P.e[0], P.e[1])) < 500)) { k.carril = P.carriles[irandom(array_length(P.carriles) - 1)]; k.ct = t; }
 	var fin = ruta_nodo(P, gx, gy), T = ruta_tabla(P, fin, k.carril), N = P.nodos, b = -1, bd = 1000000000;
-	for (var i = 0; i < array_length(N); i++) { d = point_distance(e.x, e.y, N[i][0], N[i][1]); if (d > 1100 || (d < 35 && i != fin)) continue; var s = d * .7 + T[i];   // .7 es lo más barato del grafo: nunca compensa volver atrás
-		 if (s < bd && ruta_recta(m, e.x, e.y, N[i][0], N[i][1], r)) { bd = s; b = i; } }
+	var aqui = -1;
+	for (var i = 0; i < array_length(N); i++) { d = point_distance(e.x, e.y, N[i][0], N[i][1]);
+		if (d < 35 && i != fin) { aqui = i; continue; }
+		if (d > 1100) continue;
+		var s = d * .7 + T[i];   // .7 es lo más barato del grafo: nunca compensa volver atrás
+		if (s < bd && ruta_recta(m, e.x, e.y, N[i][0], N[i][1], r)) { bd = s; b = i; } }
+	if (aqui >= 0 && bd > T[aqui] + 40) {   // ya está en un punto y desde aquí solo ve los de atrás: sigue el camino hasta el siguiente
+		var V0 = P.lados[aqui], c0 = aqui; for (var j0 = 0; j0 < array_length(V0); j0++) if (T[V0[j0][0]] < T[c0]) c0 = V0[j0][0];
+		if (c0 != aqui) { k.x = N[c0][0]; k.y = N[c0][1]; k.t = t + 6; return k; }
+	}
 	if (b < 0) {   // ningún punto a la vista (entra por el borde, entre árboles): busca un claro cercano desde el que sí se vea alguno
 		var q = ruta_claro(P, m, e.x, e.y, gx, gy, r, T);
 		if (q != undefined) { k.x = q[0]; k.y = q[1]; k.t = t + 6; k.cerca = 30; return k; }
